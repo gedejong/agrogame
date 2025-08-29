@@ -32,6 +32,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Event density heatmap (daily)")
     parser.add_argument("--days", type=int, default=120)
     parser.add_argument("--out", type=Path, default=Path("out/events_heatmap.png"))
+    parser.add_argument(
+        "--csv-out", type=Path, help="Optional CSV export of daily counts"
+    )
+    parser.add_argument("--include", type=str, default="")
+    parser.add_argument("--exclude", type=str, default="")
+    parser.add_argument("--grep", type=str, default="")
     add_weather_args(parser)
     args = parser.parse_args()
 
@@ -118,15 +124,21 @@ def main() -> None:
     row_index = {n: i for i, n in enumerate(row_names)}
     mat: List[List[int]] = [[0 for _ in range(total)] for _ in range(len(row_names))]
 
-    def bucket(event_type: str) -> str:
+    def bucket(event_type: str, module_name: str = "") -> str:
         et = event_type.lower()
+        mn = module_name.lower()
         if "weather" in et:
             return "Weather"
         if "water" in et or "soil" in et:
             return "Soil"
         if "evap" in et or "transpir" in et:
             return "ET"
-        if "nitrogen" in et or "n_" in et or "no3" in et:
+        if (
+            "nitrogen" in et
+            or "n_" in et
+            or "no3" in et
+            or "agrogame.soil.nitrogen" in mn
+        ):
             return "Nitrogen"
         if "root" in et:
             return "Root"
@@ -134,8 +146,24 @@ def main() -> None:
             return "Canopy"
         return "Plant"
 
+    inc = {s.strip() for s in args.include.split(",") if s.strip()}
+    exc = {s.strip() for s in args.exclude.split(",") if s.strip()}
+    grep = (args.grep or "").lower()
+
+    def allow(ev) -> bool:
+        lane = bucket(ev.event_type, ev.module_name)
+        if inc and lane not in inc:
+            return False
+        if lane in exc:
+            return False
+        if grep and grep not in ev.event_type.lower():
+            return False
+        return True
+
     for ev in rec.events:
-        r = row_index.get(bucket(ev.event_type))
+        if not allow(ev):
+            continue
+        r = row_index.get(bucket(ev.event_type, ev.module_name))
         c = (ev.day_index or 1) - 1
         if 0 <= r < len(row_names) and 0 <= c < total:
             mat[r][c] += 1
@@ -151,6 +179,18 @@ def main() -> None:
     fig.colorbar(im, ax=ax, label="Events/day")
     fig.savefig(args.out, dpi=150)
     print(f"Saved {args.out}")
+
+    if args.csv_out:
+        import csv
+
+        args.csv_out.parent.mkdir(parents=True, exist_ok=True)
+        with args.csv_out.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["module", "day", "count"])
+            for i, name in enumerate(row_names):
+                for day in range(total):
+                    w.writerow([name, day + 1, mat[i][day]])
+        print(f"Saved {args.csv_out}")
 
 
 if __name__ == "__main__":
