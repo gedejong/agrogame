@@ -50,7 +50,6 @@ from agrogame.api.forecast import (
     project_soil_forecast,
     root_zone_mineral_n_kg_ha,
     root_zone_sum,
-    root_zone_water_mm,
     stage_depth_multiplier,
 )
 from agrogame.api.state import GameSession, games
@@ -76,6 +75,7 @@ from agrogame.weather.presets import load_climate_presets
 from agrogame.weather.types import WeatherRecord
 
 from agrogame.plant.presets import GRAIN_PRODUCT, HarvestProduct, load_crop_presets
+from agrogame.plant.stress import root_zone_water_mm
 
 router = APIRouter(prefix="/api/v1")
 

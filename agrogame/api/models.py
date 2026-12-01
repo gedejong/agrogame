@@ -367,8 +367,8 @@ class PatchDayResponse(BaseModel):
     depletion_fraction_p: float | None = Field(
         default=None,
         description="The crop's FAO-56 Table 22 depletion fraction p (RAW ="
-        " p x TAW); None on a fallow patch. Display only: no engine module"
-        " reads it",
+        " p x TAW); None on a fallow patch. The engine's root-zone Ks reads"
+        " the same p, adjusted for ETc (FAO-56 Eq. 84; #535)",
     )
     soil_state: SoilStateResponse | None = Field(
         default=None, description="Full per-layer soil state for 3D view"

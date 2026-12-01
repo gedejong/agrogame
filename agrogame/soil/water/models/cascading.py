@@ -293,21 +293,43 @@ class CascadingBucketWaterModel(SoilWaterModel):
 
     # --- Plant transpiration extraction ---------------------------------
     @staticmethod
-    def _extract_layer(
-        profile: SoilProfileView,
-        state: SoilWaterState,
-        layer_idx: int,
-        desired_mm: float,
+    def _water_above_wp_mm(
+        profile: SoilProfileView, state: SoilWaterState, layer_idx: int
     ) -> float:
-        """Extract water from a single layer down to wilting point."""
+        """Water a root can extract from one layer: storage above wilting point."""
         layer = profile.layers[layer_idx]
-        current = state.layer_storage_mm(profile, layer_idx)
         wilt_storage = layer.wilting_point * layer.depth_cm * 10.0
-        available = max(0.0, current - wilt_storage)
-        take = min(desired_mm, available)
-        if take > 0.0:
-            state.set_layer_storage_mm(profile, layer_idx, current - take)
-        return take
+        return max(0.0, state.layer_storage_mm(profile, layer_idx) - wilt_storage)
+
+    @staticmethod
+    def _compensatory_takes(
+        demand_mm: float, shares: list[float], avail: list[float]
+    ) -> list[float]:
+        """Split demand by root share, reassigning a dry layer's unmet share.
+
+        Each pass gives every rooted layer that still has water its share of
+        the remaining demand, renormalised over those layers, capped at its
+        water above WP; layers that ran dry drop out and the next pass
+        reassigns what they could not give. Uptake shifting to wetter rooted
+        layers is the compensation of Jarvis (1989, J. Hydrol. 107:57-72);
+        DSSAT and APSIM likewise take min(demand, Σ layer supply).
+        """
+        takes = [0.0] * len(shares)
+        remaining = demand_mm
+        active = [i for i, s in enumerate(shares) if s > 0.0 and avail[i] > 0.0]
+        while remaining > 1e-12 and active:
+            total_share = sum(shares[i] for i in active)
+            still_wet: list[int] = []
+            for i in active:
+                take = min(remaining * shares[i] / total_share, avail[i] - takes[i])
+                takes[i] += take
+                if avail[i] - takes[i] > 1e-12:
+                    still_wet.append(i)
+            remaining = demand_mm - sum(takes)
+            if len(still_wet) == len(active):
+                break  # every layer met its share: demand is met
+            active = still_wet
+        return takes
 
     def extract_transpiration_by_roots(
         self,
@@ -316,36 +338,41 @@ class CascadingBucketWaterModel(SoilWaterModel):
         demand_mm: float,
         root_fractions: tuple[float, ...] | list[float],
     ) -> float:
-        """Remove transpiration from layers according to root fractions.
+        """Remove transpiration from rooted layers, compensating for dry ones.
 
-        Water can be extracted down to the wilting point only.
+        Takes min(demand, Σ water above WP over layers with a positive root
+        fraction) (#535, ADR-023). The demand is split by root fraction; a
+        layer's share beyond its water above WP is reassigned to the other
+        rooted layers in proportion to their fractions until met or exhausted
+        (:meth:`_compensatory_takes`). No layer goes below wilting point.
 
         Args:
             profile: Soil profile.
             state: Current water state (will be mutated).
-            demand_mm: Transpiration demand (mm).
-            root_fractions: Fractions per layer that sum to 1 across rooted layers.
+            demand_mm: Transpiration demand (mm), Ks·Tp from the ET module.
+            root_fractions: Per-layer root fractions; layers without a
+                positive fraction supply nothing.
 
         Returns:
-            Actual transpiration supplied (mm).
+            Actual transpiration supplied (mm), the sum of the emitted
+            ``TranspirationByLayer`` amounts.
         """
         if demand_mm <= 0.0:
             return 0.0
         n = min(len(profile.layers), len(root_fractions))
-        if n == 0:
-            return 0.0
-        s = sum(max(0.0, f) for f in root_fractions[:n]) or 1.0
-        shares = [max(0.0, f) / s for f in root_fractions[:n]]
+        shares = [max(0.0, f) for f in root_fractions[:n]]
+        avail = [self._water_above_wp_mm(profile, state, i) for i in range(n)]
+        takes = self._compensatory_takes(demand_mm, shares, avail)
 
-        supplied = 0.0
         layer_indices: list[int] = []
         layer_amounts: list[float] = []
-        for i in range(n):
-            take = self._extract_layer(profile, state, i, demand_mm * shares[i])
+        for i, take in enumerate(takes):
             if take > 0.0:
-                supplied += take
+                current = state.layer_storage_mm(profile, i)
+                state.set_layer_storage_mm(profile, i, current - take)
                 layer_indices.append(i)
                 layer_amounts.append(take)
+        supplied = sum(layer_amounts)
         if self.event_bus and layer_indices:
             self.event_bus.emit(
                 TranspirationByLayer(
