@@ -3,6 +3,12 @@ from __future__ import annotations
 import math
 
 from agrogame.params.ports import WaterProfile, WaterState, WaterActuator
+from agrogame.plant.stress import (
+    DEFAULT_DEPLETION_FRACTION_P,
+    depletion_fraction_for_etc,
+    root_zone_water_mm,
+    water_stress_coefficient,
+)
 
 from .params import EtParams
 from agrogame.weather.constants import (
@@ -216,6 +222,31 @@ class Evapotranspiration:
             state.cumulative_evap_mm += take2
         return max(0.0, taken)
 
+    @staticmethod
+    def root_zone_ks(
+        profile: WaterProfile,
+        water_state: WaterState,
+        root_depth_cm: float,
+        depletion_fraction_p: float,
+        etc_mm: float,
+    ) -> tuple[float, float]:
+        """Return (Ks, TAW mm) of the root zone on the current water state.
+
+        FAO-56 (Allen et al. 1998) ch. 8: TAW and the available water over the
+        rooted proportion of each layer (Eq. 82), p from Table 22 adjusted for
+        the day's ETc, Ks by Eq. 84 (#535, ADR-023).
+        """
+        layers = profile.layers
+        available, taw = root_zone_water_mm(
+            water_state.theta,
+            [ly.depth_cm for ly in layers],
+            [ly.field_capacity for ly in layers],
+            [ly.wilting_point for ly in layers],
+            root_depth_cm,
+        )
+        p = depletion_fraction_for_etc(depletion_fraction_p, etc_mm)
+        return water_stress_coefficient(available, taw, p), taw
+
     def actual_et(
         self,
         profile: WaterProfile,
@@ -224,9 +255,19 @@ class Evapotranspiration:
         et: EtComponents,
         root_fractions: tuple[float, ...] | list[float],
         *,
+        root_depth_cm: float,
+        depletion_fraction_p: float = DEFAULT_DEPLETION_FRACTION_P,
         evap_state: EtState | None = None,
         residue_cover_fraction: float = 0.0,
     ) -> EtActual:
+        """Soil evaporation, then FAO-56 water-stressed transpiration (#535).
+
+        Evaporation is Ritchie's (1972) two-stage drying of the topsoil. Then
+        Ks (FAO-56 Eq. 84, :meth:`root_zone_ks`) is computed from the
+        post-evaporation root zone with ETc = the day's ET0, and Ta = min(Ks·Tp,
+        water above WP in rooted layers) is extracted with compensation
+        (``extract_transpiration_by_roots``). No root zone, no transpiration.
+        """
         # Soil evaporation from top layer availability
         top_current = water_state.layer_storage_mm(profile, 0)
         top_wp = profile.layers[0].wilting_point * profile.layers[0].depth_cm * 10.0
@@ -250,9 +291,12 @@ class Evapotranspiration:
         if evap_taken > 0.0:
             _ = water_model.apply_evaporation(profile, water_state, evap_taken)
 
-        # Transpiration extraction across rooted layers (clamped to potential)
-        transp_supplied = water_model.extract_transpiration_by_roots(
-            profile, water_state, et.potential_transp_mm, root_fractions
+        ks, taw = self.root_zone_ks(
+            profile, water_state, root_depth_cm, depletion_fraction_p, et.et0_mm
         )
-        transp_supplied = min(transp_supplied, et.potential_transp_mm)
+        if taw <= 0.0:
+            return EtActual(evaporation_mm=evap_taken, transpiration_mm=0.0)
+        transp_supplied = water_model.extract_transpiration_by_roots(
+            profile, water_state, ks * et.potential_transp_mm, root_fractions
+        )
         return EtActual(evaporation_mm=evap_taken, transpiration_mm=transp_supplied)

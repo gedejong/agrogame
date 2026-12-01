@@ -36,3 +36,8 @@ class RootParams:
     # distribution (DSSAT SRGF or Jackson et al. 1996) is tracked in #655,
     # which waits on #535. The value is unchanged by #651.
     kernel_scale_fraction: float = 0.5
+    # Soil-water depletion fraction for no stress, RAW = p·TAW (FAO-56 Eq. 83,
+    # Allen et al. 1998). Default: the generic "0.50 ... commonly used for many
+    # crops" (ch. 8); presets set the crop's Table 22 value. The ET module
+    # adjusts it for ETc and reads Ks from it (#535, ADR-023).
+    depletion_fraction_p: float = 0.5

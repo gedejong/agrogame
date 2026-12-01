@@ -23,12 +23,14 @@ from typing import Protocol, runtime_checkable
 
 
 class SoilLayer(Protocol):
-    """Minimal layer interface needed by ET for topsoil evaporation.
+    """Minimal layer interface needed by ET: topsoil evaporation and Ks.
 
-    Concrete soil layer objects should provide these attributes.
+    Concrete soil layer objects should provide these attributes. Field
+    capacity sets the root zone's total available water (FAO-56 Eq. 82, #535).
     """
 
     wilting_point: float
+    field_capacity: float
     depth_cm: float
 
 
@@ -105,8 +107,12 @@ class WaterActuator(TranspirationExtractor, Protocol):
 
 @runtime_checkable
 class RootDistribution(Protocol):
-    """Per-layer root fractions, used to partition transpiration uptake."""
+    """Root depth and per-layer root fractions, read by ET (#535).
 
+    The depth bounds the FAO-56 root zone (Ks); the fractions split uptake.
+    """
+
+    current_depth_cm: float
     layer_fractions: Sequence[float] | None
 
 

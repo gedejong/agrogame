@@ -180,6 +180,8 @@ def _run_simulation(
             water,  # type: ignore[arg-type]
             comps,
             root_fracs,
+            # Uniform roots over the whole profile, so the root zone is all of it.
+            root_depth_cm=sum(ly.depth_cm for ly in soil_profile.layers),
         )
 
         ws = compute_water_stress(actual.transpiration_mm, comps.potential_transp_mm)
