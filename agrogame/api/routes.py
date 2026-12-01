@@ -1666,7 +1666,8 @@ class _ProjectionInputs:
     (#318/#353/#366/#383/#689.) The water bucket is the root zone floored at
     layer 0, as the Root zone gauge reads it; the mineral-N zone is the unfloored
     root zone, deepening from the anchor depth. The N fluxes are the engine's own
-    on the anchor day.
+    on the anchor day. The elongation factor is the engine's constant, not a
+    per-patch value: it no longer reads aggregate structure (ADR-021, #526).
     """
 
     available_water_mm: float
@@ -1707,8 +1708,10 @@ def _projection_inputs(
     day's SOM net mineralisation,
     the day's plant N uptake, the zone's NO3 share and the bucket's
     field-capacity storage. Deepening (#366/#383): the per-layer mineral N, the
-    root-growth params and the aggregate-penetration factor. A crop at MATURITY
-    takes up no N in the engine, so its projection drops the uptake (#539).
+    root-growth params and the engine's constant elongation factor
+    (``CALIBRATED_ROOT_ELONGATION_FACTOR``; tillage must not slow rooting,
+    ADR-021, #526). A crop at MATURITY takes up no N in the engine, so its
+    projection drops the uptake (#539).
     """
     orch = patch.orch
     snap = orch.snapshot_soil()
@@ -1730,13 +1733,13 @@ def _projection_inputs(
     cumulative_evap, residue_cover = orch.soil_evaporation_memory
     root_fractions = orch.root_state.layer_fractions
     root_params = orch.roots.params
-    # Aggregate-penetration constraint on root elongation (#383): the engine's
-    # single top-layer, depth-independent channel of RootModule._constraint_factor
-    # (agrogame/plant/roots/runtime.py feeds it agg_state.mwd(0)). agg_state is
-    # always constructed, so no None-guard is needed.
-    from agrogame.soil.aggregation.dynamic_state import root_penetration_factor
+    # The elongation factor of RootModule._constraint_factor (#383). The engine
+    # (agrogame/plant/roots/runtime.py) passes the same constant, which does
+    # not read aggregate structure (ADR-021, #526), so the forecast mirrors it.
+    from agrogame.soil.aggregation.dynamic_state import (
+        CALIBRATED_ROOT_ELONGATION_FACTOR,
+    )
 
-    penetration_factor = root_penetration_factor(orch.agg_state.mwd(0))
     return _ProjectionInputs(
         available_water_mm=available,
         total_available_water_mm=taw,
@@ -1768,7 +1771,7 @@ def _projection_inputs(
         root_stage_multiplier=stage_depth_multiplier(
             orch.phenology.state.stage, root_params.stage_multipliers
         ),
-        root_penetration_factor=penetration_factor,
+        root_penetration_factor=CALIBRATED_ROOT_ELONGATION_FACTOR,
         crop_n_uptake=orch.phenology.state.stage is not PhenologyStage.MATURITY,
     )
 

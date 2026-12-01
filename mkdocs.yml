@@ -66,6 +66,7 @@ nav:
       - Continuous Simulation: adr/ADR-018-continuous-simulation.md
       - Climate Station Normals: adr/ADR-019-climate-station-normals.md
       - Soil pH Proton Budget: adr/ADR-020-soil-ph-proton-budget.md
+      - Root Elongation and Aggregate Structure: adr/ADR-021-root-elongation-aggregate-coupling.md
       - Diorama Presentation: adr/ADR-022-diorama-presentation.md
       - Root-zone Water Uptake: adr/ADR-023-root-zone-water-uptake.md
   - Validation: validation.md
