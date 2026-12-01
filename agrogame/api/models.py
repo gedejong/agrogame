@@ -43,11 +43,12 @@ class SoilStateResponse(BaseModel):
     """Per-patch soil state snapshot after season execution."""
 
     # Per-layer arrays (one value per soil layer, typically 5 layers)
+    # Nutrient pools are the engine's kg/ha, served unconverted (#693).
     water_theta: list[float] = Field(description="Volumetric water content per layer")
-    n_no3: list[float] = Field(description="Nitrate-N per layer (g/m²)")
-    n_nh4: list[float] = Field(description="Ammonium-N per layer (g/m²)")
-    n_organic: list[float] = Field(description="Organic N per layer (g/m²)")
-    p_available: list[float] = Field(description="Available P per layer (g/m²)")
+    n_no3: list[float] = Field(description="Nitrate-N per layer (kg N/ha)")
+    n_nh4: list[float] = Field(description="Ammonium-N per layer (kg N/ha)")
+    n_organic: list[float] = Field(description="Organic N per layer (kg N/ha)")
+    p_available: list[float] = Field(description="Available P per layer (kg P/ha)")
     ph: list[float] = Field(description="Soil pH per layer")
 
     # SOM pool arrays pass through the model's kg C/ha stocks without conversion.
@@ -62,7 +63,9 @@ class SoilStateResponse(BaseModel):
     )
 
     # Microbial state
-    microbe_c: list[float] = Field(description="Microbial biomass C per layer")
+    microbe_c: list[float] = Field(
+        description="Microbial biomass C per layer (kg C/ha)"
+    )
 
     # Redox state (AGRO-73)
     redox_eh: list[float] = Field(
@@ -398,7 +401,10 @@ class DailySnapshot(BaseModel):
         default=0.0,
         description="That day's PatchDayResponse.root_zone_water_fraction (#669)",
     )
-    n_available_total: float = 0.0
+    n_available_total: float = Field(
+        default=0.0,
+        description="Whole-profile NO₃ + NH₄, kg N/ha, 1 dp (#693)",
+    )
     plant_n_nni: float = 1.0
     plant_n_stock_kg_ha: float = 0.0
     redox_eh_surface: float = 400.0
