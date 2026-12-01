@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import functools
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,9 +40,25 @@ class ClimatePreset:
     monthly_mean_tmin_c: list[float] = field(default_factory=list)
     monthly_mean_tmax_c: list[float] = field(default_factory=list)
     monthly_mean_shortwave_mj_m2: list[float] = field(default_factory=list)
+    # Optional station rain normals, 12 values Jan→Dec, given as a pair
+    # (#575, ADR-019 (f)): the monthly total and the count of days >= 1 mm.
+    # When present, rain comes from a WGEN Markov chain with gamma amounts
+    # and ``annual_mean_precip_mm_day`` / ``rainfall_monthly_weights`` are
+    # informational. Empty means the legacy daily exponential.
+    monthly_precip_mm: list[float] = field(default_factory=list)
+    monthly_wet_days: list[float] = field(default_factory=list)
+    # r = P(W|W) − P(W|D). Default 0.25 reproduces Geng, Penning de Vries &
+    # Supit (1986), Agric. For. Meteorol. 36:363-376, P(W|D) = 0.75·f, as in
+    # DSSAT SIMMETEO (Weather/WGEN.for, SIMMIN).
+    precip_occurrence_persistence: float = 0.25
+    # Gamma shape k of the wet-day amount above 1 mm (WGEN; Richardson &
+    # Wright 1984, USDA-ARS ARS-8). Default 1.0 is Richardson's (1981)
+    # exponential.
+    precip_amount_gamma_shape: float = 1.0
 
     def __post_init__(self) -> None:
         _check_monthly_normals(self)
+        _check_rain_normals(self)
 
 
 # Largest allowed gap between a monthly array's 12-month mean and its
@@ -99,6 +116,65 @@ def _check_annual_mean(
         )
 
 
+# Largest allowed gap between ``annual_mean_precip_mm_day`` and the rain
+# normals' sum / 365.25 (#575 AC2 v); the YAML rounds the field to 2 dp.
+_ANNUAL_PRECIP_TOLERANCE = 0.01
+
+
+def _check_rain_normals(p: ClimatePreset) -> None:
+    """Raise ``ValueError`` if the optional rain normals are inconsistent.
+
+    The #575 AC2 loader checks, in order: (i) the two arrays come as a pair,
+    (ii) 12 values each, (iii) wet days fit the month (February: 28),
+    (iv) every wet day carries at least 1 mm (the WMO threshold behind the
+    counts), (v) ``annual_mean_precip_mm_day`` matches the array sum, and
+    (vi) 0 <= r < 1 and k > 0.
+    """
+    precip, wet = p.monthly_precip_mm, p.monthly_wet_days
+    if bool(precip) != bool(wet):
+        raise ValueError(
+            f"{p.name}: monthly_precip_mm and monthly_wet_days must be given "
+            "together"
+        )
+    for name, values in (("monthly_precip_mm", precip), ("monthly_wet_days", wet)):
+        if values and len(values) != 12:
+            raise ValueError(f"{p.name}: {name} needs 12 values, got {len(values)}")
+    _check_rain_months(p.name, precip, wet)
+    if precip:
+        annual = sum(precip) / 365.25
+        if abs(p.annual_mean_precip_mm_day - annual) > _ANNUAL_PRECIP_TOLERANCE:
+            raise ValueError(
+                f"{p.name}: annual_mean_precip_mm_day {p.annual_mean_precip_mm_day} "
+                f"differs from sum(monthly_precip_mm) / 365.25 = {annual:.3f} by "
+                f"more than {_ANNUAL_PRECIP_TOLERANCE}"
+            )
+    if not 0.0 <= p.precip_occurrence_persistence < 1.0:
+        raise ValueError(
+            f"{p.name}: precip_occurrence_persistence must be in [0, 1), got "
+            f"{p.precip_occurrence_persistence}"
+        )
+    if p.precip_amount_gamma_shape <= 0.0:
+        raise ValueError(
+            f"{p.name}: precip_amount_gamma_shape must be > 0, got "
+            f"{p.precip_amount_gamma_shape}"
+        )
+
+
+def _check_rain_months(name: str, precip: list[float], wet: list[float]) -> None:
+    """AC2 checks (iii) and (iv) for each month of the rain normals."""
+    for month, (total, n_wet) in enumerate(zip(precip, wet, strict=True), start=1):
+        if n_wet > calendar.monthrange(2023, month)[1]:  # a non-leap year
+            raise ValueError(
+                f"{name}: monthly_wet_days month {month} is {n_wet}, more than "
+                "the days in that month"
+            )
+        if n_wet > 0 and total < 1.0 * n_wet:
+            raise ValueError(
+                f"{name}: monthly_precip_mm month {month} is {total} mm, below "
+                f"1 mm on each of its {n_wet} monthly_wet_days"
+            )
+
+
 @dataclass
 class ClimateLibrary:
     climates: dict[str, ClimatePreset]
@@ -143,6 +219,12 @@ def _load_climate_presets_cached(p: Path) -> ClimateLibrary:
             monthly_mean_tmin_c=_floats(raw, "monthly_mean_tmin_c"),
             monthly_mean_tmax_c=_floats(raw, "monthly_mean_tmax_c"),
             monthly_mean_shortwave_mj_m2=_floats(raw, "monthly_mean_shortwave_mj_m2"),
+            monthly_precip_mm=_floats(raw, "monthly_precip_mm"),
+            monthly_wet_days=_floats(raw, "monthly_wet_days"),
+            precip_occurrence_persistence=float(
+                raw.get("precip_occurrence_persistence", 0.25)
+            ),
+            precip_amount_gamma_shape=float(raw.get("precip_amount_gamma_shape", 1.0)),
         )
     return ClimateLibrary(climates=climates)
 
