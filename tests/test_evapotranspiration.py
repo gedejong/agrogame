@@ -57,6 +57,7 @@ def test_actual_et_limited_by_availability_and_roots() -> None:
         cast(WaterActuator, water),
         comps,
         root_fractions=(1.0, 0.0, 0.0),
+        root_depth_cm=25.0,  # the bottom of the one rooted layer
     )
     assert actual.evaporation_mm >= 0.0 and actual.transpiration_mm >= 0.0
 
@@ -221,6 +222,7 @@ def test_transpiration_clamped_to_potential() -> None:
         cast(WaterActuator, water),
         comps,
         root_fractions=(1.0, 0.0, 0.0),
+        root_depth_cm=25.0,  # the bottom of the one rooted layer
     )
     assert actual.transpiration_mm <= comps.potential_transp_mm + 1e-9
 

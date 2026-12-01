@@ -63,8 +63,10 @@ class CropPreset:
     # (Greenwood et al. 1990 domain); wheat 1.55 (Justes et al. 1994).
     n_crit_reference_biomass_t_ha: float | None = None
     # Soil-water depletion fraction for no stress, RAW = p * TAW (#660; FAO-56
-    # Table 22, Allen et al. 1998). Display only: the API reports it for the
-    # root-zone water gauge and no engine module reads it. None -> not given.
+    # Table 22, Allen et al. 1998), as declared in the YAML; the API reports it
+    # for the root-zone water gauge. ``_build_roots`` copies the same key into
+    # ``RootParams.depletion_fraction_p``, which the ET module reads (#535).
+    # None -> not given.
     depletion_fraction_p: float | None = None
     key: str = ""
     harvest_product: HarvestProduct = GRAIN_PRODUCT

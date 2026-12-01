@@ -110,6 +110,7 @@ def test_massflow_supply_increases_with_transpiration() -> None:
         cast(WaterActuator, water),
         comps,
         root_fracs,
+        root_depth_cm=sum(ly.depth_cm for ly in profile.layers),  # uniform roots
     )
     total1 = actual1.transpiration_mm
     # Second day: increase potential to drive higher transpiration
@@ -121,6 +122,7 @@ def test_massflow_supply_increases_with_transpiration() -> None:
         cast(WaterActuator, water),
         comps_high,
         root_fracs,
+        root_depth_cm=sum(ly.depth_cm for ly in profile.layers),  # uniform roots
     )
     total2 = actual2.transpiration_mm
 
@@ -165,6 +167,7 @@ def test_massflow_uptake_bounded_by_availability() -> None:
         cast(WaterActuator, water),
         comps,
         rf,
+        root_depth_cm=profile.layers[0].depth_cm,  # layer 0 only
     )
 
     # NO3 cannot go below zero
@@ -199,6 +202,7 @@ def test_massflow_decreases_with_water_stress() -> None:
             cast(WaterActuator, water),
             comps,
             rf,
+            root_depth_cm=sum(ly.depth_cm for ly in profile.layers),  # uniform roots
         )
         uptake = max(0.0, no3_before - sum(nstate.no3))
         return actual.transpiration_mm, uptake
@@ -256,5 +260,6 @@ def test_zero_et_and_zero_no3_yield_zero_uptake() -> None:
         cast(WaterActuator, water),
         comps,
         rf,
+        root_depth_cm=sum(ly.depth_cm for ly in profile.layers),  # uniform roots
     )
     assert sum(nstate.no3) == no3_before

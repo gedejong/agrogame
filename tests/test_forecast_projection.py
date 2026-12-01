@@ -15,12 +15,11 @@ from agrogame.api.forecast import (
     project_soil_forecast,
     root_zone_mineral_n_kg_ha,
     root_zone_sum,
-    root_zone_water_mm,
     stage_depth_multiplier,
     _water_day,
     _WaterDrivers,
-    water_stress_coefficient,
 )
+from agrogame.plant.stress import root_zone_water_mm, water_stress_coefficient
 from agrogame.atmosphere.et.module import Evapotranspiration
 from agrogame.atmosphere.et.types import EtState
 from agrogame.params.phenology import PhenologyStage
