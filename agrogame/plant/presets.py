@@ -59,6 +59,13 @@ class CropPreset:
     # and wheat (Justes et al.) set these in the YAML presets.
     n_crit_a: float | None = None
     n_crit_b: float | None = None
+    # Shoot DM (t/ha) below which the curve is held flat (#603). None -> 1.0
+    # (Greenwood et al. 1990 domain); wheat 1.55 (Justes et al. 1994).
+    n_crit_reference_biomass_t_ha: float | None = None
+    # Soil-water depletion fraction for no stress, RAW = p * TAW (#660; FAO-56
+    # Table 22, Allen et al. 1998). Display only: the API reports it for the
+    # root-zone water gauge and no engine module reads it. None -> not given.
+    depletion_fraction_p: float | None = None
     key: str = ""
     harvest_product: HarvestProduct = GRAIN_PRODUCT
 
@@ -132,6 +139,7 @@ def _build_canopy(raw: dict) -> CanopyParams:
         ),
         senescence_grain_fill_max=float(c.get("senescence_grain_fill_max", 2.0)),
         grain_fill_duration_gdd=float(c.get("grain_fill_duration_gdd", 900.0)),
+        green_leaf_dies_at_maturity=bool(c.get("green_leaf_dies_at_maturity", True)),
         harvest_index=float(c.get("harvest_index", 0.45)),
         grains_per_g_source=float(c.get("grains_per_g_source", 0.0)),
         grain_set_window_gdd=float(c.get("grain_set_window_gdd", 200.0)),
@@ -146,9 +154,6 @@ def _build_canopy(raw: dict) -> CanopyParams:
         frost_threshold_c=float(c.get("frost_threshold_c", 0.0)),
         frost_damage_fraction=float(c.get("frost_damage_fraction", 0.3)),
         heat_damage_threshold_c=float(c.get("heat_damage_threshold_c", 35.0)),
-        heat_grain_reduction_fraction=float(
-            c.get("heat_grain_reduction_fraction", 0.5)
-        ),
         waterlog_days_for_damage=int(c.get("waterlog_days_for_damage", 3)),
         waterlog_lai_loss_fraction=float(c.get("waterlog_lai_loss_fraction", 0.15)),
     )
@@ -233,6 +238,16 @@ def _load_crop_presets_cached(p: Path) -> CropLibrary:
             ),
             n_crit_b=(
                 float(raw["n_crit_b"]) if raw.get("n_crit_b") is not None else None
+            ),
+            n_crit_reference_biomass_t_ha=(
+                float(raw["n_crit_reference_biomass_t_ha"])
+                if raw.get("n_crit_reference_biomass_t_ha") is not None
+                else None
+            ),
+            depletion_fraction_p=(
+                float(raw["depletion_fraction_p"])
+                if raw.get("depletion_fraction_p") is not None
+                else None
             ),
             key=key,
             harvest_product=_build_harvest_product(raw),

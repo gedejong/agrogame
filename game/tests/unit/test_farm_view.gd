@@ -25,7 +25,7 @@ const _REPLY := {
 	"action": {"action": "irrigate", "cost_credits": 5, "balance_credits": 900},
 }
 
-var _auto_cutaway: bool
+var _auto_soil_view: bool
 
 
 ## Stands in for ApiClient: records calls and answers at once (or on demand,
@@ -35,6 +35,8 @@ class ApiStub:
 	var calls: Array = []
 	var game_reply: Array = [true, {}]
 	var defer_game: bool = false
+	## The forecasts asked for, as [field_id, callback], answered by the test.
+	var forecasts: Array = []
 	var _game_cb: Callable
 
 	func get_game(game_id: String, callback: Callable) -> void:
@@ -45,6 +47,15 @@ class ApiStub:
 
 	func reply_game(ok: bool, data: Dictionary) -> void:
 		_game_cb.call(ok, data)
+
+	func get_forecast(_game_id: String, field_id: String, callback: Callable) -> void:
+		calls.append(["forecast", field_id])
+		forecasts.append([field_id, callback])
+
+	func preview_action(
+		_id: String, field_id: String, action: String, params: Dictionary, _cb: Callable
+	) -> void:
+		calls.append(["preview", field_id, action, params])
 
 	func create_game(callback: Callable, _fields: Array = []) -> void:
 		calls.append(["create_game"])
@@ -61,12 +72,12 @@ class ApiStub:
 
 func before_each() -> void:
 	# The debug demo driver would plant and step on its own; keep the view idle.
-	_auto_cutaway = ProjectSettings.get_setting("agrogame/debug/auto_cutaway", false)
-	ProjectSettings.set_setting("agrogame/debug/auto_cutaway", false)
+	_auto_soil_view = ProjectSettings.get_setting("agrogame/debug/auto_soil_view", false)
+	ProjectSettings.set_setting("agrogame/debug/auto_soil_view", false)
 
 
 func after_each() -> void:
-	ProjectSettings.set_setting("agrogame/debug/auto_cutaway", _auto_cutaway)
+	ProjectSettings.set_setting("agrogame/debug/auto_soil_view", _auto_soil_view)
 	GameState.game_id = ""
 
 
@@ -126,7 +137,7 @@ func test_preview_actions_cover_fixed_cost_buttons() -> void:
 	# Cost-preview specs (#318) must carry an action, label and params each,
 	# so the previewed cost label matches the executed action's deduction.
 	var actions: Array = []
-	for spec: Dictionary in FarmView._PREVIEW_ACTIONS:
+	for spec: Dictionary in ActionPreviews.ACTIONS:
 		assert_true(spec.has("action"), "spec has action")
 		assert_true(spec.has("label"), "spec has label")
 		assert_true(spec.has("params"), "spec has params")
@@ -140,7 +151,7 @@ func test_preview_actions_cover_fixed_cost_buttons() -> void:
 func test_preview_irrigate_params_match_handler() -> void:
 	# The irrigate handler sends amount_mm=20; the preview spec must agree
 	# so the shown cost equals the ledger deduction.
-	for spec: Dictionary in FarmView._PREVIEW_ACTIONS:
+	for spec: Dictionary in ActionPreviews.ACTIONS:
 		if spec["action"] == "irrigate":
 			assert_eq(spec["params"].get("amount_mm"), 20)
 
@@ -149,7 +160,7 @@ func test_preview_fertilize_is_variable_cost() -> void:
 	# Fertilize spans several priced tiers (#349 review), so its spec carries no
 	# fixed params: the preview resolves the cheapest tier at request time and
 	# the button shows a "from" price, gating only when no tier is affordable.
-	for spec: Dictionary in FarmView._PREVIEW_ACTIONS:
+	for spec: Dictionary in ActionPreviews.ACTIONS:
 		if spec["action"] == "fertilize":
 			assert_true(spec.get("variable_cost", false), "fertilize previews a from-price")
 			assert_true(spec["params"].is_empty(), "fertilize params resolved dynamically")
@@ -159,7 +170,7 @@ func test_preview_lime_is_variable_cost() -> void:
 	# Lime is offered in t/ha tiers through its own picker (#465), so like
 	# fertilize it previews the cheapest tier as a "from" price rather than a
 	# fixed cost.
-	for spec: Dictionary in FarmView._PREVIEW_ACTIONS:
+	for spec: Dictionary in ActionPreviews.ACTIONS:
 		if spec["action"] == "lime":
 			assert_true(spec.get("variable_cost", false), "lime previews a from-price")
 			assert_true(spec["params"].is_empty(), "lime params resolved dynamically")
@@ -207,7 +218,7 @@ func test_two_patches_sharing_a_soil_map_by_index() -> void:
 	view._apply_patch_data({"field_1": [maize, rice]})
 	assert_eq(_band(view, "crop_key"), ["maize", "maize", "maize", "rice", "rice", "rice"])
 	assert_eq(_band(view, "lai"), [1.0, 1.0, 1.0, 3.0, 3.0, 3.0])
-	assert_eq(view._daily_history.keys(), [0, 1], "one history per patch")
+	assert_eq(view._daily_history.keys(), ["field_1/0", "field_1/1"], "one history per patch")
 	# Plant and Harvest send the tile's own patch: 0 from column 0, 1 from column
 	# 5. A soil-name lookup gives the same index for both bands and fails here.
 	# Both name field_1, the only field the view renders (#548).
@@ -221,7 +232,7 @@ func test_two_patches_sharing_a_soil_map_by_index() -> void:
 		view._on_harvest_pressed()
 		assert_eq(api.calls[-1], ["action", "field_1", "harvest", {"patch_idx": case[1]}])
 	# Completion touches band 1 only.
-	view._on_plant_complete(true, {}, "sorghum", 1)
+	view._on_plant_complete(true, {}, "sorghum", "field_1", 1)
 	assert_eq(_band(view, "crop_key"), ["maize", "maize", "maize", "sorghum", "sorghum", "sorghum"])
 
 
@@ -240,7 +251,7 @@ func test_missing_game_returns_to_title_without_creating_one() -> void:
 	assert_eq(api.calls, [["get_game", "gone"]], "no replacement game")
 
 
-## Chain `chain`'s reply for _PREVIEW_ACTIONS[i]. cost_credits encodes both,
+## Chain `chain`'s reply for ACTIONS[i]. cost_credits encodes both,
 ## irrigate 11/21, fertilize 12/22, tillage 13/23, lime 14/24. The older chain
 ## of each overlapping pair (odd) is unaffordable and the newer (even) is
 ## affordable, so a stale reply also shows in the tooltip, `disabled` and balance.
@@ -254,8 +265,8 @@ func _preview_reply(chain: int, i: int) -> Dictionary:
 ## No button may show a code whose last digit belongs to another action.
 func _assert_own_codes(view: Node3D, after: String) -> void:
 	var price := RegEx.create_from_string("(\\d+)cr\\)$")
-	for i in range(FarmView._PREVIEW_ACTIONS.size()):
-		var btn: Button = view._action_button_for(FarmView._PREVIEW_ACTIONS[i]["action"])
+	for i in range(ActionPreviews.ACTIONS.size()):
+		var btn: Button = view._previews.button_for(ActionPreviews.ACTIONS[i]["action"])
 		var found := price.search(btn.text)
 		if found != null:
 			assert_eq(int(found.get_string(1)) % 10, i + 1, "%s after %s" % [btn.text, after])
@@ -276,9 +287,9 @@ func _overlap_two_refreshes(view: Node3D, api: ApiClientTest.PreviewStubClient, 
 
 
 func _assert_chain_shown(view: Node3D, chain: int) -> void:
-	for i in range(FarmView._PREVIEW_ACTIONS.size()):
-		var spec: Dictionary = FarmView._PREVIEW_ACTIONS[i]
-		var btn: Button = view._action_button_for(spec["action"])
+	for i in range(ActionPreviews.ACTIONS.size()):
+		var spec: Dictionary = ActionPreviews.ACTIONS[i]
+		var btn: Button = view._previews.button_for(spec["action"])
 		var code: int = 10 * chain + i + 1
 		var label := ActionCost.format_button_label(
 			spec["label"], code, spec.get("variable_cost", false)
@@ -426,7 +437,7 @@ func test_bar_stays_held_until_each_step_and_action_is_applied() -> void:
 	for ok: bool in affordable:
 		api.reply_ok("preview", {"cost_credits": 5, "balance_credits": 900, "affordable": ok})
 	for i in range(affordable.size()):
-		var btn: Button = view._action_button_for(FarmView._PREVIEW_ACTIONS[i]["action"])
+		var btn: Button = view._previews.button_for(ActionPreviews.ACTIONS[i]["action"])
 		assert_eq(btn.disabled, not affordable[i], "%s follows its latest reply" % btn.name)
 	assert_false(view.harvest_btn.disabled, "Harvest follows the standing crop")
 	view._deselect()

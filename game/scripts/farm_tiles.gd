@@ -20,14 +20,17 @@ const STAGE_MAP := {
 	"maturity": 4,
 }
 
-## Heat-damage severity for a HeatDamageApplied event lacking its
-## grain_reduction_factor (#569). The engine always sends the factor, so this
-## only covers a malformed event, which still says heat damage happened: rather
-## than show none, read it as the engine's default heat_grain_reduction_fraction,
-## 0.5 (CanopyParams in agrogame/params/canopy.py, and the preset loader's own
-## default in agrogame/plant/presets.py; maize's value, after DSSAT CERES heat
-## stress on grain set as cited there, Hatfield & Prueger 2015).
-const HEAT_SEVERITY_FALLBACK: float = 0.5
+## Display severity of a HeatDamageApplied event (#664). The event reports
+## exposure only (tmax_c, threshold_c) and changes no growth, so the tint
+## strength is a UI constant, not a science parameter, the same on every heat
+## day. 0.5 is the mid-strength value the tint used before the grain cap was
+## retired; its strength is a taste call (#641).
+const HEAT_PRESENCE_SEVERITY: float = 0.5
+
+## Per-patch reply fields the Quick Status gauges read (#660, docs/api.md).
+const GAUGE_FIELDS: Array[String] = [
+	"growth_vs_potential", "root_zone_water_fraction", "depletion_fraction_p"
+]
 
 
 ## Build a grid.x by grid.y tile grid: a soil-shaded plane per tile under
@@ -51,8 +54,6 @@ static func build_grid(
 		for col in range(grid.x):
 			var mat := ShaderMaterial.new()
 			mat.shader = shader
-			mat.set_shader_parameter("som_frac", 0.0)
-			mat.set_shader_parameter("moisture_frac", 0.0)
 			mat.set_shader_parameter("selected", 0.0)
 			var mesh_inst := MeshInstance3D.new()
 			mesh_inst.mesh = box
@@ -104,19 +105,26 @@ static func build_grid(
 	}
 
 
-## Per-nutrient stress (#262) and transient morphological damage (#259) from one
-## patch's events, each the maximum over the events, 0 = none and 1 = severe.
-## Keys: n_stress, p_stress, fe_stress, zn_stress, frost_damage, heat_damage.
+## Per-nutrient stress (#262, S and Mn #660) and transient morphological damage
+## (#259) from one patch's events, each the maximum over the events, 0 = none and
+## 1 = severe. Keys: n_stress, p_stress, s_stress, fe_stress, zn_stress,
+## mn_stress, frost_damage, heat_damage, and water_ks, today's Ks: the last
+## WaterStressComputed stress (1 = none), as the ADR-017 drought alert reads it.
 static func stress_from_events(events: Array) -> Dictionary:
 	var n_stress: float = 0.0
 	var p_stress: float = 0.0
+	var s_stress: float = 0.0
 	var fe_stress: float = 0.0
 	var zn_stress: float = 0.0
+	var mn_stress: float = 0.0
 	var frost_dmg: float = 0.0
 	var heat_dmg: float = 0.0
+	var water_ks: float = 1.0
 	for evt: Dictionary in events:
 		var et: String = evt.get("event_type", "")
-		if et == "NutrientStressComputed":
+		if et == "WaterStressComputed":
+			water_ks = clampf(float(evt.get("data", {}).get("stress", 1.0)), 0.0, 1.0)
+		elif et == "NutrientStressComputed":
 			var d: Dictionary = evt.get("data", {})
 			# API: stress=1 healthy, 0=severe. Invert for display.
 			var s: float = clampf(1.0 - d.get("stress", 1.0), 0.0, 1.0)
@@ -125,40 +133,44 @@ static func stress_from_events(events: Array) -> Dictionary:
 					n_stress = maxf(n_stress, s)
 				"P":
 					p_stress = maxf(p_stress, s)
+				"S":
+					s_stress = maxf(s_stress, s)
 				"Fe":
 					fe_stress = maxf(fe_stress, s)
 				"Zn":
 					zn_stress = maxf(zn_stress, s)
+				"Mn":
+					mn_stress = maxf(mn_stress, s)
 		elif et == "FrostDamageApplied":
 			var fs: float = clampf(float(evt.get("data", {}).get("severity", 0.5)), 0.0, 1.0)
 			frost_dmg = maxf(frost_dmg, fs)
 		elif et == "HeatDamageApplied":
-			heat_dmg = maxf(heat_dmg, heat_severity(evt.get("data", {})))
+			heat_dmg = maxf(heat_dmg, heat_severity())
 	return {
 		"n_stress": n_stress,
 		"p_stress": p_stress,
+		"s_stress": s_stress,
 		"fe_stress": fe_stress,
 		"zn_stress": zn_stress,
+		"mn_stress": mn_stress,
 		"frost_damage": frost_dmg,
 		"heat_damage": heat_dmg,
+		"water_ks": water_ks,
 	}
 
 
-## Severity in [0, 1] of one HeatDamageApplied event's `data`. The engine sends
-## grain_reduction_factor = 1 - heat_grain_reduction_fraction, the multiplier on
-## that day's grain growth (CanopyRuntime._check_heat_damage), and no severity
-## field, so the severity is the fraction of grain growth lost: 1 - factor. That
-## is 0.5 for maize and 0.6 for wheat (data/crops/presets.yaml).
-static func heat_severity(data: Dictionary) -> float:
-	if not data.has("grain_reduction_factor"):
-		push_warning("HeatDamageApplied without grain_reduction_factor: %s" % data)
-		return HEAT_SEVERITY_FALLBACK
-	return clampf(1.0 - float(data["grain_reduction_factor"]), 0.0, 1.0)
+## Severity in [0, 1] of a HeatDamageApplied event: presence-only (#664), the
+## constant HEAT_PRESENCE_SEVERITY whatever the event carries.
+static func heat_severity() -> float:
+	return HEAT_PRESENCE_SEVERITY
 
 
-## Write one patch of a /step payload into every tile whose patch_idx matches,
-## and return those tiles' indices, ascending, for the caller to refresh.
-static func write_patch(patch: Dictionary, patch_idx: int, tile_data: Array) -> Array[int]:
+## Write `field_id`'s patch `patch_idx` of a /step payload into every tile laid
+## out as that (field, patch) (#600), and return those tiles' indices,
+## ascending, for the caller to refresh.
+static func write_patch(
+	patch: Dictionary, field_id: String, patch_idx: int, tile_data: Array
+) -> Array[int]:
 	var stage_name: String = patch.get("crop_stage", "")
 	var stage: int = STAGE_MAP.get(stage_name, 0)
 	var lai: float = patch.get("lai", 0.0)
@@ -169,14 +181,20 @@ static func write_patch(patch: Dictionary, patch_idx: int, tile_data: Array) -> 
 	# Continuous development stage (WOFOST DVS); -1 when the API omits
 	# it, in which case the visuals fall back to a per-stage nominal value.
 	var dev_stage: float = float(patch.get("dev_stage", -1.0))
+	var root_cm: float = float(patch.get("root_depth_cm", 0.0))
 	var stress := stress_from_events(patch.get("events", []))
-	var written: Array[int] = []
-	for i in range(tile_data.size()):
-		if tile_data[i]["patch_idx"] != patch_idx:
-			continue
+	var written := FarmLayout.tiles_of(field_id, patch_idx, tile_data)
+	for i: int in written:
 		var tile: Dictionary = tile_data[i]
 		tile["som_total_c_g_m2"] = som
 		tile["theta_surface"] = theta
+		# The top's colour and gloss, from the profile the faces draw (#680).
+		var soil: Variant = patch.get("soil_state")
+		if soil is Dictionary and SoilFaceColour.has_profile(soil):
+			tile["surface_albedo"] = SoilFaceColour.surface_albedo(
+				soil, SoilFaceColour.colour_key(tile)
+			)
+			tile["surface_saturation"] = SoilFaceColour.saturation(soil)
 		# Season-peak LAI anchors canopy-loss senescence; it resets
 		# when a new crop is sown or the season restarts.
 		var prev_crop: String = tile.get("crop_key", "")
@@ -186,18 +204,19 @@ static func write_patch(patch: Dictionary, patch_idx: int, tile_data: Array) -> 
 			lai_peak = maxf(prev_peak, lai)
 		tile["crop_key"] = crop_key
 		tile["crop_stage"] = stage
+		tile["crop_stage_name"] = stage_name
+		tile["root_depth_cm"] = root_cm
 		tile["lai"] = lai
 		tile["dev_stage"] = dev_stage
 		tile["lai_peak"] = lai_peak
 		tile["water_stress"] = patch.get("water_stress", 1.0)
 		tile["grain_g_m2"] = grain
-		tile["n_stress"] = stress["n_stress"]
-		tile["p_stress"] = stress["p_stress"]
-		tile["fe_stress"] = stress["fe_stress"]
-		tile["zn_stress"] = stress["zn_stress"]
-		tile["frost_damage"] = stress["frost_damage"]
-		tile["heat_damage"] = stress["heat_damage"]
-		written.append(i)
+		for key: String in stress:
+			tile[key] = stress[key]
+		# The Quick Status gauges (#660); -1 = not in the reply (JSON null).
+		for key: String in GAUGE_FIELDS:
+			var value: Variant = patch.get(key)
+			tile[key] = -1.0 if value == null else float(value)
 	return written
 
 
@@ -220,11 +239,58 @@ static func reconcile_crops(fields: Dictionary, tile_data: Array) -> Array[int]:
 		var crop_key: String = patches[patch_idx].get("crop_key", "")
 		if crop_key == tile["crop_key"]:
 			continue
-		tile["crop_key"] = crop_key
-		tile["crop_stage"] = 0 if crop_key.is_empty() else 1
-		tile["lai"] = 0.0
-		tile["lai_peak"] = 0.0
-		tile["dev_stage"] = -1.0  # no DVS yet: the visuals take the stage's nominal one
-		tile["grain_g_m2"] = 0.0
+		_start_crop(tile, crop_key)
 		changed.append(i)
 	return changed
+
+
+## Bare `field_id`'s patch `patch_idx` after a Harvest reply, so no growth,
+## stress icon input or damage tally outlives the crop. Returns its tiles.
+static func clear_crop(field_id: String, patch_idx: int, tile_data: Array) -> Array[int]:
+	return sow_crop("", field_id, patch_idx, tile_data)
+
+
+## `crop_key` freshly sown on `field_id`'s patch `patch_idx`, as a Plant reply
+## writes it. Returns its tiles' indices, ascending.
+static func sow_crop(
+	crop_key: String, field_id: String, patch_idx: int, tile_data: Array
+) -> Array[int]:
+	var tiles := FarmLayout.tiles_of(field_id, patch_idx, tile_data)
+	for i: int in tiles:
+		_start_crop(tile_data[i], crop_key)
+	return tiles
+
+
+## Fold the earlier days of a multi-day step's damage into each patch's
+## `events`, which hold the last day only, so the 3D heat and frost icons and the
+## tile's damage severity latch over the whole step (#630). Drought, nutrient and
+## the other stresses keep reading the last day. A last-day event is then in the
+## list twice, which the maximum and the icon set do not mind.
+static func latch_step_damage(snapshots: Array, patches: Dictionary) -> void:
+	for snap: Dictionary in snapshots:
+		var patch_list: Array = patches.get(snap.get("field_id", ""), [])
+		var idx: int = snap.get("patch_idx", -1)
+		if idx < 0 or idx >= patch_list.size():
+			continue
+		var events: Array = patch_list[idx].get("events", [])
+		for evt: Dictionary in snap.get("events", []):
+			if evt.get("event_type", "") in [CropStatus.HEAT_KEY, CropStatus.FROST_KEY]:
+				events.append(evt)
+		patch_list[idx]["events"] = events
+
+
+## One tile's crop as freshly sown (`crop_key`) or bare (""): no growth, stage,
+## roots, stress, damage or tally carried over from the crop it replaces.
+static func _start_crop(tile: Dictionary, crop_key: String) -> void:
+	tile["crop_key"] = crop_key
+	tile["crop_stage"] = 0 if crop_key.is_empty() else 1
+	tile["crop_stage_name"] = ""
+	tile["root_depth_cm"] = 0.0
+	tile["lai"] = 0.0
+	tile["lai_peak"] = 0.0
+	tile["dev_stage"] = -1.0  # no DVS yet: the visuals take the stage's nominal one
+	tile["grain_g_m2"] = 0.0
+	tile.merge(stress_from_events([]), true)
+	tile["growth_vs_potential"] = -1.0
+	tile["depletion_fraction_p"] = -1.0
+	CropStatus.reset_tally(tile)

@@ -91,6 +91,7 @@ payload.
 | `DenitrificationOccurred` | `layer: int`, `amount_kg_ha: float` | NO3 lost as N2 gas (anaerobic) |
 | `VolatilizationOccurred` | `layer: int`, `amount_kg_ha: float` | NH3 lost to atmosphere |
 | `NutrientLeached` | `nutrient: str`, `amount_kg_ha: float`, `layer: int` | Nutrient lost below root zone |
+| `ProtonLoadOccurred` | `layer: int`, `h_kmol_ha: float` | Net H+ released (+) or consumed (-) by the N transformations; drives soil pH (ADR-020) |
 | `MassFlowNSupplyComputed` | `total_kg_ha: float`, `by_layer: float[]` (kg/ha, one per layer) | Diagnostic: potential NO3 supply to roots by transpiration mass flow; neither debited from the soil nor credited to the plant |
 
 ### Plant Growth
@@ -111,8 +112,8 @@ payload.
 | `WaterStressComputed` | `supply_mm: float`, `demand_mm: float`, `stress: float` | Water stress ratio (1=none, 0=severe) |
 | `NutrientStressComputed` | `nutrient: str`, `uptake_kg_ha: float`, `demand_kg_ha: float`, `stress: float` | Nutrient limitation |
 | `PlantNUptakeComputed` | `uptake_kg_ha: float`, `demand_kg_ha: float` (kg N/ha) | Diagnostic: the day's soil N uptake and demand, handed to whole-shoot plant-N accounting (#360) |
-| `FrostDamageApplied` | `lai_loss: float` (m²/m²), `biomass_loss_g_m2: float`, `tmin_c: float` (°C), `severity: float` (0–1) | Frost cut leaf area and biomass |
-| `HeatDamageApplied` | `grain_reduction_factor: float`, `tmax_c: float` (°C) | Heat above the crop's threshold at flowering or grain fill; that day's grain growth is multiplied by `grain_reduction_factor`. There is no `severity` field; the client derives one ([below](#what-the-godot-client-reads)) |
+| `FrostDamageApplied` | `lai_loss: float` (m²/m²), `biomass_loss_g_m2: float`, `tmin_c: float` (°C), `severity: float` (0–1), `threshold_c: float` (°C, the crop's frost threshold) | Tmin fell below the threshold in the emerged, vegetative or flowering stage and cut leaf area and biomass |
+| `HeatDamageApplied` | `tmax_c: float` (°C), `threshold_c: float` (°C, the crop's heat threshold) | Tmax above the crop's `threshold_c` on a flowering or grain-fill day; no effect on growth |
 | `WaterloggingDetected` | `layer: int`, `theta: float`, `saturation: float` (m³/m³) | Top layer at or above 95 % of saturation, on each such day |
 
 ### Soil Biology
@@ -130,7 +131,7 @@ payload.
 
 | Event | Key Fields | Description |
 |-------|-----------|-------------|
-| `SoilPHUpdated` | `layer: int`, `ph: float` | pH change from buffering |
+| `SoilPHUpdated` | `layer: int`, `ph: float` | pH change from the N-cycle proton load, lime or buffering |
 | `PhosphorusFixationOccurred` | `layer: int`, `amount_fixed_kg_ha: float` | P locked into minerals |
 
 ### Soil Gas and Redox
@@ -165,30 +166,35 @@ those keys. `event_type` alone is not unique: `CanopyIntercepted` and
 
 ## What the Godot Client Reads
 
-The client reads events only from `patches[field_id][i].events`, the last
-stepped day; it ignores `daily_snapshots[].events`. These are the only types
-and `data` fields it reads. It does not read `EvapotranspirationComputed`.
+The client reads events from `patches[field_id][i].events`, the last stepped
+day, and, for the crop-status damage tally (#630), the `HeatDamageApplied` and
+`FrostDamageApplied` events of `daily_snapshots[].events`. The tally reads the
+snapshots only, so the last day, which both carry, counts once. These are the
+only types and `data` fields it reads, apart from the rows marked "none
+(client)": those fed the pit cutaway's flow tubes, which ADR-022 retired
+(#647), and no client script reads them now. It does not read
+`EvapotranspirationComputed`.
 
 | Event | `data` fields read | Script | Drives |
 |-------|--------------------|--------|--------|
-| `NutrientStressComputed` | `nutrient`, `stress`, `uptake_kg_ha` | `farm_tiles.gd`, `stress_icons.gd`, `flow_overlay.gd` | Crop stress visuals, deficiency icons (`stress` < 0.5), N and P uptake tubes |
-| `WaterStressComputed` | `stress` | `stress_icons.gd` | Drought icon (`stress` < 0.5) |
-| `FrostDamageApplied` | `severity` | `farm_tiles.gd`, `stress_icons.gd` | Crop frost visuals and icon |
-| `HeatDamageApplied` | `grain_reduction_factor`: severity is `1 − grain_reduction_factor`, the share of that day's grain growth lost, clamped to [0, 1] (#569). If the field is missing, the client logs a warning and uses 0.5 | `farm_tiles.gd`, `stress_icons.gd` | Crop heat visuals and icon |
+| `NutrientStressComputed` | `nutrient`, `stress` | `farm_tiles.gd`, `quick_status_card.gd`, `stress_icons.gd` | Crop stress visuals, the Quick Status Nutrients gauge (minimum over all six nutrients, N, P, S, Fe, Zn and Mn, naming the limiting one) and its advice, deficiency icons (`stress` < 0.5) |
+| `WaterStressComputed` | `stress` (the last one of the day) | `farm_tiles.gd`, `quick_status_card.gd`, `stress_icons.gd` | The Quick Status Water gauge (today's Ks, #660) and its advice, drought icon (`stress` < 0.5) |
+| `FrostDamageApplied` | `severity`, `lai_loss` (snapshots: summed per crop), `threshold_c` (latest, for the row's wording) | `farm_tiles.gd`, `stress_icons.gd` | Crop frost visuals and icon |
+| `HeatDamageApplied` | presence (the heat icon and tint show whenever the event appears, #664), and `threshold_c` (snapshots: days counted per crop, latest threshold). A missing `threshold_c` drops the threshold clause from the status row | `farm_tiles.gd`, `stress_icons.gd` | Crop heat visuals and icon |
 | `WaterloggingDetected` | none; its presence shows the icon | `stress_icons.gd` | Waterlogging icon |
 | `RedoxChanged` | `eh_mv` | `stress_icons.gd` | Anaerobic icon (`eh_mv` < −100) |
-| `WaterInfiltrated` | `amounts_mm` (summed), `layer_indices` | `flow_overlay.gd` | Infiltration tubes, rain connector, pulse above 5 mm |
-| `WaterDrained` | `amount_mm`, `from_layer`, `to_layer` | `flow_overlay.gd` | Drainage tubes |
-| `TranspirationByLayer` | `total_mm`, `layer_indices` | `flow_overlay.gd` | Transpiration tube |
-| `EvaporationTaken`, `RunoffGenerated` | `amount_mm` | `flow_overlay.gd` | Evaporation and runoff tubes |
-| `NitrificationOccurred`, `MineralizationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached` | `amount_kg_ha`, `layer` | `flow_overlay.gd` | Nitrogen tubes |
-| `PhosphorusFixationOccurred` | `amount_fixed_kg_ha`, `layer` | `flow_overlay.gd` | P fixation tube |
-| `SOMDecomposed` | `decomposed_c_kg_ha`, `layer` | `flow_overlay.gd` | Decomposition tube |
-| `CO2Respired` | `co2_c_kg_ha`, `layer` | `flow_overlay.gd` | Respiration tube |
-| `N2OEmitted` | `amount_kg_n_ha`, `layer` | `flow_overlay.gd` | N2O tube |
-| `CH4Emitted`, `CH4Oxidized` | `amount_kg_c_ha`, `layer` | `flow_overlay.gd` | Methane tubes |
-| `TillageApplied` | `macro_destroyed_frac` | `flow_overlay.gd` | Tillage tube |
-| `AggregateStructureUpdated` | `mwd_mm`, `layer` | `flow_overlay.gd` | Aggregation tube |
+| `WaterInfiltrated` | none | none (client) | nothing since #647 |
+| `WaterDrained` | none | none (client) | nothing since #647 |
+| `TranspirationByLayer` | none | none (client) | nothing since #647 |
+| `EvaporationTaken`, `RunoffGenerated` | none | none (client) | nothing since #647 |
+| `NitrificationOccurred`, `MineralizationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached` | none | none (client) | nothing since #647 |
+| `PhosphorusFixationOccurred` | none | none (client) | nothing since #647 |
+| `SOMDecomposed` | none | none (client) | nothing since #647 |
+| `CO2Respired` | none | none (client) | nothing since #647 |
+| `N2OEmitted` | none | none (client) | nothing since #647 |
+| `CH4Emitted`, `CH4Oxidized` | none | none (client) | nothing since #647 |
+| `TillageApplied` | none | none (client) | nothing since #647 |
+| `AggregateStructureUpdated` | none | none (client) | nothing since #647 |
 
 ## Multi-day Event Duplication
 

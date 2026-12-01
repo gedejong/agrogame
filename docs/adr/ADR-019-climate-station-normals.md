@@ -3,8 +3,8 @@
 ## Status
 
 <!-- One of: Proposed | Accepted | Deprecated | Superseded by ADR-YYY -->
-Proposed. Edwin ruled D1-D5 on #560 (2026-11-18); this record is accepted before
-the first leg (#586, Sahel) merges.
+Accepted, 2026-12-01 (Edwin). Edwin ruled D1-D5 on #560 (2026-11-18) and
+accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.
 
 ## Context
 

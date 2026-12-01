@@ -39,8 +39,12 @@ def _run_scenario(
     seed: int = 42,
     *,
     fertilizer_kg_ha: float = 0.0,
+    daily_lai: list[float] | None = None,
 ) -> tuple[float, float, str, float]:
-    """Run a crop×climate simulation and return (biomass, lai, stage, grain)."""
+    """Run a crop×climate simulation and return (biomass, lai, stage, grain).
+
+    ``daily_lai``, when given, collects the end-of-day LAI of every day (#623).
+    """
     _load_crop_presets_cached.cache_clear()
     _load_climate_presets_cached.cache_clear()
     crops = load_crop_presets(Path("data/crops/presets.yaml"))
@@ -66,6 +70,8 @@ def _run_scenario(
             shortwave_mj_m2=rec.shortwave_mj_m2 or 12.0,
             sim_date=rec.day,
         )
+        if daily_lai is not None:
+            daily_lai.append(orch.canopy.state.lai)
     return (
         orch.canopy.state.biomass_g_m2,
         orch.canopy.state.lai,
@@ -79,11 +85,13 @@ def _run_scenario(
 
 def test_winter_wheat_netherlands_spring_start() -> None:
     """NL winter wheat 150d Apr start should reach maturity with decent biomass."""
-    biomass, lai, stage, _grain = _run_scenario(
+    daily_lai: list[float] = []
+    biomass, _lai, stage, _grain = _run_scenario(
         "winter_wheat",
         "netherlands_temperate",
         date(2024, 4, 1),
         fertilizer_kg_ha=200.0,
+        daily_lai=daily_lai,
     )
     assert stage == "MATURITY"
     # Literature total above-ground biomass for NW-European wheat:
@@ -92,7 +100,9 @@ def test_winter_wheat_netherlands_spring_start() -> None:
     # a >~30% regression at the low end and unphysical growth at the top.
     assert 1000 < biomass < 2200
     # Peak LAI for a closed wheat canopy: 4-8 (WOFOST; Hay & Porter 2006).
-    assert 3.0 < lai < 8.5
+    # #623 (D2, Edwin 2026-11-25): the season peak, since a mature determinate
+    # crop has no green leaf by day 150.
+    assert 3.0 < max(daily_lai) < 8.5
 
 
 def test_winter_wheat_netherlands_autumn_start() -> None:
@@ -398,6 +408,11 @@ def test_kenya_most_productive_for_maize() -> None:
         f"maize yields should sit in a competitive band across climates; "
         f"got NL {nl:.0f}, Kenya {ke:.0f}, Sahel {sa:.0f}"
     )
+    # #432 (D2): Kenya highland maize out-produces Sahel maize. GYGA
+    # water-limited potential grain: Kenya highlands ~7 t/ha, Sahel ~3 t/ha
+    # (scripts/benchmark_trajectories.py GYGA_YIELDS). No Kenya > NL: GYGA NL
+    # is ~11 t/ha. Measured seed=42 AGB: Kenya ~1234, Sahel ~777 g/m².
+    assert ke > sa, f"Kenya maize {ke:.0f} should out-produce Sahel {sa:.0f}"
 
 
 def test_sorghum_outperforms_in_sahel() -> None:
@@ -835,6 +850,19 @@ def _run_n_trajectory(
     return mineral_n, n_stress
 
 
+def _ceres_residual_kg_ha(soil_key: str) -> float:
+    """Whole-profile CERES uptake residual (kg N/ha) of a soil preset.
+
+    (0.25 mg/kg NO3-N + 0.5 mg/kg NH4-N) x BD x depth_cm / 10 per layer, the
+    inverse of KG2PPM = 10/(BD*DLAYR) (DSSAT-CSM v4.8.6.0 MZ_NUPTAK.for:211-214).
+    """
+    profile = load_soil_presets(Path("soils/presets.yaml")).soils[soil_key]
+    return sum(
+        (0.25 + 0.5) * ly.bulk_density_g_cm3 * ly.depth_cm / 10.0
+        for ly in profile.layers
+    )
+
+
 def test_default_root_zone_mineral_n_in_plausible_band() -> None:
     """An unfertilised run keeps root-zone mineral N in the Nmin band and draws it down.
 
@@ -880,6 +908,16 @@ def test_default_root_zone_mineral_n_in_plausible_band() -> None:
         assert min(mineral_n) < 0.5 * peak, (
             f"{crop_name}: mineral N did not draw down under uptake "
             f"(min {min(mineral_n):.0f}, peak {peak:.0f} kg/ha)"
+        )
+        # CERES-Maize MZ_NUPTAK (DSSAT-CSM v4.8.6.0, lines 211-214): roots cannot
+        # draw NO3-N below 0.25 mg/kg nor NH4-N below 0.5 mg/kg; the unfertilised
+        # profile's in-season minimum stays above half that residual (#694,
+        # authorised by Edwin 2026-11-25). Half leaves room for leaching and
+        # denitrification, which DSSAT does not floor.
+        residual = _ceres_residual_kg_ha("loam_temperate")  # _run_n_trajectory's soil
+        assert min(mineral_n) > 0.5 * residual, (
+            f"{crop_name}: root-zone mineral N fell to {min(mineral_n):.2f} kg/ha, "
+            f"below half the CERES uptake residual of {residual:.2f} kg/ha"
         )
 
 

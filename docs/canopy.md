@@ -42,7 +42,29 @@ cereals ~2.7–3.0). Never feed shortwave directly to RUE. See
 - Maturity growth stop (#433): net canopy assimilation is gated to zero once the
   crop reaches `MATURITY` (`_growth_multiplier` → 0), matching the DSSAT/APSIM
   physiological-maturity convention — a senescing canopy no longer accretes
-  biomass. LAI senescence and grain fill are unaffected.
+  biomass.
+- No green leaf after maturity (#623): a determinate crop (maize, wheat,
+  sorghum, rice, soybean) senesces all green leaf at its first `MATURITY`
+  canopy step, so LAI is 0.0 from that day and the crop transpires nothing
+  while it stands. The canopy phase runs after `et` (ADR-010), so the
+  maturity day's own ET, and the whole season to maturity, are unchanged.
+  The reference models end the crop at maturity by default: WOFOST
+  `crop_finish` at DVSEND (PCSE `phenology.py:473-476`, `engine.py:330-333`,
+  `classic_waterbalance.py:421-422`) and DSSAT-CSM harvest at maturity,
+  `IHARI = 'M'` (`AUTHAR.for:152-154`, `IPSIM.for:155`). A standing crop
+  reaches the same state within days: CERES-Wheat senesces the last green
+  leaf to zero at LSPHE 6.3, 60 °C·d after maturity (`CER_Growth.for:818-822`,
+  `WHCER048.ECO`/`.SPE`), and FAO-56 puts Kcb_end for field-dried grain maize
+  at 0.15, which is Kc_min for dry bare soil (Allen et al. 1998, Tables 12 and
+  17). The preset flag `green_leaf_dies_at_maturity` (default `true`) is
+  `false` for grape, so it keeps the peak grain-fill senescence rate. Its
+  MATURITY is fruit ripeness on a vine that still transpires: the FAO-56
+  grape rows (table/raisin and wine) end the season at Kc_end 0.45 (Table 12)
+  and Kcb_end 0.40 (Table 17), above Kc_min 0.15–0.20 for dry bare soil
+  (Eq. 76). By analogy only, Table 12 footnote 18, which sits on the
+  deciduous fruit- and nut-tree rows (almond, apple/cherry/pear,
+  apricot/peach, walnut) and not on grapes, gives those trees' Kc_end as the
+  value prior to leaf drop.
 - Events: `LightIntercepted`, `BiomassAccumulated`, `LAIUpdated`
 
 ### Stress integration
@@ -70,17 +92,21 @@ CERES-style model so harvest index becomes an *emergent*, bounded outcome:
    number with stem mass at anthesis; Ritchie & Otter 1985).
 2. **Grain filling (kernel weight).** Each day a fill *demand* =
    `grain_number * kernel_fill_rate_mg_per_grain_day` (bounded by the
-   remaining total sink `grain_number * potential_kernel_weight_mg`, CERES
-   `G2`) is met from current assimilate first, then topped up from remobilised
-   stem (`remobilization_fraction`) and senescing-leaf (`leaf_remob_fraction`)
-   reserves (Gebbing & Schnyder 1999; Blum 1998). **Post-anthesis heat scales
-   only the *current-assimilate* share, not the reserve draw** (#434): stem
-   reserves exist precisely to buffer terminal heat/drought, so a senescing
-   crop mobilises them toward the genotypic potential fill rate rather than
-   having them heat-suppressed to a no-op. When `heat_grain_factor == 1`
-   (well-watered/cool crops) the split is inert and behaviour is unchanged.
-   Realised kernel weight (`grain / grain_number`) still drops under stress —
+   remaining total sink `grain_number * potential_kernel_weight_mg`; in CERES
+   this is `G3` × fill duration) is met from current assimilate first, then
+   topped up from remobilised stem (`remobilization_fraction`) and
+   senescing-leaf (`leaf_remob_fraction`) reserves (Gebbing & Schnyder 1999;
+   Blum 1998). There is no
+   per-day heat term in this split: a cap on the current-assimilate share was
+   refilled from the stem reserve and never changed yield, so it was retired
+   (#664). Realised kernel weight (`grain / grain_number`) still drops under stress —
    via lower current assimilate and a finite reserve pool — just not to zero.
+   The sink cap normally binds before grain fill ends: at 9 mg/kernel/d a
+   290 mg maize kernel is full about 42 days into a 94-111-day Kenya fill,
+   after which assimilate goes to stem. `kenya_highlands` maize therefore
+   carries a highland-hybrid potential of 403 mg (#432; Cooper 1979: constant
+   kernel growth rate, fill 69 → 96 d from 1268 to 2250 m), while temperate
+   presets keep 290 mg (Tollenaar & Bruulsema 1988).
 3. **Emergent, bounded HI.** Cumulative grain is capped at
    `hi_max * total_biomass` (physiological ceiling ~0.50-0.55 for cereals,
    0.45 for soybean). Grain number, not the cap, is the dominant yield lever

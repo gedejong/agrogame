@@ -165,7 +165,9 @@ def test_get_game_reports_one_patch_layout(client) -> None:
         json={"fields": [{"field_id": "field_1", "patches": [patch]}]},
     )
     assert resp.status_code == 200
-    assert _layout(client, resp.json()["game_id"]) == [{"patch_idx": 0, **patch}]
+    assert _layout(client, resp.json()["game_id"]) == [
+        {"patch_idx": 0, "soil_name": "Sandy - Sub-Saharan Variant", **patch}
+    ]
 
 
 def test_get_game_reports_three_patches_in_order(client) -> None:
@@ -191,6 +193,11 @@ def test_get_game_reports_three_patches_in_order(client) -> None:
     assert [p["patch_idx"] for p in layout] == [0, 1, 2]
     assert [p["soil_profile_key"] for p in layout] == soils
     assert [p["area_fraction"] for p in layout] == fractions
+    assert [p["soil_name"] for p in layout] == [
+        "Sandy - Temperate",
+        "Loam - Temperate",
+        "Clay - Temperate",
+    ]
     assert {p["crop_key"] for p in layout} == {"maize"}
     assert {p["climate_key"] for p in layout} == {"netherlands_temperate"}
 
@@ -506,6 +513,39 @@ def test_step_one_day(client) -> None:
     assert data["season_complete"] is False
 
 
+def _pool_sum_g_m2(game_id: str) -> float:
+    """Whole-profile SOM C from the live pools (kg C/ha) as g C/m² (#629)."""
+    from agrogame.api.state import games
+
+    orch = games[game_id].field_manager.fields["f1"].patches[0].orch
+    kg_ha = sum(
+        getattr(layer, pool).c_kg_ha
+        for layer in orch.som.state.layers
+        for pool in ("labile", "intermediate", "stable")
+    )
+    return kg_ha / 10.0  # 1 kg/ha = 0.1 g/m2
+
+
+def test_som_total_is_g_c_per_m2_on_every_surface(client) -> None:
+    """som_total_c_g_m2 is the pool sum in g/m2 on /step, /status and /report (#629).
+
+    Two seasons: the unit must hold after the season reset, not just at day 1.
+    """
+    game_id = _create_game(client)
+    for season in range(2):
+        client.post(f"/api/v1/games/{game_id}/start-season?days=5&seed={42 + season}")
+        step = client.post(f"/api/v1/games/{game_id}/step?days=5").json()
+        assert step["season_complete"]
+        day_som = step["patches"]["f1"][0]["som_total_c_g_m2"]
+        state_som = step["patches"]["f1"][0]["soil_state"]["som_total_c_g_m2"]
+        expected = _pool_sum_g_m2(game_id)
+        assert day_som == pytest.approx(expected, abs=0.1), season
+        assert state_som == pytest.approx(expected, abs=0.01), season
+        report = client.get(f"/api/v1/games/{game_id}/report").json()
+        rep_som = report["patches"]["f1"][0]["som_total_c_g_m2"]
+        assert rep_som == pytest.approx(expected, abs=0.1), season
+
+
 def test_step_multiple_days(client) -> None:
     """POST /step?days=10 advances 10 days."""
     game_id = _create_game(client)
@@ -590,6 +630,80 @@ def test_step_events_in_patch_response(client) -> None:
     assert isinstance(patch["events"], list)
     # Should have at least some events (DayTick triggers water/nutrient cycles)
     assert len(patch["events"]) > 0
+
+
+def test_daily_snapshot_root_depth_cm(client) -> None:
+    """DailySnapshot.root_depth_cm (#630) matches the patch's, and is 0 once bare."""
+    game_id = _create_game(client)
+    data = client.post(f"/api/v1/games/{game_id}/step?days=7&seed=42").json()
+    snaps = data["daily_snapshots"]
+    assert snaps[0]["root_depth_cm"] > 0.0
+    assert snaps[-1]["root_depth_cm"] == data["patches"]["f1"][0]["root_depth_cm"]
+    client.post(
+        f"/api/v1/games/{game_id}/action",
+        json={"field_id": "f1", "action": "harvest", "params": {"patch_idx": 0}},
+    )
+    bare = client.post(f"/api/v1/games/{game_id}/step?days=1").json()
+    assert bare["daily_snapshots"][0]["root_depth_cm"] == 0.0
+
+
+def _create_nl_default_game(client) -> str:
+    """The client's "Netherlands maize (default)": one field, three soils."""
+    soils = ("sandy_temperate", "loam_temperate", "clay_temperate")
+    patch = {"crop_key": "maize", "climate_key": "netherlands_temperate"}
+    body = {
+        "fields": [
+            {
+                "field_id": "field_1",
+                "patches": [
+                    {**patch, "soil_profile_key": s, "area_fraction": 1.0 / 3.0}
+                    for s in soils
+                ],
+            }
+        ],
+        "starting_credits": 10000,
+    }
+    resp = client.post("/api/v1/games", json=body)
+    assert resp.status_code == 200, resp.text
+    return resp.json()["game_id"]
+
+
+def test_daily_snapshot_root_zone_water_fraction_is_the_days_reply(client) -> None:
+    """DailySnapshot.root_zone_water_fraction (#669) equals that day's
+    PatchDayResponse value, for every field, patch and day of a multi-day step."""
+    single = _create_nl_default_game(client)
+    by_day: dict[tuple[int, str, int], float] = {}
+    for _ in range(14):
+        reply = client.post(f"/api/v1/games/{single}/step?days=1&seed=42").json()
+        for fid, patches in reply["patches"].items():
+            for pi, patch in enumerate(patches):
+                key = (reply["day_number"], fid, pi)
+                by_day[key] = patch["root_zone_water_fraction"]
+    multi = _create_nl_default_game(client)
+    snaps: list[dict] = []
+    for _ in range(2):
+        reply = client.post(f"/api/v1/games/{multi}/step?days=7&seed=42").json()
+        snaps.extend(reply["daily_snapshots"])
+    assert len(snaps) == 14 * 3
+    for s in snaps:
+        key = (s["day_number"], s["field_id"], s["patch_idx"])
+        assert s["root_zone_water_fraction"] == by_day[key], key
+    last = {(s["field_id"], s["patch_idx"]): s for s in snaps[-3:]}
+    for pi, patch in enumerate(reply["patches"]["field_1"]):
+        got = last[("field_1", pi)]["root_zone_water_fraction"]
+        assert got == patch["root_zone_water_fraction"]
+    assert len(set(by_day.values())) > 3, "the fraction moves over 14 days"
+
+
+def test_heat_event_carries_the_crop_heat_threshold(client) -> None:
+    """HeatDamageApplied.threshold_c (#630) is the crop's threshold: 35 for maize."""
+    game_id = _create_single_patch_game(
+        client, "sandy_subsaharan", "maize", "sahel_arid"
+    )
+    data = client.post(f"/api/v1/games/{game_id}/step?days=80&seed=42").json()
+    heat = [e for e in _step_events(data) if e["event_type"] == "HeatDamageApplied"]
+    assert heat, "the Sahel maize season has heat days"
+    assert {e["data"]["threshold_c"] for e in heat} == {35.0}
 
 
 def _step_events(data) -> list:
@@ -1789,7 +1903,7 @@ def test_forecast_mineral_n_trend_matches_engine_sign(client) -> None:
 
     def _profile_mineral_n(step_resp: dict) -> float:
         soil = step_resp["patches"]["f1"][0]["soil_state"]
-        return sum(soil["n_no3"]) + sum(soil["n_nh4"])  # whole-profile g/m²
+        return sum(soil["n_no3"]) + sum(soil["n_nh4"])  # whole-profile kg/ha
 
     # Establish ~20 days; the final step response gives the anchor soil state.
     before = _profile_mineral_n(
@@ -1811,6 +1925,82 @@ def test_forecast_mineral_n_trend_matches_engine_sign(client) -> None:
     forecast_delta = forecast_n[-1] - forecast_n[0]
     assert engine_delta > 0.0, "engine profile mineral N should rise here"
     assert (forecast_delta > 0) == (engine_delta > 0), "sign disagreement (#353)"
+
+
+# ---------------------------------------------------------------------------
+# Profile layout for the diorama slab's faces (#646, ADR-022)
+# ---------------------------------------------------------------------------
+_PROFILE_KEYS = (
+    "layer_thickness_cm",
+    "field_capacity",
+    "wilting_point",
+    "texture",
+    "soc_pct",
+)
+
+
+def test_step_soil_state_carries_the_profile_layout(client) -> None:
+    """Thickness, FC, WP and texture per layer come from the preset (#646)."""
+    game_id = _create_multi_patch_game(client)
+    resp = client.post(f"/api/v1/games/{game_id}/step?seed=42")
+    assert resp.status_code == 200
+    patches = resp.json()["patches"]["f1"]
+    for p in patches:
+        soil = p["soil_state"]
+        for key in _PROFILE_KEYS:
+            assert len(soil[key]) == len(soil["water_theta"]), key
+    loam = patches[1]["soil_state"]
+    assert loam["layer_thickness_cm"] == [25, 35, 40]
+    assert loam["field_capacity"] == [0.25, 0.24, 0.22]
+    assert loam["wilting_point"] == [0.12, 0.12, 0.11]
+    assert loam["texture"] == ["loam"] * 3
+
+
+def test_step_soil_state_soc_pct_inverts_the_pool_initialisation(client) -> None:
+    """SOC % after one day is the preset's OM % x 0.58, van Bemmelen (#646)."""
+    game_id = _create_multi_patch_game(client)
+    resp = client.post(f"/api/v1/games/{game_id}/step?seed=42")
+    assert resp.status_code == 200
+    patches = resp.json()["patches"]["f1"]
+    # data/soils/presets.yaml organic_matter_pct x 0.58: sandy 1.2/0.8/0.5,
+    # loam 2.0/1.5/1.0, clay 3.0/2.2/1.5.
+    expected = {
+        0: [0.70, 0.46, 0.29],
+        1: [1.16, 0.87, 0.58],
+        2: [1.74, 1.28, 0.87],
+    }
+    for idx, soc in expected.items():
+        got = patches[idx]["soil_state"]["soc_pct"]
+        assert got == pytest.approx(soc, abs=0.01), (idx, got)
+
+
+def test_step_soil_state_sahel_layers(client) -> None:
+    """The Sahel preset's own thicknesses, not the loam's 25/35/40 (#646)."""
+    resp = client.post(
+        "/api/v1/games",
+        json={
+            "fields": [
+                {
+                    "field_id": "f1",
+                    "patches": [
+                        {
+                            "soil_profile_key": "sandy_subsaharan",
+                            "crop_key": "sorghum",
+                            "climate_key": "sahel_arid",
+                            "area_fraction": 1.0,
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    game_id = resp.json()["game_id"]
+    step = client.post(f"/api/v1/games/{game_id}/step?seed=42")
+    assert step.status_code == 200
+    soil = step.json()["patches"]["f1"][0]["soil_state"]
+    assert soil["layer_thickness_cm"] == [20, 40, 50]
+    assert soil["texture"] == ["sand"] * 3
 
 
 # ---------------------------------------------------------------------------
@@ -1851,28 +2041,14 @@ def test_step_response_includes_microbial_biology(client) -> None:
 def test_step_response_includes_plant_n_nni(client) -> None:
     """Soil state + daily snapshots expose plant-N NNI and shoot-N stock (#367).
 
-    NNI is bounded below by 0 but *not* above by 1 — raw NNI exceeds 1 under
-    luxury uptake (only the derived N-stress mapping caps at 1.0). The settled
-    end-of-window value sits near/at critical N (~1.0); the per-day trajectory
-    additionally shows a transient luxury spike the day shoot DM first appears
-    (observed ~9.7 at emergence under ADR-014, decaying to ~1.0 within ~4 days),
-    because the critical-N dilution curve reads high %N against near-zero
-    biomass. This spike is a *diagnostic-only* artifact with no effect on
-    growth: ``PlantNitrogenModule.stress_from_nni`` caps luxury (NNI > 1) at
-    stress = 1.0, so a reported NNI of 1 or 9.7 drives identical growth. Its
-    root cause is the token pre-emergence baseline N uptake (~0.1 kg/ha/day)
-    that banks into the whole-shoot N stock while shoot biomass is held at the
-    ``_MIN_SHOOT_DM_KG_HA`` floor; the day biomass first crosses that floor the
-    banked stock divides by a near-threshold seedling DM. Under ADR-014 the
-    corrected (halved) early-season PAR basis makes the crossing-day seedling
-    smaller, so the ratio — and thus the transient — is larger than the pre-fix
-    ~4.6 (peak measured 9.67 on the emergence day, seed 42). The critical-N% is
-    correctly capped flat at ``a`` below the reference biomass (no low-W blow-up)
-    and stock/biomass are both whole-shoot (no AGB-vs-shoot mismatch), so this
-    is the physical transient, not a mis-computed basis. We therefore band the
-    settled state tightly (0..2.5) and the per-day series loosely (0..12.0) —
-    enough to catch unit/sign errors without flagging the real emergence
-    transient.
+    Raw NNI is bounded below by 0 and in general not above by 1: it exceeds 1
+    under luxury uptake, and only the derived N-stress mapping caps at 1.0. In
+    this 40-day window it stays at or below 1 because the N demand is exactly
+    the deficit to critical N (#578, ADR-013 amendment 2026-11-18). No N is
+    taken up before emergence and there is no demand floor, so the shoot stock
+    never runs ahead of the critical target. The settled band (0..2.5) and the
+    per-day band (0..12.0) stay as unit/sign guards; the 12.0 band is not
+    widened (#560 T1).
     """
     game_id = _create_game(client)
     resp = client.post(f"/api/v1/games/{game_id}/step?days=40&seed=42")
@@ -1897,10 +2073,11 @@ def test_step_response_includes_plant_n_nni(client) -> None:
         assert "plant_n_nni" in s
         assert "plant_n_stock_kg_ha" in s
         assert s["plant_n_stock_kg_ha"] >= 0.0
-        # Loose upper band absorbs the emergence luxury transient (measured peak
-        # 9.67 on the emergence day under ADR-014's halved early-season PAR;
-        # decays to ~1.0 within ~4 days). Diagnostic-only — see docstring.
+        # Unit/sign guard; not widened (#560 T1).
         assert 0.0 <= s["plant_n_nni"] <= 12.0
+    # Demand is the deficit to critical (#578), so no day in the window runs
+    # above critical N. Snapshot NNI is rounded to 2 decimals.
+    assert max(s["plant_n_nni"] for s in snaps) <= 1.0
 
 
 def test_plant_n_pre_emergence_sentinel(client) -> None:
@@ -1908,10 +2085,9 @@ def test_plant_n_pre_emergence_sentinel(client) -> None:
     stock to 0.0, so an older client and a not-yet-rooted patch both read a
     sensible value with no divide-by-zero on near-zero shoot DM (#367 / #364).
 
-    The sentinel proper (``stock == 0.0``) is the field default / reset value;
-    once a live sim runs a day a trivial baseline uptake (~0.1 kg/ha) appears,
-    so the running pre-emergence check bounds stock as negligible rather than
-    exactly zero, while NNI holds the 1.0 sentinel.
+    ``stock == 0.0`` is the field default and reset value, and a live sim keeps
+    it exactly through a pre-emergence day: no N is taken up before emergence
+    (#578), while NNI holds the 1.0 sentinel.
     """
     from agrogame.api.models import DailySnapshot, SoilStateResponse
 
@@ -1919,7 +2095,7 @@ def test_plant_n_pre_emergence_sentinel(client) -> None:
         assert model.model_fields["plant_n_nni"].default == 1.0
         assert model.model_fields["plant_n_stock_kg_ha"].default == 0.0
 
-    # Live pre-emergence day: NNI holds the sentinel, stock is negligible.
+    # Live pre-emergence day: NNI holds the sentinel, stock is exactly zero.
     game_id = _create_game(client)
     resp = client.post(f"/api/v1/games/{game_id}/step?days=1&seed=42")
     assert resp.status_code == 200
@@ -1927,7 +2103,7 @@ def test_plant_n_pre_emergence_sentinel(client) -> None:
     assert snaps, "expected at least one daily snapshot"
     day1 = snaps[0]
     assert day1["plant_n_nni"] == 1.0
-    assert 0.0 <= day1["plant_n_stock_kg_ha"] < 1.0
+    assert day1["plant_n_stock_kg_ha"] == 0.0
 
 
 def test_step_response_includes_pore_network(client) -> None:
@@ -2041,7 +2217,7 @@ def _ph_by_layer(game_id: str) -> list[float]:
     """Per-layer pH straight off the session, with no intervening day step.
 
     ``/step`` would also expose it (``SoilStateResponse.ph``), but advancing a
-    day applies the daily buffering and P-fixation drift, which muddies an
+    day applies the daily buffering and the N-cycle proton load, which muddies an
     exact before/after comparison.
     """
     from agrogame.api.state import games
@@ -2223,8 +2399,9 @@ def _grow_and_harvest(client, crop_key: str, climate_key: str, days: int) -> tup
 
 
 # Pinned independently of the preset so a changed fraction fails the test:
-# USDA FoodData Central FDC 174683, water 80.54 g/100 g -> 1 - 0.8054.
-_GRAPE_DMF_USDA = 0.1946
+# García de Cortázar-Atauri et al. 2009, Eq. 3, Wc = -0.82 Cs + 94.40 (%), at
+# 24 °Brix -> Wc = 74.72 %, DMF = 1 - 0.7472 (#506).
+_GRAPE_DMF = 0.2528
 
 
 def _expected_revenue(dry_g_m2: float, crop_key: str, dmf: float, quarter: int) -> int:
@@ -2237,7 +2414,7 @@ def _expected_revenue(dry_g_m2: float, crop_key: str, dmf: float, quarter: int) 
 
 def test_grape_season_earns_fruit_revenue(client) -> None:
     """A Kenya grape season sells fruit and earns money (#448, AC4)."""
-    dmf = _GRAPE_DMF_USDA
+    dmf = _GRAPE_DMF
     data, fruit_g_m2, quarter = _grow_and_harvest(
         client, "grape", "kenya_highlands", 150
     )

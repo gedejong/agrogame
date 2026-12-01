@@ -52,7 +52,21 @@ external automation. In-memory game sessions are keyed by `game_id`.
 - `POST /api/v1/games/{game_id}/start-season` — set up a season (crop and
   ledger reset from season 2 on, seeded weather) **without stepping**; see below
 - `POST /api/v1/games/{game_id}/step` — advance N days, returning daily snapshots
-  and in-season alerts; `stop_on_pause=true` stops on an interrupting alert
+  and in-season alerts; `stop_on_pause=true` stops on an interrupting alert.
+  `som_total_c_g_m2` (on `soil_state`, each patch's day result and `/report`) is
+  the whole-profile SOM carbon in g C/m²: the pool arrays are kg C/ha and the
+  field is their sum ÷ 10. Before #629 it carried the kg C/ha sum, 10× high.
+  `soil_state` also carries the profile layout the diorama slab's cut faces
+  draw (#646, ADR-022), additive, per layer top-down and each the length of
+  `water_theta`: `layer_thickness_cm` (cm), `field_capacity` and
+  `wilting_point` (m³/m³), `texture` (`sand`, `sandy_loam`, `loam`,
+  `clay_loam`, `clay` or `peat`) and `soc_pct`, the soil organic carbon in %
+  by mass: 100 × (labile + intermediate + stable kg C/ha) / (bulk density
+  g/cm³ × thickness cm × 1e5), the inverse of the OM % to kg C/ha conversion
+  in `SOMPools.initialize_from_profile`. The slab reads these, and the Soil
+  Analysis panel (View Soil) labels each layer's depth from
+  `layer_thickness_cm`: the Sahel profile's 20/40/50 cm layers read 0–20,
+  20–60 and 60–110 cm. A payload without it shows "Layer 1" and so on (#647).
 - `POST /api/v1/games/{game_id}/action` — apply a management action (plant,
   irrigate, fertilize, harvest, …). `plant` and `harvest` take an optional
   `patch_idx` (default `-1`: every patch). An index at or past the field's
@@ -61,22 +75,48 @@ external automation. In-memory game sessions are keyed by `game_id`.
   per ha × each targeted patch's `area_fraction`, rounded per patch, exactly
   as the creation-time seed charge does (#525): on the default field one patch
   of maize costs 67, all three 201.
+  Every `/action` reply carries `date` (ISO session date after the action,
+  additive, #631). A `harvest` reply also carries `settlements`, one entry per
+  crop group settled (a full-field harvest is one entry today), and `[]` for
+  every other action and for a no-op. Each entry holds `crop_key`, `product`
+  (`grain` or `fruit`), `patch_indices`, `area_ha` (ha), `dry_kg_ha` (kg/ha
+  dry mass), `dry_matter_fraction` (0 to 1), `sold_kg_ha` (kg/ha fresh),
+  `sold_kg` (kg over the area), `quarter` (1 to 4), `base_credits_per_kg`,
+  `seasonal_multiplier`, `price_credits_per_kg` (base x multiplier, cr/kg) and
+  `revenue_credits` (ledger delta, credits; the reply's `revenue_credits` is
+  their sum). The client renders these as the harvest receipt.
 - `POST /api/v1/games/{game_id}/action/preview` — estimate an action's credit
   cost and affordability without executing it (same cost source as `/action`).
   `patch_idx` is validated as on `/action`, with the same 422 and 400 (#525)
 - `GET /api/v1/games/{game_id}` — current session state, including `fields`
   (#516): each `field_id` maps to its patches in order, each
-  `{patch_idx, soil_profile_key, crop_key, climate_key, area_fraction}` with the
-  patch's current config (`crop_key` is `""` after a per-patch harvest).
+  `{patch_idx, soil_profile_key, soil_name, crop_key, climate_key,
+  area_fraction}` with the patch's current config (`crop_key` is `""` after a per-patch harvest). `soil_name` is the soil
+  preset's display name from `data/soils/presets.yaml` (e.g. `Loam - Temperate`),
+  which the client shows instead of deriving a label from the key (#629).
   `fields` lists every field in creation order, and the client lays out every
-  field from it. (Until #472's client children land, the Godot farm view still
-  renders only `fields.field_1`.) `GET /status` carries the same member. An
-  unknown `game_id` is a 404.
+  field from it (#600): fields as row bands of the 6x6 map in this order, each
+  field's patches as column bands, and day results, Plant and Harvest mapped by
+  (field, patch). Irrigate, Fertilize, Tillage and Lime still name `field_1`
+  until the client's active field (#601). `GET /status` carries the same
+  member. An unknown `game_id` is a 404.
 - `GET /api/v1/games/{game_id}/forecast?field_id=<id>` — short-range forecast:
-  weather plus a projected water-stress (FAO-56 Ks) and mineral-N trajectory
-  for decision support, anchored on patch 0 of `field_id` (#547). Without
-  `field_id` it projects the first field, exactly as before. An unknown
-  `field_id` is a 404. The weather part is the same for every field.
+  weather plus a projected water-stress and mineral-N trajectory for decision
+  support, anchored on patch 0 of `field_id` (#547). Without `field_id` it
+  projects the first field, exactly as before. An unknown `field_id` is a 404.
+  The weather part is the same for every field. Each row's projection (#689):
+  - `water_stress` is the day's projected Ta/Tp, the quantity the Water gauge
+    reads (1.0 when there is no potential transpiration). The bucket is the
+    root zone floored at layer 0; the projection calls the engine's
+    Priestley-Taylor ET0, Beer's-law E/T split, SCS runoff, Ritchie (1972)
+    soil evaporation with the patch's stage clock and residue cover, and
+    FAO-56 Ks with the crop's p.
+  - `mineral_n_kg_ha` is root-zone NO3 + NH4 in kg/ha, as the engine holds its
+    pools, rounded to 0.01. The anchor day's engine fluxes are held over the
+    horizon: SOM net mineralisation (scaled by Q10 = 2 to each day's
+    temperature) and plant N uptake, plus root-zone deepening and NO3 leaching
+    by the engine's mixing-cell rule. Until #693 the Soil panel's NO3 and NH4
+    read ten times higher than this.
 - `GET /api/v1/games/{game_id}/report` — end-of-season harvest report
 
 ## One day loop (#487)
@@ -114,6 +154,31 @@ resuming gives the same simulation as one uninterrupted call. `GET /status`
 returns this season's alerts, and `season_result.pause_count` counts the
 interrupting ones.
 
+`daily_snapshots[]` also carries `root_depth_cm` (cm, 1 dp), the same value as
+`patches[...].root_depth_cm` on that day; 0.0 for a bare patch (#630).
+`HeatDamageApplied` and `FrostDamageApplied` events carry `threshold_c` (°C), the
+crop's heat or frost threshold, so a client can say what a damage day crossed (#630).
+
+## Crop gauges (#660)
+
+Each `patches[...]` day result carries what the Quick Status card's gauges read:
+
+| Field | Meaning |
+|---|---|
+| `water_stress` | The **growth water factor**, not Ks: the running mean of daily Ta/Tp over the crop's `stress_memory_days` times the VPD RUE factor; 2 dp. Today's Ks is the last `WaterStressComputed.stress` in `events`, the value the ADR-017 drought alert reads. |
+| `growth_vs_potential` | Shoot biomass so far over the biomass of a read-only **potential-production shadow canopy**: the same crop, same light, temperature and VPD factor, with water and nutrients unlimited and no frost, waterlogging or drought-senescence damage (van Ittersum & Rabbinge 1997, *Field Crops Res.* 52:197-208). 0 to 1, 3 dp; `null` on a bare patch and before the potential has any biomass (before emergence). It freezes at maturity as the season's realised share of potential. |
+| `root_zone_water_fraction` | Plant-available water over total available water (TAW) in the root zone (FAO-56 Eq. 82), with the root depth floored at the top layer's thickness; 3 dp. Uncapped: above 1 when the profile is wetter than field capacity (peat), 0.0 when TAW is 0. Set on bare patches too. |
+| `depletion_fraction_p` | The crop's FAO-56 Table 22 depletion fraction p for no stress (RAW = p · TAW, Eq. 83): maize, sorghum and both wheats 0.55, soybean 0.50, rice 0.20 (Table 22 footnote 4, applied to TAW), grape 0.45 (wine). `null` on a bare patch. Display only: no engine module reads it. |
+
+`daily_snapshots[]` carries `root_zone_water_fraction` as well, equal to that
+day's `patches[...]` value, so the History panel's Water tab plots the Water and
+Root zone gauges for every stepped day (#669). Each snapshot's Water value is
+the last `WaterStressComputed.stress` in its `events`.
+
+The shadow canopy is saved with the patch (`potential_canopy_state`, optional in
+schema v1); a save without it seeds the potential from the actual canopy. A
+crop change starts a fresh one. It changes no simulated quantity.
+
 ## Event payloads (#562)
 
 `/step` lists each day's simulation events in `patches[...].events` and
@@ -138,6 +203,26 @@ these fields. A payload value with no JSON form is now a server error naming
 its type, where it used to be sent as its repr. A unit test discovers every
 `BaseEvent` subclass in `agrogame` and serialises one instance of each, so a
 new event type with such a field fails in CI rather than during play.
+
+## Simulation errors (#606)
+
+A simulation handler that raises fails the request with **500** and names the
+failing handler and event type:
+
+```json
+{"detail": "agrogame.atmosphere.et.runtime.ETRuntime._on_day_tick raised AttributeError while handling DayTick",
+ "handler": "agrogame.atmosphere.et.runtime.ETRuntime._on_day_tick",
+ "event_type": "DayTick"}
+```
+
+This is a simulation defect, not a bad request. The server logs it at ERROR
+with the traceback, and the body carries no traceback or exception message.
+The mapping is app-wide, so `/action`, `/start-season` and `/load` answer
+the same way as `/step`. The session is **not rolled back**: its patches may be partly stepped, so the
+client should start a new game. The Godot client treats any non-200 `/step`
+as "Step failed — backend error" and does not read the body. Such a handler
+error used to be swallowed, and `/step` returned 200 with that day's physics
+missing.
 
 ## Run
 

@@ -19,8 +19,10 @@ const SLIDER_DEFS: Array[Dictionary] = [
 	{"key": "water", "label": "Water stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "n", "label": "N stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "p", "label": "P stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
+	{"key": "s", "label": "S stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "fe", "label": "Fe stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "zn", "label": "Zn stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
+	{"key": "mn", "label": "Mn stress", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "frost", "label": "Frost dmg", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{"key": "heat", "label": "Heat dmg", "min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
 	{
@@ -73,19 +75,7 @@ func _ready() -> void:
 	ground_mat.albedo_color = Color(0.35, 0.25, 0.15)
 	ground.material_override = ground_mat
 	add_child(ground)
-	# Light
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-45, -30, 0)
-	light.shadow_enabled = true
-	add_child(light)
-	var ambient := WorldEnvironment.new()
-	var env := Environment.new()
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.4
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.4, 0.45, 0.55)
-	ambient.environment = env
-	add_child(ambient)
+	FarmViewDebug.add_farm_lighting(self, Vector3(-45, -30, 0))
 	_rebuild()
 
 
@@ -302,8 +292,10 @@ func _rebuild() -> void:
 		"water": _sliders["water"]["slider"].value,
 		"n": _sliders["n"]["slider"].value,
 		"p": _sliders["p"]["slider"].value,
+		"s": _sliders["s"]["slider"].value,
 		"fe": _sliders["fe"]["slider"].value,
 		"zn": _sliders["zn"]["slider"].value,
+		"mn": _sliders["mn"]["slider"].value,
 		"frost": _sliders["frost"]["slider"].value,
 		"heat": _sliders["heat"]["slider"].value,
 	}

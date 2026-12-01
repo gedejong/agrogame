@@ -27,6 +27,7 @@ from agrogame.api.models import (
     DayResultResponse,
     DayWeatherResponse,
     FieldConfigRequest,
+    HarvestSettlement,
     ForecastDayResponse,
     ForecastResponse,
     GameCreatedResponse,
@@ -45,11 +46,11 @@ from agrogame.api.models import (
     SoilStateResponse,
 )
 from agrogame.api.forecast import (
+    SoilForecastPoint,
     project_soil_forecast,
     root_zone_mineral_n_kg_ha,
-    root_zone_som_labile_n_kg_ha,
+    root_zone_sum,
     root_zone_water_mm,
-    root_zone_wfps,
     stage_depth_multiplier,
 )
 from agrogame.api.state import GameSession, games
@@ -67,6 +68,7 @@ from agrogame.game.turn import (
     SeasonPhase,
     interrupt_count,
 )
+from agrogame.params.phenology import PhenologyStage
 from agrogame.sim.management import ManagementEvent, ManagementPlan
 from agrogame.soil.loader import load_soil_presets
 from agrogame.weather.generator import SyntheticWeatherGenerator
@@ -182,6 +184,30 @@ def _dynamic_ksat_mm_day(patch: Patch) -> list[float]:
     return ksat_mm_day
 
 
+def _profile_fields(patch: Patch, snap: SoilSnapshot) -> dict:
+    """Per-layer profile layout and SOC % for the diorama slab's faces (#646).
+
+    SOC % by mass is the pools' total C over the layer's soil mass,
+    bulk density (g/cm³) × thickness (cm) × 1e5 kg/ha: the inverse of the
+    OM % to kg C/ha conversion in ``SOMPools.initialize_from_profile``.
+    """
+    layers = patch.orch.profile.layers
+    pools = zip(
+        snap.som_labile_c, snap.som_intermediate_c, snap.som_stable_c, strict=True
+    )
+    soc_pct = [
+        round(100.0 * sum(c) / (ly.bulk_density_g_cm3 * ly.depth_cm * 1.0e5), 4)
+        for c, ly in zip(pools, layers, strict=True)
+    ]
+    return {
+        "layer_thickness_cm": [ly.depth_cm for ly in layers],
+        "field_capacity": [ly.field_capacity for ly in layers],
+        "wilting_point": [ly.wilting_point for ly in layers],
+        "texture": [ly.texture for ly in layers],
+        "soc_pct": soc_pct,
+    }
+
+
 def _micronutrient_fields(snap: SoilSnapshot) -> dict:
     """Per-layer micronutrient availability (#274)."""
     return {
@@ -242,12 +268,25 @@ def _pore_fields(pore: dict) -> dict:
     }
 
 
+_KG_HA_TO_G_M2 = 0.1  # 1 kg/ha = 1000 g / 10 000 m² = 0.1 g/m²
+
+
+def _som_total_g_m2(snap: SoilSnapshot) -> float:
+    """Whole-profile SOM carbon in g C/m².
+
+    The pool arrays are kg C/ha (``SOMPool.c_kg_ha``), so the sum is converted
+    here; the field is named for the unit it must carry (#629).
+    """
+    kg_ha = (
+        sum(snap.som_labile_c) + sum(snap.som_intermediate_c) + sum(snap.som_stable_c)
+    )
+    return float(kg_ha * _KG_HA_TO_G_M2)
+
+
 def _build_soil_state(patch: Patch) -> SoilStateResponse:
     """Build SoilStateResponse from a patch's current soil snapshot."""
     snap = patch.orch.snapshot_soil()
-    som_total = (
-        sum(snap.som_labile_c) + sum(snap.som_intermediate_c) + sum(snap.som_stable_c)
-    )
+    som_total = _som_total_g_m2(snap)
     redox_eh = list(snap.redox_eh) if snap.redox_eh else []
     ksat_mm_day, porosity = _dynamic_soil_properties(patch)
     root_state = patch.orch.root_state
@@ -271,6 +310,7 @@ def _build_soil_state(patch: Patch) -> SoilStateResponse:
         **_aggregate_fields(snap),
         **_biology_fields(snap),
         **_pore_fields(snap.pore_network or {}),
+        **_profile_fields(patch, snap),
         ksat_mm_day=ksat_mm_day,
         porosity=porosity,
         root_biomass_g_m2=round(root_state.biomass_g_m2, 2),
@@ -347,11 +387,13 @@ def _field_layouts(s: GameSession) -> dict[str, list[PatchLayoutResponse]]:
     The client lays out its tiles from this, so a one-patch scenario renders as
     one band instead of the three hard-coded soil bands.
     """
+    soils = load_soil_presets(Path("soils/presets.yaml")).soils
     return {
         fid: [
             PatchLayoutResponse(
                 patch_idx=i,
                 soil_profile_key=p.config.soil_profile_key,
+                soil_name=soils[p.config.soil_profile_key].name,
                 crop_key=p.config.crop_key,
                 climate_key=p.config.climate_key,
                 area_fraction=p.config.area_fraction,
@@ -855,7 +897,7 @@ def _sold_kg_ha(dry_g_m2: float, product: HarvestProduct) -> float:
 
 def _harvest_action(
     s: GameSession, field: Field, prices: PriceTable, patch_idx: int = -1
-) -> tuple[float, int, int, HarvestProduct]:
+) -> tuple[float, int, int, HarvestProduct, HarvestSettlement]:
     """Harvest the targeted patch(es) and settle season economics.
 
     ``patch_idx`` selects a single patch; the default (-1) harvests the whole
@@ -868,7 +910,9 @@ def _harvest_action(
     ``harvest(); Patch.reset_crop(None)`` would (#538). Non-targeted patches are
     left standing.
 
-    Returns ``(grain_g_m2, revenue_credits, profit_credits, product)``.
+    Returns ``(grain_g_m2, revenue_credits, profit_credits, product,
+    settlement)``; the settlement is built from the very values passed to
+    ``settle_season`` and its revenue is the ledger delta (#631).
     """
     from agrogame.game.turn import SeasonResult
 
@@ -923,6 +967,29 @@ def _harvest_action(
     )
     revenue = s.ledger.season_revenue - revenue_before
     s.season_settled = True
+    quarter = _quarter_of(s.current_date)
+    # An unpriced (e.g. bare targets[0]) crop settles at 0, as get_crop_price does.
+    cp = prices.crop_prices.get(crop_key)
+    base_price = cp.base_credits_per_kg if cp is not None else 0.0
+    multiplier = prices.seasonal_multiplier(crop_key, quarter)
+    sold_ha = _sold_kg_ha(grain_g_m2, product)
+    settlement = HarvestSettlement(
+        crop_key=crop_key,
+        product=product.name,
+        patch_indices=[
+            i for i, p in enumerate(field.patches) if any(p is t for t in targets)
+        ],
+        area_ha=round(area_ha, 3),
+        dry_kg_ha=round(grain_g_m2 * 10.0, 1),
+        dry_matter_fraction=round(product.dry_matter_fraction, 4),
+        sold_kg_ha=round(sold_ha, 1),
+        sold_kg=round(sold_ha * area_ha, 1),
+        quarter=quarter,
+        base_credits_per_kg=base_price,
+        seasonal_multiplier=multiplier,
+        price_credits_per_kg=round(base_price * multiplier, 4),
+        revenue_credits=revenue,
+    )
 
     # Record a SeasonResult so GET /report works in the day-by-day loop.
     if not s.turn_manager:
@@ -948,7 +1015,7 @@ def _harvest_action(
         patch.harvested_crop_key = patch.config.crop_key
         patch.reset_crop(None)
 
-    return grain_g_m2, revenue, profit, product
+    return grain_g_m2, revenue, profit, product, settlement
 
 
 def _settle_standing_grain(
@@ -1072,6 +1139,42 @@ def _reported_stage(p: Patch) -> tuple[str, float]:
     return phen.state.stage.value, round(phen.development_stage(), 3)
 
 
+def _growth_vs_potential(p: Patch) -> float | None:
+    """Actual over potential shoot biomass (#660); None if fallow or no potential."""
+    potential = p.orch.potential_canopy
+    if potential is None or potential.state.biomass_g_m2 <= 0.0:
+        return None
+    return round(p.orch.canopy.state.biomass_g_m2 / potential.state.biomass_g_m2, 3)
+
+
+def _root_zone_water_fraction(p: Patch, theta: list[float]) -> float:
+    """Available over total available water in the root zone (#660, FAO-56 Eq. 82).
+
+    The root depth is floored at the top layer's thickness, so a bare or
+    seedling patch reads its topsoil. Uncapped: a profile wetter than field
+    capacity reads above 1.
+    """
+    layers = p.orch.profile.layers
+    depths = [ly.depth_cm for ly in layers]
+    available, taw = root_zone_water_mm(
+        theta,
+        depths,
+        [ly.field_capacity for ly in layers],
+        [ly.wilting_point for ly in layers],
+        max(p.orch.root_state.current_depth_cm, depths[0]),
+    )
+    return round(available / taw, 3) if taw > 0.0 else 0.0
+
+
+def _depletion_fraction_p(p: Patch) -> float | None:
+    """The crop's FAO-56 Table 22 p (#660); None on a fallow patch."""
+    if p.orch.is_fallow:
+        return None
+    crops = load_crop_presets(Path("data/crops/presets.yaml"))
+    preset = crops.get_preset(p.config.crop_key, p.config.climate_key)
+    return preset.depletion_fraction_p
+
+
 def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
     """Build the per-day response with weather, crop, and soil state."""
 
@@ -1086,13 +1189,9 @@ def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
         patches[fid] = []
         for i, p in enumerate(fld.patches):
             snap = p.orch.snapshot_soil()
-            som_total = (
-                sum(snap.som_labile_c)
-                + sum(snap.som_intermediate_c)
-                + sum(snap.som_stable_c)
-            )
+            som_total = _som_total_g_m2(snap)
             theta_top = snap.water_theta[0] if snap.water_theta else 0.0
-            # Actual plant water stress from transpiration supply/demand ratio
+            # Growth water factor (running-mean Ta/Tp x VPD RUE factor), not Ks
             w_stress = p.orch.canopy.state.last_water_stress
             crop_stage, dev_stage = _reported_stage(p)
             patches[fid].append(
@@ -1107,6 +1206,11 @@ def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
                     soil_theta_surface=round(theta_top, 4),
                     som_total_c_g_m2=round(som_total, 1),
                     water_stress=round(w_stress, 2),
+                    growth_vs_potential=_growth_vs_potential(p),
+                    root_zone_water_fraction=_root_zone_water_fraction(
+                        p, list(snap.water_theta)
+                    ),
+                    depletion_fraction_p=_depletion_fraction_p(p),
                     soil_state=_build_soil_state(p),
                     events=_serialize_events(p),
                 )
@@ -1178,10 +1282,12 @@ def _build_daily_snapshot(
         patch_idx=pi,
         crop_stage=crop_stage,
         dev_stage=dev_stage,
+        root_depth_cm=round(p.orch.root_state.current_depth_cm, 1),
         lai=round(p.orch.canopy.state.lai, 2),
         grain_g_m2=round(p.orch.canopy.state.grain_biomass_g_m2, 1),
         water_stress=round(p.orch.canopy.state.last_water_stress, 2),
         soil_theta_surface=round(theta_top, 4),
+        root_zone_water_fraction=_root_zone_water_fraction(p, list(snap.water_theta)),
         n_available_total=round(n_total, 1),
         plant_n_nni=round(p.orch.plant_n_nni, 2),
         plant_n_stock_kg_ha=round(p.orch.plant_n_stock_kg_ha, 1),
@@ -1416,6 +1522,7 @@ def execute_action(game_id: str, req: ActionRequest) -> ActionResponse:
             cost_credits=0,
             balance_credits=s.ledger.balance_credits,
             day_number=s.day_index,
+            date=s.current_date.isoformat(),
         )
 
     from agrogame.game.economy import PriceTable
@@ -1436,10 +1543,16 @@ def execute_action(game_id: str, req: ActionRequest) -> ActionResponse:
     profit_credits = 0
     harvest_product = ""
     sold_kg_ha = 0.0
+    settlements: list[HarvestSettlement] = []
     if req.action == "harvest":
-        grain_g_m2, revenue_credits, profit_credits, product = _harvest_action(
-            s, field, prices, patch_idx
-        )
+        (
+            grain_g_m2,
+            revenue_credits,
+            profit_credits,
+            product,
+            settlement,
+        ) = _harvest_action(s, field, prices, patch_idx)
+        settlements.append(settlement)
         harvest_product = product.name
         sold_kg_ha = round(_sold_kg_ha(grain_g_m2, product), 1)
     elif req.action == "plant":
@@ -1490,6 +1603,8 @@ def execute_action(game_id: str, req: ActionRequest) -> ActionResponse:
         cost_credits=cost,
         balance_credits=s.ledger.balance_credits,
         day_number=s.day_index,
+        date=s.current_date.isoformat(),
+        settlements=settlements,
         grain_g_m2=round(grain_g_m2, 1),
         revenue_credits=revenue_credits,
         profit_credits=profit_credits,
@@ -1531,21 +1646,30 @@ def preview_action(game_id: str, req: ActionRequest) -> ActionPreviewResponse:
 
 @dataclass(frozen=True)
 class _ProjectionInputs:
-    """Anchor-day inputs threaded into ``project_soil_forecast``.
+    """Anchor-day inputs to ``project_soil_forecast``, named as its keywords.
 
-    (#318/#353/#366/#383.) Beyond the collapsed root-zone scalars, this carries
-    the **per-layer** mineral N arrays, layer depths, current root depth and the
-    engine root-growth params so the forecast can project root-zone deepening
-    (#366), plus the aggregate-penetration constraint scalar that throttles that
-    deepening to the engine's constrained rate (#383).
+    (#318/#353/#366/#383/#689.) The water bucket is the root zone floored at
+    layer 0, as the Root zone gauge reads it; the mineral-N zone is the unfloored
+    root zone, deepening from the anchor depth. The N fluxes are the engine's own
+    on the anchor day.
     """
 
     available_water_mm: float
     total_available_water_mm: float
+    topsoil_available_mm: float
+    topsoil_capacity_mm: float
+    topsoil_root_fraction: float
+    cumulative_evap_mm: float
+    residue_cover_fraction: float
+    curve_number: int
+    depletion_fraction_p: float | None
     mineral_n_kg_ha: float
     lai: float
-    som_labile_n_kg_ha: float
-    root_zone_wfps_frac: float
+    som_mineralization_kg_ha_day: float
+    anchor_temp_c: float | None
+    plant_n_uptake_kg_ha_day: float
+    no3_share: float
+    root_zone_fc_mm: float
     n_no3_by_layer: list[float]
     n_nh4_by_layer: list[float]
     layer_depths_cm: list[float]
@@ -1554,44 +1678,42 @@ class _ProjectionInputs:
     root_max_depth_cm: float
     root_stage_multiplier: float
     root_penetration_factor: float
+    crop_n_uptake: bool
 
 
-def _projection_inputs(patch: Patch) -> _ProjectionInputs:
-    """Extract anchor-day projection inputs for a patch.
+def _projection_inputs(
+    patch: Patch, anchor_temp_c: float | None = None
+) -> _ProjectionInputs:
+    """Extract the anchor-day projection inputs for a patch.
 
-    The labile SOM N and WFPS feed the net-mineralisation source term (#353);
-    the per-layer mineral N, layer depths, root depth and root-growth params
-    (from ``orch.roots.params`` / ``orch.phenology.state.stage``) feed the
-    root-zone deepening source (#366); the aggregate-penetration factor from
-    ``orch.agg_state.mwd(0)`` throttles that deepening to the engine's
-    constrained rate (#383).
+    Water (#689): the bucket and layer 0's store, the ``ETRuntime``'s stage clock
+    and residue cover, the engine's layer-0 CN, and the crop's FAO-56 p (None on
+    a fallow patch). Mineral N (#689): the root-zone weighting of the anchor
+    day's SOM net mineralisation,
+    the day's plant N uptake, the zone's NO3 share and the bucket's
+    field-capacity storage. Deepening (#366/#383): the per-layer mineral N, the
+    root-growth params and the aggregate-penetration factor. A crop at MATURITY
+    takes up no N in the engine, so its projection drops the uptake (#539).
     """
     orch = patch.orch
     snap = orch.snapshot_soil()
     layers = orch.profile.layers
     depths = [ly.depth_cm for ly in layers]
+    fc = [ly.field_capacity for ly in layers]
+    wp = [ly.wilting_point for ly in layers]
+    theta = list(snap.water_theta)
     root_depth = orch.root_state.current_depth_cm
+    bucket_depth = max(root_depth, depths[0])
+    available, taw = root_zone_water_mm(theta, depths, fc, wp, bucket_depth)
+    topsoil, topsoil_capacity = root_zone_water_mm(theta, depths, fc, wp, depths[0])
+    # Field-capacity storage per layer, θ_fc (m³/m³) × d (cm) × 10 = mm.
+    fc_storage = [f * d * 10.0 for f, d in zip(fc, depths, strict=True)]
     n_no3 = list(snap.n_no3)
     n_nh4 = list(snap.n_nh4)
-    available, taw = root_zone_water_mm(
-        list(snap.water_theta),
-        depths,
-        [ly.field_capacity for ly in layers],
-        [ly.wilting_point for ly in layers],
-        root_depth,
-    )
     mineral_n = root_zone_mineral_n_kg_ha(n_no3, n_nh4, depths, root_depth)
-    som = orch.som
-    labile_n_by_layer = (
-        [ly.labile.n_kg_ha for ly in som.state.layers] if som is not None else []
-    )
-    som_labile_n = root_zone_som_labile_n_kg_ha(labile_n_by_layer, depths, root_depth)
-    wfps = root_zone_wfps(
-        list(snap.water_theta),
-        [ly.saturation for ly in layers],
-        depths,
-        root_depth,
-    )
+    no3 = root_zone_sum(n_no3, depths, root_depth)
+    cumulative_evap, residue_cover = orch.soil_evaporation_memory
+    root_fractions = orch.root_state.layer_fractions
     root_params = orch.roots.params
     # Aggregate-penetration constraint on root elongation (#383): the engine's
     # single top-layer, depth-independent channel of RootModule._constraint_factor
@@ -1603,10 +1725,22 @@ def _projection_inputs(patch: Patch) -> _ProjectionInputs:
     return _ProjectionInputs(
         available_water_mm=available,
         total_available_water_mm=taw,
+        topsoil_available_mm=topsoil,
+        topsoil_capacity_mm=topsoil_capacity,
+        topsoil_root_fraction=root_fractions[0] if root_fractions else 0.0,
+        cumulative_evap_mm=cumulative_evap,
+        residue_cover_fraction=residue_cover,
+        curve_number=orch.water_model.texture_cn(orch.profile),
+        depletion_fraction_p=_depletion_fraction_p(patch),
         mineral_n_kg_ha=mineral_n,
         lai=orch.canopy.state.lai,
-        som_labile_n_kg_ha=som_labile_n,
-        root_zone_wfps_frac=wfps,
+        som_mineralization_kg_ha_day=root_zone_sum(
+            orch.n_cycle.som_mineralized_n_by_layer, depths, root_depth
+        ),
+        anchor_temp_c=anchor_temp_c,
+        plant_n_uptake_kg_ha_day=orch.n_cycle.plant_uptake_kg_ha,
+        no3_share=no3 / mineral_n if mineral_n > 0.0 else 1.0,
+        root_zone_fc_mm=root_zone_sum(fc_storage, depths, bucket_depth),
         n_no3_by_layer=n_no3,
         n_nh4_by_layer=n_nh4,
         layer_depths_cm=depths,
@@ -1620,7 +1754,27 @@ def _projection_inputs(patch: Patch) -> _ProjectionInputs:
             orch.phenology.state.stage, root_params.stage_multipliers
         ),
         root_penetration_factor=penetration_factor,
+        crop_n_uptake=orch.phenology.state.stage is not PhenologyStage.MATURITY,
     )
+
+
+def _project_patch(
+    s: GameSession, patch: Patch, window: Sequence[WeatherRecord]
+) -> list[SoilForecastPoint]:
+    """Project ``patch`` over ``window`` from today's state (#318, #689).
+
+    The anchor temperature is the mean air temperature of the last simulated
+    day, which drove the anchor day's mineralisation; day 0 has none.
+    """
+    prev = s.weather[s.day_index - 1] if s.day_index > 0 else None
+    anchor_temp = (prev.tmin_c + prev.tmax_c) / 2.0 if prev is not None else None
+    inputs = _projection_inputs(patch, anchor_temp)
+    weather = [
+        ((r.tmin_c + r.tmax_c) / 2.0, r.shortwave_mj_m2 or 12.0, r.precip_mm or 0.0)
+        for r in window
+    ]
+    # The dataclass fields are named as the projection's keywords.
+    return project_soil_forecast(weather=weather, **vars(inputs))
 
 
 @router.get("/games/{game_id}/forecast", response_model=ForecastResponse)
@@ -1648,31 +1802,7 @@ def get_forecast(
     end = min(s.day_index + days, len(s.weather))
     window = s.weather[s.day_index : end]
 
-    pi = _projection_inputs(field.patches[0])
-    projection = project_soil_forecast(
-        available_water_mm=pi.available_water_mm,
-        total_available_water_mm=pi.total_available_water_mm,
-        mineral_n_kg_ha=pi.mineral_n_kg_ha,
-        lai=pi.lai,
-        weather=[
-            (
-                (rec.tmin_c + rec.tmax_c) / 2.0,
-                rec.shortwave_mj_m2 or 12.0,
-                rec.precip_mm or 0.0,
-            )
-            for rec in window
-        ],
-        som_labile_n_kg_ha=pi.som_labile_n_kg_ha,
-        root_zone_wfps_frac=pi.root_zone_wfps_frac,
-        n_no3_by_layer=pi.n_no3_by_layer,
-        n_nh4_by_layer=pi.n_nh4_by_layer,
-        layer_depths_cm=pi.layer_depths_cm,
-        root_depth_cm=pi.root_depth_cm,
-        root_growth_rate_cm_per_day=pi.root_growth_rate_cm_per_day,
-        root_max_depth_cm=pi.root_max_depth_cm,
-        root_stage_multiplier=pi.root_stage_multiplier,
-        root_penetration_factor=pi.root_penetration_factor,
-    )
+    projection = _project_patch(s, field.patches[0], window)
 
     forecast: list[ForecastDayResponse] = []
     for rec, point in zip(window, projection, strict=True):
@@ -1766,11 +1896,7 @@ def get_harvest_report(game_id: str) -> HarvestReportResponse:
             gyga = _GYGA_YIELDS.get(crop_key, {}).get(climate, 10.0)
             ratio = min(grain_t_ha / gyga, 1.0) if gyga > 0 else 0.0
             snap = p.orch.snapshot_soil()
-            som_total = (
-                sum(snap.som_labile_c)
-                + sum(snap.som_intermediate_c)
-                + sum(snap.som_stable_c)
-            )
+            som_total = _som_total_g_m2(snap)
             patch_reports[fid].append(
                 PatchYieldReport(
                     patch_idx=i,
