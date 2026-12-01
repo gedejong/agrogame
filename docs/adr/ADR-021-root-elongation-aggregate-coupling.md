@@ -57,8 +57,6 @@ never −30 %.
 
 The season-1 *gain* on NL loam has a second cause, non-compensatory root water
 uptake (#535). It sets the sign in season 1 but not the size of the effect.
-Once #535 replaced it with compensatory uptake (ADR-023), the season-1 move
-on NL loam became a small loss (median −2.5 % over seeds 42–51; table below).
 
 ## Decision
 
@@ -138,7 +136,13 @@ column is main after #535 (compensatory root water uptake, ADR-023). On seed
 | NL × loam | +0.8 % | −14.3 % | −2.5 % | −11.7 % |
 | NL × clay | 0.0 % | −10.0 % | 0.0 % | −15.8 % |
 
-After #535 the loam move shrank and the clay move grew. Clay's per-seed
+After #535 the loam season-2 move shrank and the clay move grew. The
+untilled season-1 move of this decision (coupled → constant factor, not the
+tillage-pass effect in Context) turned on NL loam from +0.8 % to −2.5 %. That
+coincides with #535 removing the non-compensatory-uptake artefact; it has not
+been attributed separately. Season 2
+does not fall on every seed: on loam seed 42/43, the seed behind the original
+−16.6 %, it now rises by 5.7 % (323.5 against 306.0 g/m²). Clay's per-seed
 season-2 moves run from −5.8 % to −24.4 % (+1.5 % to −32.3 % before), so its
 median is sensitive to which seeds sit near the middle of that spread. Both
 moves remain smaller than the −16.6 % / −17.2 % accepted on 2026-11-18.
