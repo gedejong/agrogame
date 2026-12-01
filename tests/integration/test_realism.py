@@ -314,7 +314,9 @@ def test_rice_kenya_best() -> None:
         fertilizer_kg_ha=200.0,
     )
     # ADR-014 re-derivation (old->new: 1000-2000 -> 650-1100; measured seed=42
-    # at 180 d ~740 g/m², MATURITY). The old 1000 floor was mis-anchored to warm
+    # at 180 d ~740 g/m², MATURITY, then; #495, rice frost 10 -> 0 °C: measured
+    # seed=42 1038 g/m², seeds 42-51 median 1050). The old 1000 floor was
+    # mis-anchored to warm
     # LOWLAND tropical rice (10-20 t/ha AGB, IRRI/FAO). This scenario is cool
     # 2000 m KENYA HIGHLAND rice: photoperiod- and temperature-limited, ~5-8 t/ha
     # AGB is the realistic band. Under the ADR-014 physical per-PAR basis the

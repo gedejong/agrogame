@@ -8,6 +8,13 @@ Amended by [ADR-018](ADR-018-continuous-simulation.md) (2026-11-18): there is
 no season boundary, so latches persist and re-arm on Plant, and the alert log
 and `pause_count` cover the game so far.
 
+Amended 2026-12-01 by #495: rice's `frost_threshold_c` is now 0 °C
+(CERES-Rice SLFT), so Kenya-highland nights no longer trip frost damage or a
+frost notice; frost notices are now zero in every catalog scenario (previously
+about 4 per Kenya-rice season). Chilling is modelled separately as ORYZA2000
+cold spikelet sterility on grain number (`ChillingSterilityApplied`) and raises
+no alert: nothing in the game mitigates it.
+
 Provenance of each decision is recorded under "Decisions and provenance".
 
 ## Context

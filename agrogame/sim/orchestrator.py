@@ -714,6 +714,7 @@ class FullSimulationOrchestrator(RuntimeMemory):
                 self.event_bus,
                 self.canopy,
                 root_allocation_fraction=self.roots.params.root_allocation_fraction,
+                dvs_provider=lambda: self.phenology.development_stage(),
             ),
         )
         phenology_rt, roots_rt, plant_n_rt, canopy_rt = plant_runtimes

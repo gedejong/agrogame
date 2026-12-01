@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 from agrogame.config.validation import validate_data
-from agrogame.params.canopy import CanopyParams
+from agrogame.params.canopy import CanopyParams, ColdSterilityParams
 from agrogame.params.phenology import CropPhenologyParams, GrowthStageThresholds
 from agrogame.plant.roots.params import RootParams
 
@@ -103,6 +103,23 @@ def _build_phenology(raw: dict) -> CropPhenologyParams:
     )
 
 
+def _build_cold_sterility(c: dict) -> ColdSterilityParams | None:
+    """Optional chilling block (#495); the legacy fixed-HI path cannot carry it."""
+    cs = c.get("cold_sterility")
+    if cs is None:
+        return None
+    if float(c.get("grains_per_g_source", 0.0)) <= 0.0:
+        raise ValueError(
+            "canopy.cold_sterility needs the sink-source grain model "
+            "(grains_per_g_source > 0): the fixed-HI path has no grain number"
+        )
+    return ColdSterilityParams(
+        tav_threshold_c=float(cs["tav_threshold_c"]),
+        dvs_start=float(cs["dvs_start"]),
+        dvs_end=float(cs["dvs_end"]),
+    )
+
+
 def _build_canopy(raw: dict) -> CanopyParams:
     c = raw["canopy"]
     return CanopyParams(
@@ -156,6 +173,7 @@ def _build_canopy(raw: dict) -> CanopyParams:
         heat_damage_threshold_c=float(c.get("heat_damage_threshold_c", 35.0)),
         waterlog_days_for_damage=int(c.get("waterlog_days_for_damage", 3)),
         waterlog_lai_loss_fraction=float(c.get("waterlog_lai_loss_fraction", 0.15)),
+        cold_sterility=_build_cold_sterility(c),
     )
 
 
