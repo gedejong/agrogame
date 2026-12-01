@@ -26,8 +26,8 @@ external automation. In-memory game sessions are keyed by `game_id`.
   - two fields share a `field_id` (the detail names it);
   - a field has an empty `patches` list (the detail names the field);
   - a patch's `climate_key` is not a climate preset (the detail names the
-    field, the patch index and the valid keys, currently `kenya_highlands`,
-    `netherlands_temperate` and `sahel_arid`);
+    field, the patch index and the valid keys, currently `kenya_coast_lowland`,
+    `kenya_highlands`, `netherlands_temperate` and `sahel_arid`);
   - a patch's `crop_key` is not a crop preset, or its `soil_profile_key` is
     not a soil preset (the detail names the field, the patch index and the
     valid keys). An empty `crop_key` is a bare, fallow patch (#542) and is
