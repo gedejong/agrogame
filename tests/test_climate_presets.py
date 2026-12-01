@@ -204,6 +204,17 @@ def test_wet_days_beyond_month_length_raises(tmp_path: Path) -> None:
         _load_single(tmp_path, raw)
 
 
+def test_month_length_is_checked_before_depth(tmp_path: Path) -> None:
+    """AC2 order: (iii) in February fires before (iv) in January."""
+    raw = _sahel_raw()
+    raw["monthly_wet_days"][0] = 5.0  # January: 0.0 mm on 5 days, a (iv) case
+    raw["monthly_wet_days"][1] = 29.0
+    raw["monthly_precip_mm"][1] = 30.0
+    raw["annual_mean_precip_mm_day"] = round(sum(raw["monthly_precip_mm"]) / 365.25, 2)
+    with pytest.raises(ValueError, match="monthly_wet_days month 2 is 29"):
+        _load_single(tmp_path, raw)
+
+
 def test_less_than_1mm_per_wet_day_raises(tmp_path: Path) -> None:
     """AC2 (iv): June 5.0 mm on 6.0 wet days cannot meet the 1 mm threshold."""
     raw = _sahel_raw()

@@ -116,9 +116,12 @@ the Sahel dry season.
 
 *D3, gamma amounts with a fitted shape per preset.* The exponential matches the
 90th-95th percentiles but under-produces heavy days. Rate per year, observed /
-k = 1 / fitted k: De Bilt ≥ 35 mm 0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm
-3.3 / 2.0 / 2.65 (k 0.72); Nairobi JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68).
-k is the MLE gamma shape of (amount − 1 mm + 0.05 mm) on the daily records.
+k = 1 / fitted k, as measured in the #575 refinement: De Bilt ≥ 35 mm
+0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm 3.3 / 2.0 / 2.65 (k 0.72); Nairobi
+JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68). On the shipped Sahel preset (seeds
+42-46 × 3,653 days from 2024-01-01) the fitted rate is 2.86 per year with
+extremes off and 2.64 with the heatwave's rain-zeroing. k is the MLE gamma
+shape of (amount − 1 mm + 0.05 mm) on the daily records.
 
 *D4, heavy-rain injector off* (`heavy_rain_probability: 0.0`) on presets with
 rain normals: the fitted tail supplies heavy days near the observed rate, and
@@ -139,8 +142,9 @@ synoptic sums).
 *Per-leg rulings, preview.* Rain alone moves no realism bound for the Sahel
 (`test_realism.py` 57/57 on #575). Each other leg rules once on its own
 re-measurement; the values below were measured on the #575 refinement
-(seed 42, composed with the leg's temperatures, without → with rain) and are
-recommendations, not rulings:
+(seed 42, composed with the leg's temperatures, without → with rain) before
+#535 (compensatory uptake, ADR-023) merged, so each leg re-measures them. They
+are recommendations, not rulings:
 
 | # | test | old bound | measured without → with rain | recommended |
 |---|---|---|---|---|
