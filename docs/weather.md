@@ -46,6 +46,7 @@ YAML presets in `data/climate/presets.yaml` define regional baselines:
 | `netherlands_temperate` | 52°N, 5.5°E | 14°C | 2.3 mm/d | legacy sinusoid (moves in #587) |
 | `kenya_highlands` | 0.4°S, 36.9°E | 24°C | 3.5 mm/d | legacy sinusoid (moves in #588) |
 | `sahel_arid` | 14°N, 2°E | 36.19°C | 1.2 mm/d | station monthly normals |
+| `kenya_coast_lowland` | 3.2°S, 40.1°E | 29.6°C | 2.9 mm/d | station monthly normals |
 
 Load with `load_climate_presets()`.
 
@@ -69,6 +70,12 @@ Shipped presets move onto cited station normals, one per PR (ADR-019):
 - `netherlands_temperate` (#587): KNMI De Bilt daily TN, TX and Q, 1991-2020.
 - `kenya_highlands` (#588): KMD via WMO WWIS, Nyeri, 1980-2018; NASA POWER
   shortwave.
+- `kenya_coast_lowland` (#500), born on this path: Tmin, Tmax and rainfall
+  from the Kenya Meteorological Department via WMO WWIS, Malindi; shortwave,
+  RH and wind from NASA POWER v2.10.1 (2001-2025) at the station point. It is
+  the catalog's rice site: FAO's Kenya crop calendar sows rice in AEZ L3 on
+  1-30 April, so the engine's 1 April start falls inside a real window. The
+  rice is rain-fed and aerobic; the engine has no paddy (ponding) model.
 
 The loader checks that Tmin and Tmax arrays come together, that Tmin < Tmax in
 every month, and that each array's mean equals its `annual_mean_*` field within
