@@ -285,11 +285,11 @@ synthesise a `weather.json` series. A file is
 | `annual_mean_tmin_c` | number | °C | guidance: −20–30 | *(required)* | Annual mean daily minimum temperature. |
 | `annual_mean_tmax_c` | number | °C | guidance: −10–45 | *(required)* | Annual mean daily maximum temperature. |
 | `annual_temp_amplitude_c` | number | °C | ≥ 0 (guidance: 0–25) | *(required)* | Seasonal (summer–winter) temperature amplitude. Informational when the monthly temperature arrays are present. |
-| `annual_mean_precip_mm_day` | number | mm/day | ≥ 0 (guidance: 0–15) | *(required)* | Annual mean daily precipitation. |
+| `annual_mean_precip_mm_day` | number | mm/day | ≥ 0 (guidance: 0–15) | *(required)* | Annual mean daily precipitation. Informational when the rain normals are present, and then within 0.01 of `sum(monthly_precip_mm) / 365.25`. |
 | `annual_mean_rh_pct` | number | % | 0–100 | *(required)* | Annual mean relative humidity. |
 | `annual_mean_wind_m_s` | number | m/s | ≥ 0 (guidance: 0–10) | *(required)* | Annual mean wind speed. |
 | `annual_mean_shortwave_mj_m2` | number | MJ/m²/day | ≥ 0 (guidance: 5–30) | *(required)* | Annual mean shortwave radiation. |
-| `rainfall_monthly_weights` | array[number] | relative weight | exactly 12 items, each ≥ 0 | *(none → uniform)* | Monthly rainfall distribution weights (Jan→Dec). |
+| `rainfall_monthly_weights` | array[number] | relative weight | exactly 12 items, each ≥ 0 | *(none → uniform)* | Monthly rainfall distribution weights (Jan→Dec), legacy path only; ignored when the rain normals are present. |
 | `heatwave_probability` | number | probability | 0–1 | 0.0 | Daily probability of a heatwave onset. |
 | `frost_probability` | number | probability | 0–1 | 0.0 | Daily probability of a frost event. |
 | `heavy_rain_probability` | number | probability | 0–1 | 0.0 | Daily probability of a heavy-rain event. |
@@ -299,6 +299,10 @@ synthesise a `weather.json` series. A file is
 | `monthly_mean_tmin_c` | array[number] | °C | exactly 12 items (Jan→Dec); only with `monthly_mean_tmax_c`; mean within 0.05 of `annual_mean_tmin_c` | *(none → sinusoid)* | Station monthly mean daily minimum temperature. When present, the day's base Tmin is its calendar month's entry instead of the annual sinusoid (ADR-019). |
 | `monthly_mean_tmax_c` | array[number] | °C | exactly 12 items; only with `monthly_mean_tmin_c`; each month above its Tmin; mean within 0.05 of `annual_mean_tmax_c` | *(none → sinusoid)* | Station monthly mean daily maximum temperature, used as for Tmin. |
 | `monthly_mean_shortwave_mj_m2` | array[number] | MJ/m²/day | exactly 12 items, each ≥ 0; mean within 0.05 of `annual_mean_shortwave_mj_m2` | *(none → sinusoid)* | Monthly mean incoming shortwave. When present it replaces `annual_mean · (1 + 0.3 · seasonal)`. |
+| `monthly_precip_mm` | array[number] | mm/month | exactly 12 items (Jan→Dec), each ≥ 0; only with `monthly_wet_days`; each month ≥ 1 mm × its wet days | *(none → legacy exponential)* | Station monthly rain total. With `monthly_wet_days`, rain comes from a WGEN Markov chain with gamma amounts (ADR-019 (f), #575). |
+| `monthly_wet_days` | array[number] | days | exactly 12 items, each ≥ 0 and ≤ the month's length (February 28); only with `monthly_precip_mm` | *(none → legacy exponential)* | Station mean count of days with ≥ 1 mm. Sets each month's wet-day fraction π. |
+| `precip_occurrence_persistence` | number | — | 0 ≤ r < 1 | 0.25 | r = P(W\|W) − P(W\|D) of the rain chain. The default reproduces Geng et al. (1986), as DSSAT SIMMETEO uses. |
+| `precip_amount_gamma_shape` | number | — | > 0 | 1.0 | Gamma shape k of the wet-day amount above 1 mm (WGEN). 1.0 is Richardson's (1981) exponential. |
 
 ---
 
