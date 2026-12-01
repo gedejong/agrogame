@@ -11,8 +11,14 @@ base (−16.6 % on NL loam, −17.2 % on NL clay; table below). Implemented by
 
 The larger move on main as of `477a578` (−18.6 % on NL loam, −16.7 % on NL
 clay), which comes from engine changes merged after the ruling (#553, #605),
-was sent to Edwin for re-confirmation on 2026-11-18. That re-confirmation is
-pending and is to be recorded here when given.
+was sent to Edwin for re-confirmation on 2026-11-18.
+
+**Re-confirmed, 2026-12-01.** Edwin de Jong accepted this ADR judged on the
+median of the per-seed season-2 moves over seeds 42–51 (the dev-loop's policy
+d, #615), measured at main `7b71ba6`: −14.3 % on NL loam and −10.0 % on NL
+clay, both smaller than the −16.6 % / −17.2 % accepted on 2026-11-18. The
+panel is re-measured after #535 (ADR-023) under "The untilled multi-season
+baseline moves" below.
 
 ## Context
 
@@ -51,6 +57,8 @@ never −30 %.
 
 The season-1 *gain* on NL loam has a second cause, non-compensatory root water
 uptake (#535). It sets the sign in season 1 but not the size of the effect.
+Once #535 replaced it with compensatory uptake (ADR-023), the season-1 move
+on NL loam became a small loss (median −2.5 % over seeds 42–51; table below).
 
 ## Decision
 
@@ -83,8 +91,9 @@ because the coupling held no state of its own.
 ### The untilled multi-season baseline moves
 
 Untilled maize grain (g/m²) at the #526 setup, before and after this change.
-Kenya seasons start on 03-01 and Sahel seasons on 06-01. Season 1 moves by at
-most 2.6 %. Season 2 falls, because the structure that builds up through
+Kenya seasons start on 03-01 and Sahel seasons on 06-01. At the two commits
+in this table season 1 moves by at most 2.6 % (after #535, see the seed-panel
+table below). Season 2 falls, because the structure that builds up through
 season 1 (MWD 0.55 → 1.01 mm over two seasons) no longer speeds the untilled
 crop's roots. Lampurlanés & Cantero-Martínez (2003) do not support that
 speed-up either.
@@ -116,6 +125,23 @@ On NL loam, #553 widened the relative season-2 move from −16.6 % to −20.8 %,
 and #605 narrowed it to −18.6 %. On NL clay the move is −17.2 % at the
 refinement base and −16.7 % as of `477a578`. Day-60 root depth is identical
 before and after each merge.
+
+**Seed panel 42–51.** The same setup, with season 1 on seed *s* and season 2
+on seed *s* + 1. Each cell is the median of the per-seed moves (#615 policy d).
+The `7b71ba6` column is the one Edwin accepted on 2026-12-01; the `e34f4df8`
+column is main after #535 (compensatory root water uptake, ADR-023). On seed
+42/43 at `7b71ba6` the harness reproduces the season-1 figures above exactly
+(470.1 → 481.0 on loam, 586.4 → 574.6 on clay).
+
+| scenario | S1, main `7b71ba6` | S2, main `7b71ba6` | S1, main `e34f4df8` | S2, main `e34f4df8` |
+|---|---|---|---|---|
+| NL × loam | +0.8 % | −14.3 % | −2.5 % | −11.7 % |
+| NL × clay | 0.0 % | −10.0 % | 0.0 % | −15.8 % |
+
+After #535 the loam move shrank and the clay move grew. Clay's per-seed
+season-2 moves run from −5.8 % to −24.4 % (+1.5 % to −32.3 % before), so its
+median is sensitive to which seeds sit near the middle of that spread. Both
+moves remain smaller than the −16.6 % / −17.2 % accepted on 2026-11-18.
 
 No realism bound covers season 2, and `tests/integration/test_realism.py` is
 unchanged and passes.
@@ -153,7 +179,8 @@ A future soil-strength model needs, in order:
 
 1. **Compensatory root water uptake first** (#535). With non-compensatory
    uptake, deeper or faster rooting can cost grain (#526, #524 W3), so any
-   rooting physics would be calibrated against an artefact.
+   rooting physics would be calibrated against an artefact. Done: #535 merged
+   on 2026-12-01 (ADR-023).
 2. **Bulk-density loosening by tillage and reconsolidation by rainfall**, as in
    EPIC (Williams, Jones & Dyke 1984).
 3. **Root stress from bulk density** (soil strength), as in Jones, Bland,
