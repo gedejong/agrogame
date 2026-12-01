@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import math
 import random
 from dataclasses import dataclass
@@ -71,6 +72,9 @@ class SyntheticWeatherGenerator:
     def __init__(self, preset: ClimatePreset, seed: int | None = None) -> None:
         self.preset = preset
         self._rng = random.Random(seed)
+        # Presets on rain normals draw rain only from this stream (#575 AC3),
+        # so their rain series is independent of every main-stream draw.
+        self._precip_rng = random.Random(None if seed is None else f"precip:{seed}")
 
     def generate(
         self,
@@ -95,6 +99,8 @@ class SyntheticWeatherGenerator:
     ) -> list[WeatherRecord]:
         p = self.preset
         records: list[WeatherRecord] = []
+        # Markov-chain state, reset per call: None before the first day.
+        wet_prev: bool | None = None
         for i in range(days):
             d = start_date + timedelta(days=i)
             doy = d.timetuple().tm_yday
@@ -110,7 +116,10 @@ class SyntheticWeatherGenerator:
                 0.0,
                 _base_shortwave(p, mods, seasonal, d.month) + self._rng.gauss(0.0, 1.5),
             )
-            precip = self._generate_daily_precip(p, mods, d.month)
+            if p.monthly_wet_days:
+                precip, wet_prev = self._markov_precip(p, mods, d, wet_prev)
+            else:
+                precip = self._generate_daily_precip(p, mods, d.month)
             records.append(
                 WeatherRecord(
                     day=d,
@@ -141,6 +150,45 @@ class SyntheticWeatherGenerator:
         if mean <= 0.01:
             return 0.0
         return max(0.0, self._rng.expovariate(1.0 / mean))
+
+    def _markov_precip(
+        self,
+        p: ClimatePreset,
+        mods: _ScenarioModifiers,
+        d: date,
+        wet_prev: bool | None,
+    ) -> tuple[float, bool]:
+        """One day of WGEN rain: (amount in mm, whether the day is wet).
+
+        Occurrence is a two-state first-order Markov chain (Richardson 1981,
+        Water Resour. Res. 17:182-190) with the month's wet-day fraction π
+        and one persistence r per preset: P(W|D) = π(1 − r) and
+        P(W|W) = π(1 − r) + r, whose stationary wet fraction is π. The first
+        day of a call draws from that stationary distribution.
+        """
+        n_wet = p.monthly_wet_days[d.month - 1]
+        pi = n_wet / calendar.monthrange(d.year, d.month)[1]
+        if pi == 0.0:
+            return 0.0, False
+        r = p.precip_occurrence_persistence
+        u = self._precip_rng.random()
+        if wet_prev is None:
+            wet = u < pi
+        else:
+            wet = u < pi * (1.0 - r) + (r if wet_prev else 0.0)
+        if not wet:
+            return 0.0, False
+        # Wet-day amount (>= 1 mm, the WMO rain-day threshold) is
+        # 1 + Gamma(k, (μ − 1)/k), whose mean μ is the station's mean wet-day
+        # depth, so the expected monthly total is the station total (WGEN,
+        # Richardson & Wright 1984, USDA-ARS ARS-8). precip_mult scales the
+        # amount only.
+        mu = p.monthly_precip_mm[d.month - 1] / n_wet
+        if mu <= 1.0:
+            return 1.0 * mods.precip_mult, True
+        k = p.precip_amount_gamma_shape
+        amount = 1.0 + self._precip_rng.gammavariate(k, (mu - 1.0) / k)
+        return amount * mods.precip_mult, True
 
     def _inject_extremes(self, records: list[WeatherRecord]) -> list[WeatherRecord]:
         p = self.preset
