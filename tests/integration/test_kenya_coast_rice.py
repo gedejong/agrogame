@@ -16,6 +16,7 @@ fertility 0.954 and MATURITY on day 84-86 for every seed.
 
 from __future__ import annotations
 
+import math
 from datetime import date
 from pathlib import Path
 
@@ -41,7 +42,7 @@ _DVS_WINDOW = (0.75, 1.2)
 
 def _fertility(coldtt: float) -> float:
     """ORYZA2000 spikelet fertility after cold sterility (van Oort 2015, Eq. 22)."""
-    return 1.0 - (4.6 + 0.054 * coldtt**1.56) / 100.0
+    return 1.0 - (4.6 + 0.054 * math.pow(coldtt, 1.56)) / 100.0
 
 
 @pytest.mark.parametrize("seed", range(42, 47))
