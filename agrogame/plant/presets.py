@@ -187,6 +187,10 @@ def _build_roots(raw: dict) -> RootParams:
         root_allocation_fraction=float(
             r.get("root_allocation_fraction", defaults.root_allocation_fraction)
         ),
+        # The crop's top-level FAO-56 Table 22 p (#660), read by ET (#535).
+        depletion_fraction_p=float(
+            raw.get("depletion_fraction_p", defaults.depletion_fraction_p)
+        ),
     )
 
 
