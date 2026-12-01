@@ -168,6 +168,30 @@ static func heat_severity() -> float:
 ## Write `field_id`'s patch `patch_idx` of a /step payload into every tile laid
 ## out as that (field, patch) (#600), and return those tiles' indices,
 ## ascending, for the caller to refresh.
+## Write a patch's soil (SOM, surface theta, and the top's colour and gloss)
+## to every tile of (field_id, patch_idx); crop keys are left as they were.
+## A /step patch and a GET /games/{id} `fields` entry both carry these keys,
+## so a loaded game shows its soil before the first step (#688).
+static func write_soil(
+	patch: Dictionary, field_id: String, patch_idx: int, tile_data: Array
+) -> Array[int]:
+	var theta: float = patch.get("soil_theta_surface", 0.0)
+	var som: float = patch.get("som_total_c_g_m2", 0.0)
+	var soil: Variant = patch.get("soil_state")
+	var written := FarmLayout.tiles_of(field_id, patch_idx, tile_data)
+	for i: int in written:
+		var tile: Dictionary = tile_data[i]
+		tile["som_total_c_g_m2"] = som
+		tile["theta_surface"] = theta
+		# The top's colour and gloss, from the profile the faces draw (#680).
+		if soil is Dictionary and SoilFaceColour.has_profile(soil):
+			tile["surface_albedo"] = SoilFaceColour.surface_albedo(
+				soil, SoilFaceColour.colour_key(tile)
+			)
+			tile["surface_saturation"] = SoilFaceColour.saturation(soil)
+	return written
+
+
 static func write_patch(
 	patch: Dictionary, field_id: String, patch_idx: int, tile_data: Array
 ) -> Array[int]:
@@ -175,26 +199,15 @@ static func write_patch(
 	var stage: int = STAGE_MAP.get(stage_name, 0)
 	var lai: float = patch.get("lai", 0.0)
 	var crop_key: String = patch.get("crop_key", "")
-	var theta: float = patch.get("soil_theta_surface", 0.0)
 	var grain: float = patch.get("grain_g_m2", 0.0)
-	var som: float = patch.get("som_total_c_g_m2", 0.0)
 	# Continuous development stage (WOFOST DVS); -1 when the API omits
 	# it, in which case the visuals fall back to a per-stage nominal value.
 	var dev_stage: float = float(patch.get("dev_stage", -1.0))
 	var root_cm: float = float(patch.get("root_depth_cm", 0.0))
 	var stress := stress_from_events(patch.get("events", []))
-	var written := FarmLayout.tiles_of(field_id, patch_idx, tile_data)
+	var written := write_soil(patch, field_id, patch_idx, tile_data)
 	for i: int in written:
 		var tile: Dictionary = tile_data[i]
-		tile["som_total_c_g_m2"] = som
-		tile["theta_surface"] = theta
-		# The top's colour and gloss, from the profile the faces draw (#680).
-		var soil: Variant = patch.get("soil_state")
-		if soil is Dictionary and SoilFaceColour.has_profile(soil):
-			tile["surface_albedo"] = SoilFaceColour.surface_albedo(
-				soil, SoilFaceColour.colour_key(tile)
-			)
-			tile["surface_saturation"] = SoilFaceColour.saturation(soil)
 		# Season-peak LAI anchors canopy-loss senescence; it resets
 		# when a new crop is sown or the season restarts.
 		var prev_crop: String = tile.get("crop_key", "")
