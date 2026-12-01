@@ -6,9 +6,11 @@ signal layer_selected(layer_idx: int)
 
 const OrganicCarbonSummary = preload("res://scripts/organic_carbon_summary.gd")
 
-## Max/optimal values calibrated from simulation output (maize on loam, 150 days).
-## Values stored in g/m² (simulation native unit); converted at display time.
-## "mass_type": "mass" for g/m²↔kg/ha, "carbon" for gC/m²↔kgC/ha, "" for no conversion.
+## Max/optimal values calibrated from simulation output (maize on loam, 150 days);
+## uncited, revisited by #513. The API serves the engine's pools unconverted, so
+## the NO₃, NH₄ and P bands are kg/ha per layer and Microbe's kg C/ha (#693).
+## Bars compare the raw value with them; the value label converts at display time.
+## "mass_type": "mass" for kg/ha→g/m², "carbon" for kgC/ha→gC/m², "" for no conversion.
 const NUTRIENT_BARS := {
 	"NO₃":
 	{
@@ -462,10 +464,10 @@ func _add_bar_row(
 	var unit: String = cfg.get("unit", "")
 	var display_val: float = val
 	if mass_type == "mass":
-		display_val = UiTheme.to_display_mass_from_gm2(val)
+		display_val = UiTheme.to_display_mass(val)
 		unit = UiTheme.mass_label()
 	elif mass_type == "carbon":
-		display_val = UiTheme.to_display_mass_from_gm2(val)
+		display_val = UiTheme.to_display_mass(val)
 		unit = UiTheme.carbon_label()
 	if label == "pH":
 		val_lbl.text = format_ph(val)
