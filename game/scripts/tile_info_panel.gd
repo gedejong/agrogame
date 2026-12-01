@@ -21,6 +21,7 @@ const TABS := {
 			"label": "Grain",
 			"unit": "",
 			"mass_type": "mass",
+			"source_unit": UiTheme.MASS_UNIT_GM2,
 			"color": UiTheme.ACCENT_GOLD
 		},
 		{
@@ -68,6 +69,8 @@ const TABS := {
 			"label": "N available",
 			"unit": "",
 			"mass_type": "mass",
+			# DailySnapshot.n_available_total: whole-profile NO₃ + NH₄, kg N/ha (#693)
+			"source_unit": UiTheme.MASS_UNIT_KGHA,
 			"color": UiTheme.SUBSTANCE_NO3
 		},
 		{
@@ -190,7 +193,7 @@ func show_history(history: Array, soil_type: String, crop_key: String) -> void:
 			if cfg.get("mass_type", "") == "mass":
 				display_unit = UiTheme.mass_label()
 			spark.setup(cfg["label"], display_unit, cfg["color"], 36.0, cfg.get("gauge", false))
-			var data := _extract_series(history, cfg["key"])
+			var data := _display_series(history, cfg)
 			spark.set_data(data, stage_days, _value_shown(history, cfg))
 			_sparklines[cfg["key"]] = spark
 			tab_vbox.add_child(spark)
@@ -211,7 +214,7 @@ func update_history(history: Array) -> void:
 		for cfg: Dictionary in TABS[tab_name]:
 			var key: String = cfg["key"]
 			if _sparklines.has(key):
-				var data := _extract_series(history, key)
+				var data := _display_series(history, cfg)
 				_sparklines[key].set_data(data, stage_days, _value_shown(history, cfg))
 
 
@@ -237,6 +240,24 @@ static func _value_shown(history: Array, cfg: Dictionary) -> bool:
 	if not cfg.get("standing_only", false) or history.is_empty():
 		return true
 	return String(history[-1].get("crop_stage", "")) in QuickStatusCard.STANDING_STAGES
+
+
+## The series for one graph in the display unit: a "mass" series converts from
+## its own "source_unit" (MASS_UNIT_KGHA or MASS_UNIT_GM2), the rest pass
+## through. Before #693 every mass series was shown unconverted, so the kg/ha
+## N available read 10x high in g/m² mode and the g/m² grain 10x low in kg/ha.
+static func _display_series(history: Array, cfg: Dictionary) -> PackedFloat64Array:
+	var arr := _extract_series(history, cfg["key"])
+	if cfg.get("mass_type", "") != "mass":
+		return arr
+	var from_kg_ha: bool = cfg["source_unit"] == UiTheme.MASS_UNIT_KGHA
+	for i in arr.size():
+		arr[i] = (
+			UiTheme.to_display_mass(arr[i])
+			if from_kg_ha
+			else UiTheme.to_display_mass_from_gm2(arr[i])
+		)
+	return arr
 
 
 static func _extract_series(history: Array, key: String) -> PackedFloat64Array:

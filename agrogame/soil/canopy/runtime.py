@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+from collections.abc import Callable
 
 from agrogame.events import EventBus
 from agrogame.events.calendar import DayTick
@@ -52,6 +53,10 @@ class CanopyRuntime(RuntimeMemory):
     # frozen RootParams.root_allocation_fraction and wired in by the
     # orchestrator; the canopy withholds this share from shoot/grain each day.
     root_allocation_fraction: float = 0.0
+    # Today's development stage, PhenologyModule.development_stage(), wired by
+    # the orchestrator (#495). Phenology steps in plant_structure, before the
+    # canopy phase. None disables the chilling-sterility check.
+    dvs_provider: Callable[[], float] | None = None
     _last_water: float = 1.0
     _last_n: float = 1.0
     _last_p: float = 1.0
@@ -216,6 +221,49 @@ class CanopyRuntime(RuntimeMemory):
                 )
             )
 
+    def _update_cold_sterility(self, tav_c: float) -> None:
+        """ORYZA2000 cold-induced spikelet sterility (#495).
+
+        Over ``dvs_start <= DVS <= dvs_end``,
+        ``COLDTT += max(0, tav_threshold_c - Tav)``; from ``dvs_start`` on,
+        ``fertility = clamp(1 - (4.6 + 0.054 * COLDTT**1.56) / 100, 0, 1)``
+        (Bouman et al. 2001, ORYZA2000, IRRI; van Oort et al. 2015, PLoS ONE
+        10(3): e0118114, Eqs 21-22). The 4.6% sterility at COLDTT 0 is part
+        of the formula and is not renormalised. The engine's DVS counts from
+        sowing (``development_stage``), ORYZA's from emergence, so the window
+        opens slightly earlier in thermal time here. State lives on
+        ``CanopyState`` (saved, reset at harvest); fertility multiplies grain
+        number in ``CanopyModule._update_grain_number`` and nothing else.
+        """
+        cs = self.canopy.params.cold_sterility
+        if cs is None or self.dvs_provider is None:
+            return
+        state = self.canopy.state
+        if state.cold_sterility_closed:
+            return
+        dvs = float(self.dvs_provider())
+        if dvs < cs.dvs_start:
+            return
+        if dvs > cs.dvs_end:
+            # Fertility stays 1.0 only if this cycle never entered the window
+            # (the formula is <= 0.954 inside it), e.g. a mature canopy cut by
+            # Harvested; no window, no event.
+            if state.spikelet_fertility == 1.0:
+                return
+            state.cold_sterility_closed = True
+            from agrogame.soil.canopy.events import ChillingSterilityApplied
+
+            self.event_bus.emit(
+                ChillingSterilityApplied(
+                    coldtt_c_days=state.cold_tt_c_days,
+                    fertility_fraction=state.spikelet_fertility,
+                )
+            )
+            return
+        state.cold_tt_c_days += max(0.0, cs.tav_threshold_c - tav_c)
+        sterility_pct = 4.6 + 0.054 * state.cold_tt_c_days**1.56
+        state.spikelet_fertility = max(0.0, min(1.0, 1.0 - sterility_pct / 100.0))
+
     def _check_heat_damage(self, tmax_c: float) -> None:
         """Emit ``HeatDamageApplied`` when Tmax exceeds the crop's threshold.
 
@@ -349,6 +397,9 @@ class CanopyRuntime(RuntimeMemory):
         # Heat exposure event on flowering / grain-fill days (AGRO-34, #664)
         tmax = float(ev.tmax_c) if ev.tmax_c is not None else 25.0
         self._check_heat_damage(tmax)
+        # Before daily_step, which sets grain number from this fertility (#495).
+        tmin = float(ev.tmin_c) if ev.tmin_c is not None else 10.0
+        self._update_cold_sterility(0.5 * (tmin + tmax))
 
         _ = self.canopy.daily_step(
             incident_shortwave_mj_m2=par,
@@ -359,7 +410,6 @@ class CanopyRuntime(RuntimeMemory):
         )
         # Damage checks (drought senescence, frost, waterlogging) — AGRO-34, #373
         self._check_drought_senescence(water)
-        tmin = float(ev.tmin_c) if ev.tmin_c is not None else 10.0
         self._check_frost_damage(tmin)
         self._check_waterlogging_damage()
         # Potential production (#660): the same day's light, temperature and

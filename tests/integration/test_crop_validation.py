@@ -159,6 +159,8 @@ def _run_one(name: str, weather_file: Path) -> dict[str, float | int | None]:
             root_fractions=tuple(
                 [1.0 / max(1, len(profile.layers))] * len(profile.layers)
             ),
+            # Uniform roots over the whole profile: the root zone is all of it.
+            root_depth_cm=sum(ly.depth_cm for ly in profile.layers),
         )
         total_et_mm += actual.evaporation_mm + actual.transpiration_mm
 

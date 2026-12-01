@@ -713,6 +713,7 @@ class FullSimulationOrchestrator(RuntimeMemory):
                 self.event_bus,
                 self.canopy,
                 root_allocation_fraction=self.roots.params.root_allocation_fraction,
+                dvs_provider=lambda: self.phenology.development_stage(),
             ),
         )
         phenology_rt, roots_rt, plant_n_rt, canopy_rt = plant_runtimes
@@ -863,6 +864,7 @@ class FullSimulationOrchestrator(RuntimeMemory):
             _evap_state=EtState(),
             _residue=ResidueState(cover_fraction=self.et.params.residue_cover_fraction),
             plant_present=not self._fallow,
+            depletion_fraction_p=self.roots.params.depletion_fraction_p,
         )
 
     def _make_som_runtime(self, profile_view: SoilProfileView) -> SOMRuntime:

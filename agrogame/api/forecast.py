@@ -39,18 +39,18 @@ from dataclasses import dataclass
 from agrogame.atmosphere.et.module import Evapotranspiration
 from agrogame.atmosphere.et.types import EtState
 from agrogame.params.phenology import PhenologyStage
+
+# The root-zone fractions and FAO-56 Ks are the engine's own (#535, ADR-023):
+# one implementation, in ``agrogame.plant.stress``.
+from agrogame.plant.stress import (
+    DEFAULT_DEPLETION_FRACTION_P,
+    root_zone_layer_fractions,
+    water_stress_coefficient,
+)
 from agrogame.soil.water.scs import scs_runoff_mm
 from agrogame.weather.constants import NET_RAD_FRACTION
 
-# FAO-56 depletion fraction p for a caller with no crop: "a value of 0.50 for p
-# is commonly used for many crops" (Allen et al. 1998, ch. 8, readily available
-# water).
-# The route passes the anchor crop's own Table 22 p.
-_DEPLETION_FRACTION_P = 0.5
 _SOM_Q10_REF_C = 25.0  # RothC Q10=2 reference temperature (°C), as ThreePoolSOM
-
-# theta (m³/m³) over a layer of thickness d (cm) is theta·d·10 mm of water.
-_THETA_CM_TO_MM = 10.0
 
 # --- Root-depth growth constants (#366; mirror RootModule) -----------------
 # Stage-dependent multiplier on daily root elongation. Duplicated here as a
@@ -82,54 +82,6 @@ class SoilForecastPoint:
     root_zone_water_fraction: float
 
 
-def _root_zone_layer_fractions(
-    layer_depths_cm: list[float], root_depth_cm: float
-) -> list[float]:
-    """Fraction of each layer that lies within the root zone (0..1).
-
-    The final rooted layer is partially weighted when roots stop partway
-    through it, so a shallow root system does not over-count deep water/N.
-    """
-    fractions: list[float] = []
-    top_cm = 0.0
-    for depth in layer_depths_cm:
-        bottom_cm = top_cm + depth
-        if root_depth_cm <= top_cm:
-            fractions.append(0.0)
-        elif root_depth_cm >= bottom_cm:
-            fractions.append(1.0)
-        else:
-            fractions.append((root_depth_cm - top_cm) / depth if depth > 0 else 0.0)
-        top_cm = bottom_cm
-    return fractions
-
-
-def root_zone_water_mm(
-    theta: list[float],
-    layer_depths_cm: list[float],
-    field_capacity: list[float],
-    wilting_point: list[float],
-    root_depth_cm: float,
-) -> tuple[float, float]:
-    """Return (available_water_mm, total_available_water_mm) in the root zone.
-
-    Available water is water held above wilting point; total available water
-    (TAW) is the field-capacity-minus-wilting-point holding capacity.
-    """
-    fractions = _root_zone_layer_fractions(layer_depths_cm, root_depth_cm)
-    available = 0.0
-    taw = 0.0
-    for i, frac in enumerate(fractions):
-        if frac <= 0.0:
-            continue
-        depth_mm = layer_depths_cm[i] * _THETA_CM_TO_MM * frac
-        aw_theta = max(0.0, theta[i] - wilting_point[i])
-        taw_theta = max(0.0, field_capacity[i] - wilting_point[i])
-        available += aw_theta * depth_mm
-        taw += taw_theta * depth_mm
-    return available, taw
-
-
 def root_zone_sum(
     per_layer: list[float],
     layer_depths_cm: list[float],
@@ -140,7 +92,7 @@ def root_zone_sum(
     A layer contributes its rooted fraction; layers with no value (a shorter
     list, such as an absent SOM module's) contribute nothing.
     """
-    fractions = _root_zone_layer_fractions(layer_depths_cm, root_depth_cm)
+    fractions = root_zone_layer_fractions(layer_depths_cm, root_depth_cm)
     return sum(v * f for v, f in zip(per_layer, fractions, strict=False) if f > 0.0)
 
 
@@ -168,26 +120,6 @@ def _som_temperature_factor(temp_c: float) -> float:
     engine.
     """
     return float(2.0 ** ((temp_c - _SOM_Q10_REF_C) / 10.0))
-
-
-def water_stress_coefficient(
-    available_water_mm: float,
-    total_available_water_mm: float,
-    depletion_fraction_p: float = _DEPLETION_FRACTION_P,
-) -> float:
-    """FAO-56 transpiration stress coefficient Ks (Allen et al. 1998, Eq. 84).
-
-    Ks = 1 while root-zone depletion stays within the readily-available
-    fraction (p·TAW); below that it declines linearly to 0 at wilting point.
-    Returned on the app's convention (1 = no stress, 0 = severe).
-    """
-    if total_available_water_mm <= 0.0:
-        return 1.0
-    readily_available = (1.0 - depletion_fraction_p) * total_available_water_mm
-    if readily_available <= 0.0:
-        return 1.0 if available_water_mm > 0.0 else 0.0
-    ks = available_water_mm / readily_available
-    return max(0.0, min(1.0, ks))
 
 
 def stage_depth_multiplier(
@@ -465,7 +397,7 @@ def project_soil_forecast(
         stage1_limit_mm=stage1,
         ritchie_coef=coef,
         depletion_fraction_p=(
-            _DEPLETION_FRACTION_P
+            DEFAULT_DEPLETION_FRACTION_P
             if depletion_fraction_p is None
             else depletion_fraction_p
         ),

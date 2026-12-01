@@ -9,7 +9,8 @@ key_events: []
 primary_tests:
   - tests/test_root_module.py
   - tests/test_biomass.py
-related_adrs: [ADR-002, ADR-013]
+  - tests/test_root_zone_uptake.py
+related_adrs: [ADR-002, ADR-013, ADR-023]
 ---
 
 # Plant
@@ -25,6 +26,41 @@ relocation is tracked in audit umbrella **#280**.
 - `agrogame.plant.roots` — root depth and per-layer root fraction module.
 - `agrogame.plant.presets` — `CropLibrary.get_preset(crop, climate)` loader
   for `data/crops/presets.yaml`.
+
+## Root water uptake and water stress (Ks)
+
+Transpiration follows FAO-56 root-zone water stress, with compensatory
+extraction between layers (#535, [ADR-023](adr/ADR-023-root-zone-water-uptake.md)).
+Each day, after soil evaporation and before transpiration,
+`Evapotranspiration.actual_et`:
+
+1. takes the rooted proportion r_i of each layer: 1 above the root depth, the
+   fractional part in the layer holding it, 0 below (APSIM's `RootProportion`);
+2. sums TAW = Σ r_i·(FC_i − WP_i)·Δz_i (FAO-56 Eq. 82) and the available water
+   ASW = Σ r_i·max(0, θ_i − WP_i)·Δz_i, in mm;
+3. adjusts the crop's Table 22 p for the day's ETc (the engine's ET0):
+   p = p_table + 0.04·(5 − ETc), clamped to [0.1, 0.8];
+4. computes Ks = clamp(ASW / ((1 − p)·TAW), 0, 1) (Eq. 84, with RAW = p·TAW,
+   Eq. 83), so Ks is 1 until depletion passes RAW and falls linearly to 0 at
+   wilting point;
+5. extracts Ta = min(Ks·Tp, water above WP in layers with a positive root
+   fraction). The demand is split by root fraction, and any layer's share
+   beyond its water above WP is reassigned to the other rooted layers in
+   proportion to their fractions, until met or exhausted (Jarvis 1989).
+
+Root depth sets how much water the crop can count on (TAW grows with depth);
+root fractions set where it comes from. No rooted layer means no
+transpiration. `WaterStressComputed.stress` stays Ta/Tp, which equals Ks
+whenever the rooted layers can deliver Ks·Tp.
+
+The crop's p is the top-level `depletion_fraction_p` in
+`data/crops/presets.yaml` (FAO-56 Table 22; read into
+`RootParams.depletion_fraction_p`, default 0.50): maize, sorghum and both
+wheats 0.55, soybean 0.50, rice 0.20 (Table 22's "of saturation" value applied
+to TAW), grape 0.45. The pure functions live in `agrogame.plant.stress`
+(`root_zone_water_mm`, `depletion_fraction_for_etc`,
+`water_stress_coefficient`), shared with the `/forecast` projection, which
+keeps the unadjusted p.
 
 ## Roots after maturity
 

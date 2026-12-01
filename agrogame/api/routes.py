@@ -50,7 +50,6 @@ from agrogame.api.forecast import (
     project_soil_forecast,
     root_zone_mineral_n_kg_ha,
     root_zone_sum,
-    root_zone_water_mm,
     stage_depth_multiplier,
 )
 from agrogame.api.state import GameSession, games
@@ -76,6 +75,7 @@ from agrogame.weather.presets import load_climate_presets
 from agrogame.weather.types import WeatherRecord
 
 from agrogame.plant.presets import GRAIN_PRODUCT, HarvestProduct, load_crop_presets
+from agrogame.plant.stress import root_zone_water_mm
 
 router = APIRouter(prefix="/api/v1")
 
@@ -390,18 +390,33 @@ def _field_layouts(s: GameSession) -> dict[str, list[PatchLayoutResponse]]:
     soils = load_soil_presets(Path("soils/presets.yaml")).soils
     return {
         fid: [
-            PatchLayoutResponse(
-                patch_idx=i,
-                soil_profile_key=p.config.soil_profile_key,
-                soil_name=soils[p.config.soil_profile_key].name,
-                crop_key=p.config.crop_key,
-                climate_key=p.config.climate_key,
-                area_fraction=p.config.area_fraction,
-            )
+            _patch_layout(i, p, soils[p.config.soil_profile_key].name)
             for i, p in enumerate(field.patches)
         ]
         for fid, field in s.field_manager.fields.items()
     }
+
+
+def _patch_layout(i: int, p: Patch, soil_name: str) -> PatchLayoutResponse:
+    """One patch's config plus its current soil, rounded as ``/step`` rounds it.
+
+    The soil fields let the client draw the slab faces and the status line on
+    load, at day 0 or mid-season, before the next step (#688).
+    """
+    soil = _build_soil_state(p)
+    return PatchLayoutResponse(
+        patch_idx=i,
+        soil_profile_key=p.config.soil_profile_key,
+        soil_name=soil_name,
+        crop_key=p.config.crop_key,
+        climate_key=p.config.climate_key,
+        area_fraction=p.config.area_fraction,
+        soil_state=soil,
+        soil_theta_surface=soil.theta_surface,
+        # From the raw pools, as /step does, not re-rounding the 2-dp value
+        som_total_c_g_m2=round(_som_total_g_m2(p.orch.snapshot_soil()), 1),
+        root_depth_cm=round(p.orch.root_state.current_depth_cm, 1),
+    )
 
 
 @dataclass(frozen=True)

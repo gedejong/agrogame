@@ -93,7 +93,17 @@
         "frost_damage_fraction": { "type": "number", "minimum": 0, "maximum": 1 },
         "heat_damage_threshold_c": { "type": "number" },
         "waterlog_days_for_damage": { "type": "integer", "minimum": 1 },
-        "waterlog_lai_loss_fraction": { "type": "number", "minimum": 0, "maximum": 1 }
+        "waterlog_lai_loss_fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "cold_sterility": {
+          "type": "object",
+          "required": ["tav_threshold_c", "dvs_start", "dvs_end"],
+          "additionalProperties": false,
+          "properties": {
+            "tav_threshold_c": { "type": "number" },
+            "dvs_start": { "type": "number", "minimum": 0, "maximum": 2 },
+            "dvs_end": { "type": "number", "minimum": 0, "maximum": 2 }
+          }
+        }
       }
     },
     "rootParams": {

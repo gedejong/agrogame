@@ -298,9 +298,9 @@ func test_the_soil_panel_reads_its_tiles_own_field_and_patch() -> void:
 		return (row.get_child(3) as Label).text
 	view._select_tile(0, 4)
 	view._on_soil_view()
-	assert_eq(no3.call(), "2.0 g/m²", "tile (0, 4) is field_2's patch 0")
+	assert_eq(no3.call(), "0.20 g/m²", "tile (0, 4) is field_2's patch 0")
 	view._select_tile(5, 0)
-	assert_eq(no3.call(), "12.0 g/m²", "field_1's patch 2")
+	assert_eq(no3.call(), "1.2 g/m²", "field_1's patch 2")
 	# A patch the payload lacks has no panel, never another field's or index's.
 	patches["field_2"] = []
 	view._select_tile(0, 4)

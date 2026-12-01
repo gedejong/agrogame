@@ -314,7 +314,9 @@ def test_rice_kenya_best() -> None:
         fertilizer_kg_ha=200.0,
     )
     # ADR-014 re-derivation (old->new: 1000-2000 -> 650-1100; measured seed=42
-    # at 180 d ~740 g/m², MATURITY). The old 1000 floor was mis-anchored to warm
+    # at 180 d ~740 g/m², MATURITY, then; #495, rice frost 10 -> 0 °C: measured
+    # seed=42 1038 g/m², seeds 42-51 median 1050). The old 1000 floor was
+    # mis-anchored to warm
     # LOWLAND tropical rice (10-20 t/ha AGB, IRRI/FAO). This scenario is cool
     # 2000 m KENYA HIGHLAND rice: photoperiod- and temperature-limited, ~5-8 t/ha
     # AGB is the realistic band. Under the ADR-014 physical per-PAR basis the
@@ -322,6 +324,30 @@ def test_rice_kenya_best() -> None:
     # investigation's ~740-800 estimate. Floor 650 brackets it with headroom;
     # upper 1100 bites on re-inflation toward the (inapplicable) lowland range.
     assert 650 < biomass < 1100
+
+
+def test_rice_kenya_coast_lowland() -> None:
+    """Rain-fed lowland rice on the Kenyan coast matures with a cited grain yield.
+
+    #500 AC8 (Edwin approved the band, 2026-11-18). Malindi, FAO AEZ L3, sown in
+    the 1-30 April window; seed 42 measured biomass 970, grain 408 g/m².
+    """
+    biomass, _lai, stage, grain = _run_scenario(
+        "rice",
+        "kenya_coast_lowland",
+        date(2024, 4, 1),
+        days=180,
+        fertilizer_kg_ha=200.0,
+    )
+    assert stage == "MATURITY"
+    # Grain (dry matter): FAOSTAT Kenya paddy yield 2015-2024, minimum 2.67 t/ha,
+    # up to the tropical indica yield potential of ~10 t/ha (Peng et al. 1999,
+    # Crop Sci. 39:1552-1559); both paddy at 14% moisture, x0.86 -> 230-860.
+    assert 230 < grain < 860
+    # Biomass: the 700 floor is a regression guard (28% below the measured
+    # 970), not a literature value; the 2000 ceiling is the 20 t/ha lowland
+    # tropical rice AGB reference (IRRI/FAO, as quoted in test_rice_kenya_best).
+    assert 700 < biomass < 2000
 
 
 def test_rice_sahel_limited() -> None:
@@ -527,18 +553,29 @@ def test_irrigated_beats_rainfed_in_arid_sahel() -> None:
     the water constraint. Measured seed=42: rainfed ~1212 -> irrigated ~1792
     g/m², a 1.48x lift, clearing the >1.3x FAO-56 threshold with margin. The
     >1.3x threshold and the arid water-response semantics are unchanged.
+
+    #560 ruling R4 (ADR-019): both arms sow on 2024-11-01, in the dry season.
+    On the Niamey station normals a 1 June sowing grows through the monsoon
+    (July-August Tmax 33-34 C, not the legacy sinusoid's ~41 C), where a
+    fertilised crop is barely water-limited: with nutrients supplied, Sahelian
+    production above about 300 mm of rain is nutrient-, not water-limited
+    (Breman & de Wit 1983, Science 221:1341-1347). The June lift fell to 1.04x
+    (0.96-1.10x, seeds 42-46). Dry-season irrigated maize is where the
+    water-response invariant applies. Measured seed=42: rainfed ~90 ->
+    irrigated ~1088 g/m², 12.0x (10.5-23.5x, seeds 42-46). The >1.3x threshold
+    is unchanged.
     """
     rainfed = _run_managed_scenario(
         "maize",
         "sahel_arid",
-        date(2024, 6, 1),
+        date(2024, 11, 1),
         s_fertilizer_kg_ha=60.0,
         fertilizer_kg_ha=200.0,
     )
     irrigated = _run_managed_scenario(
         "maize",
         "sahel_arid",
-        date(2024, 6, 1),
+        date(2024, 11, 1),
         daily_irrigation_mm=6.0,
         s_fertilizer_kg_ha=60.0,
         fertilizer_kg_ha=200.0,

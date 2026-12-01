@@ -54,9 +54,11 @@ Key design choices are recorded in `docs/adr/`:
 - [ADR-016](docs/adr/ADR-016-preferential-flow-retirement.md) — Preferential flow is structural, not hydrological (dual-porosity water model retired; path back via #485)
 - [ADR-017](docs/adr/ADR-017-in-season-alerts.md) — Act any day, with fast-forward interrupted by in-season alerts (drought/N/frost latch, opt-in `stop_on_pause`; supersedes ADR-004)
 - [ADR-018](docs/adr/ADR-018-continuous-simulation.md) — Continuous simulation, no automatic season end (per-patch crop lifecycle, Run stops on alerts, harvest-delay loss, calendar-year P&L; amends ADR-003 and ADR-017)
+- [ADR-019](docs/adr/ADR-019-climate-station-normals.md) — Shipped climate presets carry cited station monthly normals (Tmin/Tmax/shortwave; legacy sinusoid kept only for presets without arrays)
 - [ADR-020](docs/adr/ADR-020-soil-ph-proton-budget.md) — Soil pH as an N-cycle proton budget buffered by pH buffer capacity (part (a) by #492; no relaxation term, per-preset initial pH and calcareous layers by #481)
 - [ADR-021](docs/adr/ADR-021-root-elongation-aggregate-coupling.md) — Root elongation does not read aggregate structure (calibration-preserving constant; tillage no longer slows rooting; soil-strength path via #535 then BD physics)
 - [ADR-022](docs/adr/ADR-022-diorama-presentation.md) — Diorama presentation: simulated soil on the slab's cut faces (true scale, decorative extension below), pit cutaway retired, realistic downloaded CC0 assets, surroundings with relief, 3 ms GPU budget
+- [ADR-023](docs/adr/ADR-023-root-zone-water-uptake.md) — Root water uptake from FAO-56 root-zone water stress (Eq. 82-84, Table 22 p adjusted for ETc) with compensatory extraction between rooted layers; no roots, no transpiration
 
 Read relevant ADRs before working on related code. Propose a new ADR for significant architectural changes.
 

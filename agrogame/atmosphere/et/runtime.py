@@ -16,7 +16,7 @@ from agrogame.params.ports import (
 )
 from agrogame.atmosphere.et.types import EtState, ResidueState
 from agrogame.atmosphere.et.events import EvapotranspirationComputed
-from agrogame.plant.stress import StressCalculator
+from agrogame.plant.stress import DEFAULT_DEPLETION_FRACTION_P, StressCalculator
 from agrogame.plant.events import WaterStressComputed
 from agrogame.weather.constants import NET_RAD_FRACTION
 
@@ -46,6 +46,8 @@ class ETRuntime(RuntimeMemory):
     _residue: ResidueState = field(default_factory=ResidueState)
     # False on a bare fallow (#542): no plant, so no WaterStressComputed.
     plant_present: bool = True
+    # The crop's FAO-56 Table 22 p (``RootParams.depletion_fraction_p``, #535).
+    depletion_fraction_p: float = DEFAULT_DEPLETION_FRACTION_P
     # Saved with the patch (#577): the stage-2 clock and the residue cover.
     _MEMORY = ("_evap_state", "_residue")
 
@@ -105,11 +107,8 @@ class ETRuntime(RuntimeMemory):
 
         self._update_wetting_and_residue(ev)
 
-        root_fracs: list[float] = (
-            list(self.roots_state.layer_fractions)
-            if self.roots_state.layer_fractions
-            else [1.0 / len(self.profile.layers)] * len(self.profile.layers)
-        )
+        # No root fractions, no uptake (#535): no uniform fallback.
+        root_fracs: list[float] = list(self.roots_state.layer_fractions or [])
         temp_mean, net_radiation = self._resolve_climate(ev)
         et0 = self.et.priestley_taylor(
             temp_mean_c=temp_mean, net_radiation_mj_m2=net_radiation
@@ -121,6 +120,8 @@ class ETRuntime(RuntimeMemory):
             self.water_model,
             comps,
             root_fracs,
+            root_depth_cm=self.roots_state.current_depth_cm,
+            depletion_fraction_p=self.depletion_fraction_p,
             evap_state=self._evap_state,
             residue_cover_fraction=self._residue.cover_fraction,
         )

@@ -201,6 +201,10 @@ class CanopyModule:
         self.state.grain_number *= frac  # reset grain number for next cycle (#321)
         self.state.lag_start_biomass_g_m2 *= frac
         self.state.grain_number_frozen = False
+        # Chilling sterility belongs to the cycle just harvested (#495).
+        self.state.cold_tt_c_days = 0.0
+        self.state.spikelet_fertility = 1.0
+        self.state.cold_sterility_closed = False
         self.state.last_water_stress = 1.0  # Reset to no-stress after harvest
         if self.event_bus is not None and abs(self.state.lai - prev_lai) > 1e-9:
             self.event_bus.emit(
@@ -277,7 +281,9 @@ class CanopyModule:
             lag_start = self.state.lag_start_biomass_g_m2
             lag_growth = self.state.biomass_g_m2 - lag_start
             floor = p.grains_per_g_source * p.grain_set_floor_frac * lag_start
-            self.state.grain_number = max(
+            # Cold sterility (#495) multiplies the whole expression; 1.0 for
+            # a crop without a chilling response.
+            self.state.grain_number = self.state.spikelet_fertility * max(
                 floor, p.grains_per_g_source * max(0.0, lag_growth)
             )
         elif not self.state.grain_number_frozen:

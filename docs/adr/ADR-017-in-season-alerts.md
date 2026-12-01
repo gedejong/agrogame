@@ -8,6 +8,13 @@ Amended by [ADR-018](ADR-018-continuous-simulation.md) (2026-11-18): there is
 no season boundary, so latches persist and re-arm on Plant, and the alert log
 and `pause_count` cover the game so far.
 
+Amended 2026-12-01 by #495: rice's `frost_threshold_c` is now 0 °C
+(CERES-Rice SLFT), so Kenya-highland nights no longer trip frost damage or a
+frost notice; frost notices are now zero in every catalog scenario (previously
+about 4 per Kenya-rice season). Chilling is modelled separately as ORYZA2000
+cold spikelet sterility on grain number (`ChillingSterilityApplied`) and raises
+no alert: nothing in the game mitigates it.
+
 Provenance of each decision is recorded under "Decisions and provenance".
 
 ## Context
@@ -57,7 +64,8 @@ Signals are the simulation's own state, never a proxy:
   Ta/Tp, actual over potential transpiration from supply and demand
   (`water_from_supply_demand`). It plays the role of the FAO-56 water-stress
   coefficient Ks (Allen et al. 1998, ch. 8), which FAO-56 itself derives from
-  root-zone depletion. N stress is the graded NNI-based
+  root-zone depletion. Since #535 it *is* FAO-56 Eq. 84 on the rooted zone
+  ([ADR-023](ADR-023-root-zone-water-uptake.md)). N stress is the graded NNI-based
   `NutrientStressComputed` payload for N (ADR-013).
 - The frost gate is `FROST_VULNERABLE_STAGES`, the constant
   `CanopyRuntime._check_frost_damage` itself uses. An alert therefore never
@@ -144,6 +152,12 @@ to 51, one season each, field level):
 The playtest measured a minimum Sahel gap of 2 days, where drought and N onset
 fell close together. The spacing rule closes it. Frost notices are about 4 per
 Kenya rice season (the playtest measured 3.6) and zero elsewhere.
+
+**Note (2026-12-01, #500).** The "Kenya rice, clay" row and the "about 4 frost
+notices per Kenya rice season" describe the `kenya_highlands` setup. The
+catalog's rice scenario now runs on `kenya_coast_lowland` (Malindi, sown in
+FAO's 1-30 April window for AEZ L3) and raises 0 frost notices and 1 interrupt
+(an N alert) per season, seeds 42-51.
 
 What the playtest found about the dynamics:
 

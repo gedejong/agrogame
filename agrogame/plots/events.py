@@ -380,6 +380,7 @@ def _run_dependency_sim(
             cast(ETWaterActuator, water),
             comps,
             root_fracs,
+            root_depth_cm=rstate.current_depth_cm,
         )
         _ = ncycle.daily_step(temperature_c=0.5 * (tmin + tmax), plant_demand_kg_ha=1.0)
 
