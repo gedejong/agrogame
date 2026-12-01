@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from dataclasses import replace
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
 
 from agrogame.weather.generator import SyntheticWeatherGenerator
+from agrogame.weather.types import WeatherRecord
 from agrogame.weather.presets import (
     ClimatePreset,
     load_climate_presets,
@@ -128,53 +131,6 @@ def test_sahel_scenario() -> None:
     series = gen.generate(90, date(2024, 6, 1))
     avg_tmax = sum(r.tmax_c for r in series.records) / len(series.records)
     assert avg_tmax > 30.0  # Sahel should be hot
-
-
-@pytest.mark.parametrize(
-    "climate_name",
-    ["netherlands_temperate", "kenya_highlands", "sahel_arid", "kenya_coast_lowland"],
-)
-def test_annual_rainfall_within_10pct_of_expected(climate_name: str) -> None:
-    """After normalization, base precip should match annual_mean * 365.
-
-    AC: generate 365 days, verify total precip is close to expected.
-    Uses a preset with no extreme events to isolate the normalization
-    effect (heavy rain injection adds extra precipitation).
-    """
-    _load_climate_presets_cached.cache_clear()
-    lib = load_climate_presets(Path("data/climate/presets.yaml"))
-    source = lib.climates[climate_name]
-    # Create a copy without extreme events to test normalization in isolation
-    no_extremes = ClimatePreset(
-        name=source.name,
-        latitude_deg=source.latitude_deg,
-        longitude_deg=source.longitude_deg,
-        annual_mean_tmin_c=source.annual_mean_tmin_c,
-        annual_mean_tmax_c=source.annual_mean_tmax_c,
-        annual_temp_amplitude_c=source.annual_temp_amplitude_c,
-        annual_mean_precip_mm_day=source.annual_mean_precip_mm_day,
-        annual_mean_rh_pct=source.annual_mean_rh_pct,
-        annual_mean_wind_m_s=source.annual_mean_wind_m_s,
-        annual_mean_shortwave_mj_m2=source.annual_mean_shortwave_mj_m2,
-        rainfall_monthly_weights=source.rainfall_monthly_weights,
-        heatwave_probability=0.0,
-        frost_probability=0.0,
-        heavy_rain_probability=0.0,
-    )
-    expected_annual = source.annual_mean_precip_mm_day * 365.0
-
-    totals: list[float] = []
-    for seed in range(10):
-        gen = SyntheticWeatherGenerator(no_extremes, seed=seed)
-        series = gen.generate(365, date(2024, 1, 1))
-        total = sum(r.precip_mm or 0.0 for r in series.records)
-        totals.append(total)
-
-    mean_total = sum(totals) / len(totals)
-    assert abs(mean_total - expected_annual) / expected_annual < 0.10, (
-        f"{climate_name}: mean annual {mean_total:.0f} mm vs "
-        f"expected {expected_annual:.0f} mm"
-    )
 
 
 # --- Legacy sinusoid path, pinned (#500 AC2, #560 AC2) -----------------------
@@ -370,6 +326,38 @@ def test_legacy_sinusoid_path_is_bit_identical(key: str) -> None:
             ), f"{key} record {idx} {field_name}: {value!r} != golden {golden!r}"
 
 
+@pytest.mark.parametrize("key", sorted(_LEGACY_PRESETS))
+def test_annual_rainfall_within_10pct_of_expected(key: str) -> None:
+    """After normalization, legacy-path base precip matches annual_mean * 365.
+
+    Runs on the test-local legacy parameter sets (#575 AC9): shipped presets on
+    rain normals take the Markov path, whose annual totals are held to ±5% over
+    50 seed-years by ``test_rain_normals_fidelity`` instead. Extremes off to
+    isolate the normalization (heavy-rain injection adds precipitation).
+    """
+    source = _LEGACY_PRESETS[key]
+    no_extremes = replace(
+        source,
+        heatwave_probability=0.0,
+        frost_probability=0.0,
+        heavy_rain_probability=0.0,
+    )
+    expected_annual = source.annual_mean_precip_mm_day * 365.0
+
+    totals: list[float] = []
+    for seed in range(10):
+        gen = SyntheticWeatherGenerator(no_extremes, seed=seed)
+        series = gen.generate(365, date(2024, 1, 1))
+        total = sum(r.precip_mm or 0.0 for r in series.records)
+        totals.append(total)
+
+    mean_total = sum(totals) / len(totals)
+    assert abs(mean_total - expected_annual) / expected_annual < 0.10, (
+        f"{key}: mean annual {mean_total:.0f} mm vs "
+        f"expected {expected_annual:.0f} mm"
+    )
+
+
 # --- Station monthly normals: fidelity across years (#560 AC4) -------------
 
 
@@ -456,3 +444,218 @@ def test_kenya_coast_lowland_monthly_fidelity() -> None:
         assert abs(sw / n - ref_sw) <= 0.03 * ref_sw, month
     mean_rain = sum(rain_totals) / len(rain_totals)
     assert abs(mean_rain - 1059.0) / 1059.0 <= 0.10, mean_rain
+
+
+# --- Station rain normals: WGEN Markov chain (#575, ADR-019 (f)) -------------
+
+
+def _shipped_presets_with_rain_normals() -> list[str]:
+    _load_climate_presets_cached.cache_clear()
+    lib = load_climate_presets(_PRESETS_YAML)
+    return sorted(k for k, p in lib.climates.items() if p.monthly_wet_days)
+
+
+def _no_extremes(preset: ClimatePreset) -> ClimatePreset:
+    return replace(
+        preset,
+        heatwave_probability=0.0,
+        frost_probability=0.0,
+        heavy_rain_probability=0.0,
+    )
+
+
+def _shipped(key: str) -> ClimatePreset:
+    _load_climate_presets_cached.cache_clear()
+    return load_climate_presets(_PRESETS_YAML).climates[key]
+
+
+def test_sahel_ships_on_rain_normals() -> None:
+    """The Sahel leg (#575) moved ``sahel_arid``; AC5 must never run empty."""
+    assert "sahel_arid" in _shipped_presets_with_rain_normals()
+
+
+@pytest.mark.parametrize("key", _shipped_presets_with_rain_normals())
+def test_rain_normals_fidelity(key: str) -> None:
+    """#575 AC5: totals and rain-day counts track the station over 50 years.
+
+    Extremes off (the heatwave zeroes rain, #579); seeds 42-46 pooled over
+    3,653 days, so 50 samples per calendar month. Sahel measured: annual
+    -0.2%, rain days +1.5%, worst month total -6%, worst month count 0.6 d.
+    """
+    preset = _no_extremes(_shipped(key))
+    month_mm: dict[int, float] = defaultdict(float)
+    month_wet: dict[int, int] = defaultdict(int)
+    month_n: dict[int, int] = defaultdict(int)
+    days = 3653
+    for seed in range(42, 47):
+        for r in (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(days, date(2024, 1, 1))
+            .records
+        ):
+            mm = r.precip_mm or 0.0
+            month_mm[r.day.month] += mm
+            month_wet[r.day.month] += mm >= 1.0
+            month_n[r.day.month] += r.day.day == 1
+    years = 5 * days / 365.25
+    annual_mm = sum(month_mm.values()) / years
+    annual_wet = sum(month_wet.values()) / years
+    station_mm = sum(preset.monthly_precip_mm)
+    station_wet = sum(preset.monthly_wet_days)
+    assert abs(annual_mm - station_mm) <= 0.05 * station_mm, annual_mm
+    assert abs(annual_wet - station_wet) <= 0.05 * station_wet, annual_wet
+    for m in range(1, 13):
+        ref_mm = preset.monthly_precip_mm[m - 1]
+        mean_mm = month_mm[m] / month_n[m]
+        mean_wet = month_wet[m] / month_n[m]
+        if ref_mm >= 50.0:
+            assert abs(mean_mm - ref_mm) <= 0.15 * ref_mm, (key, m, mean_mm)
+        assert abs(mean_wet - preset.monthly_wet_days[m - 1]) <= 1.5, (
+            key,
+            m,
+            mean_wet,
+        )
+
+
+def test_sahel_persistence_matches_fitted_r() -> None:
+    """#575 AC6a: the generated lag-1 persistence is the preset's r (0.02).
+
+    Transitions are counted into the calendar month of the second day; months
+    with >= 300 transitions out of a wet day are weighted by that count
+    (measured 0.0228 over June-September: 307/459/622/353).
+    """
+    preset = _no_extremes(_shipped("sahel_arid"))
+    counts: dict[int, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
+    for seed in range(42, 47):
+        recs = (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(3653, date(2024, 1, 1))
+            .records
+        )
+        for a, b in pairwise(recs):
+            c = counts[b.day.month]
+            wet_b = (b.precip_mm or 0.0) >= 1.0
+            if (a.precip_mm or 0.0) >= 1.0:
+                c[0] += 1
+                c[1] += wet_b
+            else:
+                c[2] += 1
+                c[3] += wet_b
+    weighted = total = 0.0
+    for c in counts.values():
+        if c[0] >= 300:
+            weighted += (c[1] / c[0] - c[3] / c[2]) * c[0]
+            total += c[0]
+    assert total > 0.0
+    r = weighted / total
+    assert abs(r - preset.precip_occurrence_persistence) <= 0.03, r
+
+
+def _chain_preset(wet_frac: list[float], r: float | None = None) -> ClimatePreset:
+    """#575 AC6 fixture: extremes off, k = 1, 5 mm per wet day, non-leap months."""
+    wet = [f * calendar.monthrange(2023, m)[1] for m, f in enumerate(wet_frac, 1)]
+    precip = [5.0 * w for w in wet]
+    preset = ClimatePreset(
+        name="chain_fixture",
+        latitude_deg=0.0,
+        longitude_deg=0.0,
+        annual_mean_tmin_c=10.0,
+        annual_mean_tmax_c=20.0,
+        annual_temp_amplitude_c=0.0,
+        annual_mean_precip_mm_day=sum(precip) / 365.25,
+        annual_mean_rh_pct=50.0,
+        annual_mean_wind_m_s=2.0,
+        annual_mean_shortwave_mj_m2=15.0,
+        monthly_precip_mm=precip,
+        monthly_wet_days=wet,
+        precip_amount_gamma_shape=1.0,
+    )
+    # r left at its default (Geng) unless the test sets it.
+    return preset if r is None else replace(preset, precip_occurrence_persistence=r)
+
+
+def _wet(r: WeatherRecord) -> bool:
+    return (r.precip_mm or 0.0) >= 1.0
+
+
+def test_default_persistence_reproduces_geng() -> None:
+    """#575 AC6b: r = 0.25 gives P(W|D) = 0.75 f (Geng et al. 1986), f = 0.3.
+
+    Expected P(W|D) = 0.225 and P(W|W) = 0.475; measured 0.2234 / 0.4800.
+    """
+    preset = _chain_preset([0.3] * 12)
+    wd = wn = dd = dn = 0
+    for seed in range(20):
+        recs = (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(3653, date(2024, 1, 1))
+            .records
+        )
+        for a, b in pairwise(recs):
+            if _wet(a):
+                wn += 1
+                wd += _wet(b)
+            else:
+                dn += 1
+                dd += _wet(b)
+    assert abs(dd / dn - 0.225) <= 0.01, dd / dn
+    assert abs(wd / wn - 0.475) <= 0.015, wd / wn
+
+
+def test_chain_runs_across_the_year_seam() -> None:
+    """#575 AC6c: an all-wet December carries into 1 January (r = 0.9).
+
+    P(1 Jan wet | 31 Dec wet) = 0.1 * 0.1 + 0.9 = 0.91; a reset at New Year
+    would give 0.1. Measured 87.5%.
+    """
+    preset = _chain_preset([0.1] * 11 + [1.0], r=0.9)
+    wet_jan1 = 0
+    for seed in range(200):
+        recs = (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(400, date(2024, 12, 1))
+            .records
+        )
+        assert recs[31].day == date(2025, 1, 1)
+        wet_jan1 += _wet(recs[31])
+    assert wet_jan1 / 200 >= 0.80, wet_jan1
+
+
+def test_first_day_draws_the_stationary_fraction() -> None:
+    """#575 AC6d: the first day of a call is wet with probability π (0.1)."""
+    preset = _chain_preset([0.1] * 12, r=0.9)
+    wet_first = sum(
+        _wet(
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(400, date(2024, 12, 1))
+            .records[0]
+        )
+        for seed in range(1000)
+    )
+    assert abs(wet_first / 1000 - 0.10) <= 0.03, wet_first
+
+
+def test_markov_path_is_deterministic() -> None:
+    """#575 AC6e: same preset and seed give an identical series."""
+    preset = _chain_preset([0.3] * 12)
+    a = SyntheticWeatherGenerator(preset, seed=7).generate(400, date(2024, 1, 1))
+    b = SyntheticWeatherGenerator(preset, seed=7).generate(400, date(2024, 1, 1))
+    assert a.records == b.records
+
+
+def test_scenario_scales_markov_amount_only() -> None:
+    """#575 AC7: precip_mult scales amounts; occurrence is unchanged."""
+    sahel = _shipped("sahel_arid")
+
+    def precip(scenario: str) -> list[float]:
+        gen = SyntheticWeatherGenerator(sahel, seed=42)
+        return [
+            r.precip_mm or 0.0
+            for r in gen.generate(400, date(2024, 1, 1), scenario).records
+        ]
+
+    normal, drought, hot = precip("normal"), precip("drought"), precip("hot")
+    assert sum(normal) > 0.0
+    for n, d in zip(normal, drought, strict=True):
+        assert abs(d - 0.2 * n) <= 1e-9
+    assert hot == normal

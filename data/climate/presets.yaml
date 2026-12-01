@@ -75,8 +75,10 @@ climates:
   #   tolerance 0.01). rainfall_monthly_weights is dropped: the arrays replace it.
   #   heavy_rain_probability is 0.0 (#575 D4): the old injector added 40 mm
   #   storms at a fixed daily rate in every month, including the dry season,
-  #   while the fitted gamma tail already gives about the observed 3.3 days/yr
-  #   >= 40 mm (2.65 generated).
+  #   while the fitted gamma tail already gives heavy days near the observed
+  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.86/yr with extremes off and
+  #   2.64/yr with the heatwave's rain-zeroing (seeds 42-46 x 3653 d from
+  #   2024-01-01; #575 re-refinement).
   sahel_arid:
     name: "Sahel - Semi-Arid"
     latitude_deg: 14.0
