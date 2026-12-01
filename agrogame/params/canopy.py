@@ -12,6 +12,32 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class ColdSterilityParams:
+    """Rice cold-induced spikelet sterility, ORYZA2000 default (#495).
+
+    Chilling, unlike frost, does not kill leaves: low temperature around
+    booting and anthesis blocks pollen development and leaves spikelets
+    unfilled (Satake & Hayase 1970). ORYZA2000 accumulates cold degree-days
+    ``COLDTT = sum(max(0, tav_threshold_c - Tav))`` over ``dvs_start..dvs_end``
+    and sets spikelet fertility
+    ``SFCOLD = 1 - (4.6 + 0.054 * COLDTT**1.56) / 100`` (Bouman et al. 2001,
+    ORYZA2000, IRRI; van Oort et al. 2015, PLoS ONE 10(3): e0118114, Eqs
+    21-22). Defaults are ORYZA2000's: 22 degC over DVS 0.75-1.2.
+    """
+
+    tav_threshold_c: float = 22.0
+    dvs_start: float = 0.75
+    dvs_end: float = 1.2
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.dvs_start < self.dvs_end <= 2.0:
+            raise ValueError(
+                "cold_sterility needs 0 <= dvs_start < dvs_end <= 2, got "
+                f"{self.dvs_start}..{self.dvs_end}"
+            )
+
+
+@dataclass(frozen=True)
 class CanopyParams:
     """Frozen canopy parameters: light interception, RUE, LAI dynamics, senescence."""
 
@@ -151,3 +177,6 @@ class CanopyParams:
     # Setter & Waters 2003: root oxygen stress after 2-3 days saturation.
     waterlog_days_for_damage: int = 3
     waterlog_lai_loss_fraction: float = 0.15
+    # Chilling (#495): spikelet sterility on grain number, separate from the
+    # frost leaf-kill path above. None = no chilling response (opt-in).
+    cold_sterility: ColdSterilityParams | None = None

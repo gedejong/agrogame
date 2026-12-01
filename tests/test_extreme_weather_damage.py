@@ -197,5 +197,5 @@ def test_params_loaded_from_yaml() -> None:
     assert wheat.canopy.frost_threshold_c == -2.0
     assert wheat.canopy.heat_damage_threshold_c == 32.0
     rice = crops.crops["rice"]
-    assert rice.canopy.frost_threshold_c == 10.0
+    assert rice.canopy.frost_threshold_c == 0.0
     assert rice.canopy.waterlog_days_for_damage == 7  # paddy rice tolerant
