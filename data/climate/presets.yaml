@@ -41,17 +41,38 @@ climates:
     frost_intensity_c: -2.0
     heavy_rain_intensity_mm: 50.0
 
+  # Station monthly normals (ADR-019, #560/#586). Coordinates, rainfall, RH,
+  # wind and the extremes fields are unchanged; the station (13.48 N, 2.17 E)
+  # lies about 60 km from the preset point.
+  # Tmin/Tmax: Direction de la Meteorologie Nationale du Niger (DMN), Niamey,
+  #   via WMO World Weather Information Service (cityId 327), 1961-1990,
+  #   accessed 2026-11-18.
+  # Shortwave: NASA POWER Climatology API v2.10.1, ALLSKY_SFC_SW_DWN
+  #   (source SYN1DEG), community AG, point (13.48, 2.17), 2001-2020,
+  #   accessed 2026-11-18.
+  # Not used: the WMO 1991-2020 normals for Niamey Aero (WMO 61052; NOAA NCEI
+  #   accession 0253808). Their Tmean runs on average 0.6 C above WWIS's
+  #   (Tmin+Tmax)/2 (0-1.2 C by month), but their Tmin/Tmax columns differ from
+  #   WWIS by about -3 C and +4 C, implying a ~16 C diurnal range in August
+  #   against WWIS's 9.8 C. That discrepancy is unresolved, so WWIS anchors.
+  # annual_mean_* are the means of the arrays (loader check, tolerance 0.05);
+  # annual_temp_amplitude_c is half the range of monthly Tav and is
+  # informational only once the arrays are present.
   sahel_arid:
     name: "Sahel - Semi-Arid"
     latitude_deg: 14.0
     longitude_deg: 2.0
-    annual_mean_tmin_c: 20.0
-    annual_mean_tmax_c: 36.0
-    annual_temp_amplitude_c: 6.0
+    annual_mean_tmin_c: 22.43
+    annual_mean_tmax_c: 36.19
+    annual_temp_amplitude_c: 4.83
     annual_mean_precip_mm_day: 1.2
     annual_mean_rh_pct: 30.0
     annual_mean_wind_m_s: 3.0
-    annual_mean_shortwave_mj_m2: 24.0
+    annual_mean_shortwave_mj_m2: 21.85
+    # Jan   Feb   Mar   Apr   May   Jun   Jul   Aug   Sep   Oct   Nov   Dec
+    monthly_mean_tmin_c: [16.1, 19.0, 22.9, 26.5, 27.7, 25.7, 24.1, 23.2, 23.6, 24.2, 19.5, 16.7]
+    monthly_mean_tmax_c: [32.5, 35.7, 39.1, 40.9, 40.2, 37.2, 34.0, 33.0, 34.4, 37.8, 36.2, 33.3]
+    monthly_mean_shortwave_mj_m2: [20.47, 22.34, 23.52, 23.73, 23.25, 22.17, 21.28, 20.42, 21.85, 21.99, 21.15, 20.08]
     # Single rainy season Jun-Sep, dry rest of year (Niamey data)
     # Jan  Feb  Mar  Apr  May  Jun  Jul  Aug  Sep  Oct  Nov  Dec
     rainfall_monthly_weights: [0.0, 0.0, 0.1, 0.2, 0.5, 1.5, 3.0, 3.5, 2.0, 0.5, 0.1, 0.0]
@@ -61,3 +82,44 @@ climates:
     heatwave_intensity_c: 10.0
     frost_intensity_c: -3.0
     heavy_rain_intensity_mm: 40.0
+
+  # Kenya coast, tropical lowland (#500, ADR-019 station-normals shape).
+  # Site rationale: FAO Crop Calendar, Kenya, rice, AEZ L3 "Lowerland zone 3"
+  #   (Kwale, Kilifi, Tana River, Lamu; 0-800 m; annual mean > 24 C):
+  #   first-season sowing 1-30 April, harvest 15 Aug-15 Sep, 120-160 days
+  #   (record updated 2021-02-26). The engine's 2024-04-01 start falls inside it.
+  # Tmin/Tmax and rainfall: Kenya Meteorological Department normals via WMO
+  #   World Weather Information Service, Malindi (cityId 1798; station
+  #   -3.22 N, 40.12 E), accessed 2026-11-18. The Meteo-Climat 1991-2020
+  #   normals for Malindi run 0.6-1.4 C warmer in Tmin, so WWIS is the cooler,
+  #   conservative choice for rice chilling.
+  # Shortwave, RH and wind: NASA POWER Climatology API v2.10.1, community AG,
+  #   point (-3.22, 40.12), 2001-2025, ALLSKY_SFC_SW_DWN, RH2M and WS2M (2 m;
+  #   the engine treats wind as u2), accessed 2026-11-18.
+  # annual_mean_* are the means of the arrays (loader check, tolerance 0.05);
+  # annual_temp_amplitude_c is half the range of monthly Tav (27.85 C in March,
+  # 24.50 C in August) and is informational once the arrays are present.
+  # No cited heatwave or heavy-rain event rate was found for the site, so those
+  # probabilities and the *_intensity_* fields are omitted (loader default: no
+  # injection). Frost: coldest-month mean Tmin is 21.6 C, so the site is
+  # frost-free.
+  kenya_coast_lowland:
+    name: "Kenya Coast - Tropical Lowland (Malindi)"
+    latitude_deg: -3.22
+    longitude_deg: 40.12
+    annual_mean_tmin_c: 22.9
+    annual_mean_tmax_c: 29.6
+    annual_temp_amplitude_c: 1.7
+    # 1,059 mm/yr (KMD/WWIS monthly totals) / 365.25 d
+    annual_mean_precip_mm_day: 2.9
+    annual_mean_rh_pct: 73.9
+    annual_mean_wind_m_s: 3.9
+    annual_mean_shortwave_mj_m2: 21.6
+    # KMD/WWIS monthly totals 11, 17, 36, 163, 298, 154, 91, 64, 47, 68, 75,
+    # 35 mm, divided by days in month (February 28.25), normalised to mean 1.
+    # Jan   Feb   Mar   Apr   May   Jun   Jul   Aug   Sep   Oct   Nov   Dec
+    rainfall_monthly_weights: [0.12, 0.21, 0.40, 1.88, 3.33, 1.78, 1.02, 0.71, 0.54, 0.76, 0.86, 0.39]
+    monthly_mean_tmin_c: [23.3, 23.5, 23.9, 24.2, 23.4, 22.6, 22.0, 21.6, 21.7, 22.2, 22.8, 23.4]
+    monthly_mean_tmax_c: [30.8, 30.9, 31.8, 31.1, 28.8, 27.9, 27.3, 27.4, 28.3, 29.6, 30.5, 30.8]
+    monthly_mean_shortwave_mj_m2: [22.67, 23.48, 23.54, 20.99, 17.77, 17.93, 18.73, 21.14, 23.09, 23.33, 23.56, 23.35]
+    frost_probability: 0.0

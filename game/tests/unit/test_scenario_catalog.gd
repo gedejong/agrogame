@@ -7,7 +7,9 @@ const ScenarioCatalogScript = preload("res://scripts/scenario_catalog.gd")
 const VALID_CROPS := [
 	"maize", "winter_wheat", "spring_wheat", "rice", "sorghum", "soybean", "grape"
 ]
-const VALID_CLIMATES := ["netherlands_temperate", "kenya_highlands", "sahel_arid"]
+const VALID_CLIMATES := [
+	"netherlands_temperate", "kenya_highlands", "sahel_arid", "kenya_coast_lowland"
+]
 const VALID_SOILS := [
 	"sandy_arid",
 	"sandy_temperate",
@@ -115,7 +117,7 @@ func test_accessors_match_first_patch() -> void:
 		if ScenarioCatalogScript.crop_for(i) == "rice":
 			kenya_rice_idx = i
 	assert_gt(kenya_rice_idx, -1, "Catalog should include a rice scenario")
-	assert_eq(ScenarioCatalogScript.climate_for(kenya_rice_idx), "kenya_highlands")
+	assert_eq(ScenarioCatalogScript.climate_for(kenya_rice_idx), "kenya_coast_lowland")
 	assert_eq(ScenarioCatalogScript.soil_for(kenya_rice_idx), "clay_temperate")
 
 

@@ -28,6 +28,7 @@ Implementation Notes
   - Parameters live in `agrogame/atmosphere/et/params.py`.
 - PM pathway already uses VPD in the aerodynamic term via psychrometric scaling; the above partitioning additionally reduces canopy demand under high VPD.
 - Integration: ET calls water ports (`WaterActuator`) to apply evaporation and extract transpiration; the water model emits events. See Architecture → Ports & Events.
+- Water stress (#535, [ADR-023](adr/ADR-023-root-zone-water-uptake.md)): after evaporation, `actual_et` computes the FAO-56 root-zone Ks (Eq. 82-84, the crop's Table 22 p adjusted for ET0) and extracts Ta = min(Ks·Tp, water above WP in rooted layers), compensating between layers. No root zone, no transpiration. Details in [Plant](plant.md).
 
 Visualizations
 

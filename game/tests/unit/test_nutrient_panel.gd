@@ -1,6 +1,8 @@
 extends GutTest
 
 const NutrientPanel = preload("res://scripts/nutrient_panel.gd")
+## Seed 42, day 21, sandy patch 0, 0-25 cm: the engine's kg/ha pools (#693).
+const _DAY21_SANDY := {"NO₃": 5.9124, "NH₄": 4.1108, "P": 13.9613, "Microbe": 188.4933}
 
 
 func test_nutrient_bars_defined() -> void:
@@ -106,3 +108,58 @@ func test_mwd_bar_stress_color_marginal() -> void:
 func test_mwd_bar_stress_color_degraded() -> void:
 	var c: Color = NutrientPanel._stress_color("MWD", 0.3, 1.5, 2.5)
 	assert_eq(c, NutrientPanel.BAR_STRESS, "Degraded MWD <0.5 = red")
+
+
+# --- #693: the API serves kg/ha (kg C/ha for Microbe); labels convert, bars don't ---
+
+
+func _rows_in(unit: String) -> Dictionary:
+	var saved: Variant = ProjectSettings.get_setting("agrogame/display/mass_unit")
+	ProjectSettings.set_setting("agrogame/display/mass_unit", unit)
+	var panel := PanelContainer.new()
+	panel.set_script(NutrientPanel)
+	add_child_autofree(panel)
+	var layers: Array[Dictionary] = [{"depth_label": "0-25cm", "values": _DAY21_SANDY}]
+	panel.show_layers(layers)
+	ProjectSettings.set_setting("agrogame/display/mass_unit", saved)
+	var rows: Dictionary = {}
+	for row: Node in panel._layer_bodies[0].find_children("*", "HBoxContainer", true, false):
+		if row.get_child_count() == 4 and row.get_child(1) is Label:
+			rows[(row.get_child(1) as Label).text] = row
+	return rows
+
+
+func _value_text(rows: Dictionary, key: String) -> String:
+	return (rows[key].get_child(3) as Label).text
+
+
+func test_values_convert_from_kg_ha_in_g_m2_mode() -> void:
+	var rows := _rows_in(UiTheme.MASS_UNIT_GM2)
+	assert_eq(_value_text(rows, "NO₃"), "0.59 g/m²", "main read 5.9 g/m²")
+	assert_eq(_value_text(rows, "NH₄"), "0.41 g/m²", "main read 4.1 g/m²")
+	assert_eq(_value_text(rows, "P"), "1.4 g/m²", "main read 14.0 g/m²")
+	assert_eq(_value_text(rows, "Microbe"), "18.8 gC/m²", "main read 188 gC/m²")
+
+
+func test_values_pass_through_in_kg_ha_mode() -> void:
+	var rows := _rows_in(UiTheme.MASS_UNIT_KGHA)
+	assert_eq(_value_text(rows, "NO₃"), "5.9 kg/ha", "main read 59.1 kg/ha")
+	assert_eq(_value_text(rows, "NH₄"), "4.1 kg/ha", "main read 41.1 kg/ha")
+	assert_eq(_value_text(rows, "P"), "14.0 kg/ha", "main read 140 kg/ha")
+	assert_eq(_value_text(rows, "Microbe"), "188 kgC/ha", "main read 1885 kgC/ha")
+
+
+func test_bars_use_the_raw_value_in_either_mode() -> void:
+	for unit: String in [UiTheme.MASS_UNIT_GM2, UiTheme.MASS_UNIT_KGHA]:
+		var rows := _rows_in(unit)
+		for key: String in _DAY21_SANDY:
+			var cfg: Dictionary = NutrientPanel.NUTRIENT_BARS[key]
+			var val: float = _DAY21_SANDY[key]
+			var fill: ColorRect = rows[key].get_child(2).get_child(2)
+			var frac: float = clampf(val / float(cfg["max"]), 0.0, 1.0)
+			assert_almost_eq(fill.size.x, maxf(frac * 100.0, 1.0), 1e-4, "%s %s" % [key, unit])
+			var want: Color = NutrientPanel._stress_color(key, val, cfg["opt_min"], cfg["opt_max"])
+			assert_eq(fill.color, want, "%s %s colour" % [key, unit])
+		var no3: ColorRect = rows["NO₃"].get_child(2).get_child(2)
+		assert_almost_eq(no3.size.x, 5.9124, 1e-4, "NO₃ fills 5.9 of 100 px")
+		assert_eq(no3.color, NutrientPanel.BAR_OK, "NO₃ 5.9 kg/ha is in its band")

@@ -165,9 +165,19 @@ def test_get_game_reports_one_patch_layout(client) -> None:
         json={"fields": [{"field_id": "field_1", "patches": [patch]}]},
     )
     assert resp.status_code == 200
-    assert _layout(client, resp.json()["game_id"]) == [
+    layout = _layout(client, resp.json()["game_id"])
+    # The patch's soil rides along since #688; tests/test_game_layout_soil.py
+    # checks its values. The config part is still compared exactly.
+    soil_keys = {
+        "soil_state",
+        "soil_theta_surface",
+        "som_total_c_g_m2",
+        "root_depth_cm",
+    }
+    assert [{k: v for k, v in p.items() if k not in soil_keys} for p in layout] == [
         {"patch_idx": 0, "soil_name": "Sandy - Sub-Saharan Variant", **patch}
     ]
+    assert [set(p) & soil_keys for p in layout] == [soil_keys]
 
 
 def test_get_game_reports_three_patches_in_order(client) -> None:
@@ -2708,10 +2718,24 @@ def test_step_stop_on_pause_stops_after_the_first_interrupt(client) -> None:
 
 
 def test_frost_notice_never_stops_fast_forward(client) -> None:
-    """Kenya rice raises frost notices; only interrupting pauses stop /step."""
+    """Frost notices never stop /step; only interrupting pauses do.
+
+    #495: Kenya-highland nights chill rice but do not freeze it (frost
+    threshold 0 degC, CERES-Rice SLFT), so the season's own weather raises no
+    frost notice. Three -2 degC nights in the vegetative stage are injected.
+    """
+    from dataclasses import replace
+
+    from agrogame.api.routes import _ensure_weather
+    from agrogame.api.state import games
+
     game_id = _create_single_patch_game(
         client, "clay_temperate", "rice", "kenya_highlands"
     )
+    s = games[game_id]
+    _ensure_weather(s, 42)
+    for k in (30, 45, 60):
+        s.weather[k] = replace(s.weather[k], tmin_c=-2.0)
     responses = _drive_with_stops(client, game_id, 200, 42)
     notices = [e for r in responses for e in r["pause_events"] if not e["interrupt"]]
     assert notices and {e["reason"] for e in notices} == {"frost_warning"}
@@ -2723,9 +2747,6 @@ def test_frost_notice_never_stops_fast_forward(client) -> None:
     assert status["season_result"]["pause_count"] == len(interrupts)
     # The notice warns of tomorrow: `day` is 1-based, so weather[day] is the
     # next day's record, and it is the one below the crop's threshold.
-    from agrogame.api.state import games
-
-    s = games[game_id]
     params = s.field_manager.fields["f1"].patches[0].orch.canopy.params
     for e in notices:
         assert s.weather[e["day"]].tmin_c < params.frost_threshold_c, e

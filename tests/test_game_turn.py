@@ -451,18 +451,51 @@ def test_n_depleted_soil_raises_one_n_alert() -> None:
     assert n_alerts[0].interrupt and n_alerts[0].field_id == "f1"
 
 
-def test_kenya_rice_frost_notice_from_real_weather() -> None:
-    """Rice's 10 °C chilling threshold trips frost notices in the highlands."""
-    fm, weather = _field_and_weather(
+def _kenya_rice_frost(
+    weather: list[WeatherRecord],
+) -> tuple[list[int], list[int], list[PhenologyStage]]:
+    """Kenya-rice notice days, FrostDamageApplied days and stages per day."""
+    from agrogame.soil.canopy.events import FrostDamageApplied
+
+    fm, _ = _field_and_weather(
+        crop_key="rice", climate_key="kenya_highlands", soil="clay_temperate", days=1
+    )
+    orch = fm.fields["f1"].patches[0].orch
+    damage: list[int] = []
+    stages: list[PhenologyStage] = []
+    notices: list[int] = []
+    det = PauseDetector()
+    day = [0]
+    orch.event_bus.subscribe(FrostDamageApplied, lambda _e: damage.append(day[0]))
+    for idx, rec in enumerate(weather[:-1]):
+        day[0] = idx
+        _step(fm, idx, rec)
+        stages.append(orch.phenology.state.stage)
+        fired = det.observe_fields(idx + 1, fm.fields, weather[idx + 1].tmin_c)
+        notices += [idx for e in fired if e.reason is FROST]
+    return notices, damage, stages
+
+
+def test_kenya_rice_no_frost_notice_from_chilling_nights() -> None:
+    """#495: Kenya nights chill rice but do not freeze it, so no frost notice.
+
+    Rice's frost threshold is 0 degC (CERES-Rice SLFT); a single injected
+    -2 degC night on a vegetative day k gives exactly one notice the evening
+    before (after stepping day k-1) and one FrostDamageApplied on day k.
+    """
+    from dataclasses import replace
+
+    _, weather = _field_and_weather(
         crop_key="rice", climate_key="kenya_highlands", soil="clay_temperate"
     )
-    det = PauseDetector()
-    fired: list[PauseEvent] = []
-    for idx, rec in enumerate(weather[:-1]):
-        _step(fm, idx, rec)
-        fired += det.observe_fields(idx + 1, fm.fields, weather[idx + 1].tmin_c)
-    frost = [e for e in fired if e.reason is FROST]
-    assert frost and all(not e.interrupt for e in frost)
+    notices, damage, stages = _kenya_rice_frost(weather)
+    assert notices == [] and damage == []
+    k = stages.index(PhenologyStage.VEGETATIVE) + 5
+    assert stages[k] is PhenologyStage.VEGETATIVE
+    weather[k] = replace(weather[k], tmin_c=-2.0)
+    notices, damage, _ = _kenya_rice_frost(weather)
+    assert notices == [k - 1]
+    assert damage == [k]
 
 
 # ---------------------------------------------------------------------------

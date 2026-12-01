@@ -25,6 +25,12 @@ class CanopyState:
     grain_fill_start_gdd: float = 0.0
     lag_start_biomass_g_m2: float = 0.0
     grain_number_frozen: bool = False
+    # Chilling sterility (#495): ORYZA2000 cold degree-days over the
+    # sensitive DVS window, the running spikelet fertility that multiplies
+    # grain number, and whether the window has closed this cycle.
+    cold_tt_c_days: float = 0.0
+    spikelet_fertility: float = 1.0
+    cold_sterility_closed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +43,9 @@ class CanopyState:
             "grain_fill_start_gdd": self.grain_fill_start_gdd,
             "lag_start_biomass_g_m2": self.lag_start_biomass_g_m2,
             "grain_number_frozen": self.grain_number_frozen,
+            "cold_tt_c_days": self.cold_tt_c_days,
+            "spikelet_fertility": self.spikelet_fertility,
+            "cold_sterility_closed": self.cold_sterility_closed,
         }
 
     @classmethod
@@ -53,6 +62,10 @@ class CanopyState:
             grain_fill_start_gdd=float(data.get("grain_fill_start_gdd", 0.0)),
             lag_start_biomass_g_m2=float(data.get("lag_start_biomass_g_m2", 0.0)),
             grain_number_frozen=bool(data.get("grain_number_frozen", False)),
+            # Optional (#495): pre-#495 saves load with no chilling so far.
+            cold_tt_c_days=float(data.get("cold_tt_c_days", 0.0)),
+            spikelet_fertility=float(data.get("spikelet_fertility", 1.0)),
+            cold_sterility_closed=bool(data.get("cold_sterility_closed", False)),
         )
 
 

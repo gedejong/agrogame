@@ -26,8 +26,8 @@ external automation. In-memory game sessions are keyed by `game_id`.
   - two fields share a `field_id` (the detail names it);
   - a field has an empty `patches` list (the detail names the field);
   - a patch's `climate_key` is not a climate preset (the detail names the
-    field, the patch index and the valid keys, currently `kenya_highlands`,
-    `netherlands_temperate` and `sahel_arid`);
+    field, the patch index and the valid keys, currently `kenya_coast_lowland`,
+    `kenya_highlands`, `netherlands_temperate` and `sahel_arid`);
   - a patch's `crop_key` is not a crop preset, or its `soil_profile_key` is
     not a soil preset (the detail names the field, the patch index and the
     valid keys). An empty `crop_key` is a bare, fallow patch (#542) and is
@@ -56,6 +56,13 @@ external automation. In-memory game sessions are keyed by `game_id`.
   `som_total_c_g_m2` (on `soil_state`, each patch's day result and `/report`) is
   the whole-profile SOM carbon in g C/m²: the pool arrays are kg C/ha and the
   field is their sum ÷ 10. Before #629 it carried the kg C/ha sum, 10× high.
+  The `soil_state` nutrient arrays are the engine's pools, unconverted, per
+  layer: `n_no3`, `n_nh4`, `n_organic` and `microbe_n` in kg N/ha,
+  `p_available` in kg P/ha and `microbe_c` in kg C/ha. A 50 kg N/ha urea
+  dressing raises `n_nh4[0]` by 50.0. `daily_snapshots[].n_available_total` is
+  the whole-profile NO₃ + NH₄ in kg N/ha (1 dp). Before #693 the schema called
+  these g/m², so the Soil Analysis panel and History's "N available" read 10×
+  high.
   `soil_state` also carries the profile layout the diorama slab's cut faces
   draw (#646, ADR-022), additive, per layer top-down and each the length of
   `water_theta`: `layer_thickness_cm` (cm), `field_capacity` and
@@ -94,6 +101,12 @@ external automation. In-memory game sessions are keyed by `game_id`.
   area_fraction}` with the patch's current config (`crop_key` is `""` after a per-patch harvest). `soil_name` is the soil
   preset's display name from `data/soils/presets.yaml` (e.g. `Loam - Temperate`),
   which the client shows instead of deriving a label from the key (#629).
+  Each patch also carries its current soil under the same names as a `/step`
+  patch (#688): `soil_state` (a full `SoilStateResponse`), `soil_theta_surface`
+  (top-layer θ, m³/m³), `som_total_c_g_m2` (total SOM carbon, g C/m²) and
+  `root_depth_cm` (cm). They hold the day-0 state on a new game and the live
+  state on a stepped or loaded one, so the client draws the slab faces, the
+  tiles' soil and the status line on load, before the next step.
   `fields` lists every field in creation order, and the client lays out every
   field from it (#600): fields as row bands of the 6x6 map in this order, each
   field's patches as column bands, and day results, Plant and Harvest mapped by
@@ -168,7 +181,7 @@ Each `patches[...]` day result carries what the Quick Status card's gauges read:
 | `water_stress` | The **growth water factor**, not Ks: the running mean of daily Ta/Tp over the crop's `stress_memory_days` times the VPD RUE factor; 2 dp. Today's Ks is the last `WaterStressComputed.stress` in `events`, the value the ADR-017 drought alert reads. |
 | `growth_vs_potential` | Shoot biomass so far over the biomass of a read-only **potential-production shadow canopy**: the same crop, same light, temperature and VPD factor, with water and nutrients unlimited and no frost, waterlogging or drought-senescence damage (van Ittersum & Rabbinge 1997, *Field Crops Res.* 52:197-208). 0 to 1, 3 dp; `null` on a bare patch and before the potential has any biomass (before emergence). It freezes at maturity as the season's realised share of potential. |
 | `root_zone_water_fraction` | Plant-available water over total available water (TAW) in the root zone (FAO-56 Eq. 82), with the root depth floored at the top layer's thickness; 3 dp. Uncapped: above 1 when the profile is wetter than field capacity (peat), 0.0 when TAW is 0. Set on bare patches too. |
-| `depletion_fraction_p` | The crop's FAO-56 Table 22 depletion fraction p for no stress (RAW = p · TAW, Eq. 83): maize, sorghum and both wheats 0.55, soybean 0.50, rice 0.20 (Table 22 footnote 4, applied to TAW), grape 0.45 (wine). `null` on a bare patch. Display only: no engine module reads it. |
+| `depletion_fraction_p` | The crop's FAO-56 Table 22 depletion fraction p for no stress (RAW = p · TAW, Eq. 83): maize, sorghum and both wheats 0.55, soybean 0.50, rice 0.20 (Table 22 footnote 4, applied to TAW), grape 0.45 (wine). `null` on a bare patch. The engine's water stress reads the same p, adjusted for the day's ETc (FAO-56 Eq. 84, ADR-023); this field reports the unadjusted Table 22 value. |
 
 `daily_snapshots[]` carries `root_zone_water_fraction` as well, equal to that
 day's `patches[...]` value, so the History panel's Water tab plots the Water and

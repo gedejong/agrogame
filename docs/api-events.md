@@ -109,7 +109,7 @@ payload.
 
 | Event | Key Fields | Description |
 |-------|-----------|-------------|
-| `WaterStressComputed` | `supply_mm: float`, `demand_mm: float`, `stress: float` | Water stress ratio (1=none, 0=severe) |
+| `WaterStressComputed` | `supply_mm: float`, `demand_mm: float`, `stress: float` | Water stress (1=none, 0=severe): Ta/Tp, `supply_mm` over `demand_mm`, which is the FAO-56 root-zone Ks (Eq. 84) whenever the rooted layers can deliver Ks·Tp (ADR-023) |
 | `NutrientStressComputed` | `nutrient: str`, `uptake_kg_ha: float`, `demand_kg_ha: float`, `stress: float` | Nutrient limitation |
 | `PlantNUptakeComputed` | `uptake_kg_ha: float`, `demand_kg_ha: float` (kg N/ha) | Diagnostic: the day's soil N uptake and demand, handed to whole-shoot plant-N accounting (#360) |
 | `FrostDamageApplied` | `lai_loss: float` (m²/m²), `biomass_loss_g_m2: float`, `tmin_c: float` (°C), `severity: float` (0–1), `threshold_c: float` (°C, the crop's frost threshold) | Tmin fell below the threshold in the emerged, vegetative or flowering stage and cut leaf area and biomass |

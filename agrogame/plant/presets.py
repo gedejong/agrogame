@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 from agrogame.config.validation import validate_data
-from agrogame.params.canopy import CanopyParams
+from agrogame.params.canopy import CanopyParams, ColdSterilityParams
 from agrogame.params.phenology import CropPhenologyParams, GrowthStageThresholds
 from agrogame.plant.roots.params import RootParams
 
@@ -63,8 +63,10 @@ class CropPreset:
     # (Greenwood et al. 1990 domain); wheat 1.55 (Justes et al. 1994).
     n_crit_reference_biomass_t_ha: float | None = None
     # Soil-water depletion fraction for no stress, RAW = p * TAW (#660; FAO-56
-    # Table 22, Allen et al. 1998). Display only: the API reports it for the
-    # root-zone water gauge and no engine module reads it. None -> not given.
+    # Table 22, Allen et al. 1998), as declared in the YAML; the API reports it
+    # for the root-zone water gauge. ``_build_roots`` copies the same key into
+    # ``RootParams.depletion_fraction_p``, which the ET module reads (#535).
+    # None -> not given.
     depletion_fraction_p: float | None = None
     key: str = ""
     harvest_product: HarvestProduct = GRAIN_PRODUCT
@@ -100,6 +102,23 @@ def _build_phenology(raw: dict) -> CropPhenologyParams:
         ),
         photoperiod_sensitivity=ph.get("photoperiod_sensitivity"),
         vernalization_required_units=ph.get("vernalization_required_units"),
+    )
+
+
+def _build_cold_sterility(c: dict) -> ColdSterilityParams | None:
+    """Optional chilling block (#495); the legacy fixed-HI path cannot carry it."""
+    cs = c.get("cold_sterility")
+    if cs is None:
+        return None
+    if float(c.get("grains_per_g_source", 0.0)) <= 0.0:
+        raise ValueError(
+            "canopy.cold_sterility needs the sink-source grain model "
+            "(grains_per_g_source > 0): the fixed-HI path has no grain number"
+        )
+    return ColdSterilityParams(
+        tav_threshold_c=float(cs["tav_threshold_c"]),
+        dvs_start=float(cs["dvs_start"]),
+        dvs_end=float(cs["dvs_end"]),
     )
 
 
@@ -156,6 +175,7 @@ def _build_canopy(raw: dict) -> CanopyParams:
         heat_damage_threshold_c=float(c.get("heat_damage_threshold_c", 35.0)),
         waterlog_days_for_damage=int(c.get("waterlog_days_for_damage", 3)),
         waterlog_lai_loss_fraction=float(c.get("waterlog_lai_loss_fraction", 0.15)),
+        cold_sterility=_build_cold_sterility(c),
     )
 
 
@@ -168,6 +188,10 @@ def _build_roots(raw: dict) -> RootParams:
         distribution=r.get("distribution", "exponential"),
         root_allocation_fraction=float(
             r.get("root_allocation_fraction", defaults.root_allocation_fraction)
+        ),
+        # The crop's top-level FAO-56 Table 22 p (#660), read by ET (#535).
+        depletion_fraction_p=float(
+            raw.get("depletion_fraction_p", defaults.depletion_fraction_p)
         ),
     )
 
