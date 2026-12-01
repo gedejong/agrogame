@@ -33,7 +33,7 @@ SCENARIOS: dict[str, list[tuple[str, str, str, float]]] = {
     ],
     "kenya_maize": [("loam_temperate", "maize", "kenya_highlands", 1.0)],
     "sahel_sorghum": [("sandy_subsaharan", "sorghum", "sahel_arid", 1.0)],
-    "kenya_rice_clay": [("clay_temperate", "rice", "kenya_highlands", 1.0)],
+    "kenya_coast_rice_clay": [("clay_temperate", "rice", "kenya_coast_lowland", 1.0)],
     "nl_spring_wheat": [
         ("clay_netherlands", "spring_wheat", "netherlands_temperate", 1.0)
     ],

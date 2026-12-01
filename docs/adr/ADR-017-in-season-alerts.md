@@ -152,6 +152,12 @@ The playtest measured a minimum Sahel gap of 2 days, where drought and N onset
 fell close together. The spacing rule closes it. Frost notices are about 4 per
 Kenya rice season (the playtest measured 3.6) and zero elsewhere.
 
+**Note (2026-12-01, #500).** The "Kenya rice, clay" row and the "about 4 frost
+notices per Kenya rice season" describe the `kenya_highlands` setup. The
+catalog's rice scenario now runs on `kenya_coast_lowland` (Malindi, sown in
+FAO's 1-30 April window for AEZ L3) and raises 0 frost notices and 1 interrupt
+(an N alert) per season, seeds 42-51.
+
 What the playtest found about the dynamics:
 
 - **Water stress flickers.** Ks < 0.5 episodes last a median of 3 days with a

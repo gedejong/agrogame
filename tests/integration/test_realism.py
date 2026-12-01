@@ -326,6 +326,30 @@ def test_rice_kenya_best() -> None:
     assert 650 < biomass < 1100
 
 
+def test_rice_kenya_coast_lowland() -> None:
+    """Rain-fed lowland rice on the Kenyan coast matures with a cited grain yield.
+
+    #500 AC8 (Edwin approved the band, 2026-11-18). Malindi, FAO AEZ L3, sown in
+    the 1-30 April window; seed 42 measured biomass 970, grain 408 g/m².
+    """
+    biomass, _lai, stage, grain = _run_scenario(
+        "rice",
+        "kenya_coast_lowland",
+        date(2024, 4, 1),
+        days=180,
+        fertilizer_kg_ha=200.0,
+    )
+    assert stage == "MATURITY"
+    # Grain (dry matter): FAOSTAT Kenya paddy yield 2015-2024, minimum 2.67 t/ha,
+    # up to the tropical indica yield potential of ~10 t/ha (Peng et al. 1999,
+    # Crop Sci. 39:1552-1559); both paddy at 14% moisture, x0.86 -> 230-860.
+    assert 230 < grain < 860
+    # Biomass: the 700 floor is a regression guard (28% below the measured
+    # 970), not a literature value; the 2000 ceiling is the 20 t/ha lowland
+    # tropical rice AGB reference (IRRI/FAO, as quoted in test_rice_kenya_best).
+    assert 700 < biomass < 2000
+
+
 def test_rice_sahel_limited() -> None:
     """Sahel rice should be severely water-limited."""
     biomass, _lai, _stage, _grain = _run_scenario(
