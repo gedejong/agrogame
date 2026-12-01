@@ -132,7 +132,7 @@ def test_sahel_scenario() -> None:
 
 @pytest.mark.parametrize(
     "climate_name",
-    ["netherlands_temperate", "kenya_highlands", "sahel_arid"],
+    ["netherlands_temperate", "kenya_highlands", "sahel_arid", "kenya_coast_lowland"],
 )
 def test_annual_rainfall_within_10pct_of_expected(climate_name: str) -> None:
     """After normalization, base precip should match annual_mean * 365.
@@ -421,3 +421,38 @@ def test_monthly_normals_fidelity_across_years(key: str) -> None:
         assert abs(tmin / n - preset.monthly_mean_tmin_c[i]) <= 0.4, where
         assert abs(tmax / n - preset.monthly_mean_tmax_c[i]) <= 0.4, where
         assert abs(sw / n - ref_sw) <= max(0.03 * ref_sw, 0.3), where
+
+
+def test_kenya_coast_lowland_monthly_fidelity() -> None:
+    """#500 AC4: one calendar year on ``kenya_coast_lowland`` tracks its normals.
+
+    The shipped preset (it injects no extremes; frost probability is 0), seeds
+    42-46 pooled over 2024. Monthly Tmin/Tmax within 0.3 C of the KMD/WWIS
+    Malindi arrays and shortwave within 3% of NASA POWER's (refinement measured
+    0.15 C and 1%); the 5-seed mean annual rain within 10% of the KMD total of
+    1,059 mm (measured 1,067).
+    """
+    _load_climate_presets_cached.cache_clear()
+    preset = load_climate_presets(_PRESETS_YAML).climates["kenya_coast_lowland"]
+    sums: dict[int, list[float]] = defaultdict(lambda: [0.0] * 4)
+    rain_totals: list[float] = []
+    for seed in range(42, 47):
+        series = SyntheticWeatherGenerator(preset, seed=seed).generate(
+            366, date(2024, 1, 1)
+        )
+        rain_totals.append(sum(r.precip_mm or 0.0 for r in series.records))
+        for r in series.records:
+            acc = sums[r.day.month]
+            acc[0] += r.tmin_c
+            acc[1] += r.tmax_c
+            acc[2] += r.shortwave_mj_m2 or 0.0
+            acc[3] += 1.0
+    assert sorted(sums) == list(range(1, 13))
+    for month, (tmin, tmax, sw, n) in sorted(sums.items()):
+        i = month - 1
+        ref_sw = preset.monthly_mean_shortwave_mj_m2[i]
+        assert abs(tmin / n - preset.monthly_mean_tmin_c[i]) <= 0.3, month
+        assert abs(tmax / n - preset.monthly_mean_tmax_c[i]) <= 0.3, month
+        assert abs(sw / n - ref_sw) <= 0.03 * ref_sw, month
+    mean_rain = sum(rain_totals) / len(rain_totals)
+    assert abs(mean_rain - 1059.0) / 1059.0 <= 0.10, mean_rain

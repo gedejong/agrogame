@@ -15,13 +15,14 @@ from agrogame.weather.presets import (
 )
 
 
-def test_load_three_presets() -> None:
+def test_load_four_presets() -> None:
     _load_climate_presets_cached.cache_clear()
     lib = load_climate_presets(Path("data/climate/presets.yaml"))
-    assert len(lib.climates) == 3
+    assert len(lib.climates) == 4
     assert "netherlands_temperate" in lib.climates
     assert "kenya_highlands" in lib.climates
     assert "sahel_arid" in lib.climates
+    assert "kenya_coast_lowland" in lib.climates
 
 
 def test_preset_fields_populated() -> None:
