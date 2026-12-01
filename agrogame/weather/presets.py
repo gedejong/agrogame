@@ -161,13 +161,14 @@ def _check_rain_normals(p: ClimatePreset) -> None:
 
 
 def _check_rain_months(name: str, precip: list[float], wet: list[float]) -> None:
-    """AC2 checks (iii) and (iv) for each month of the rain normals."""
-    for month, (total, n_wet) in enumerate(zip(precip, wet, strict=True), start=1):
+    """AC2 checks (iii), then (iv), over the months of the rain normals."""
+    for month, n_wet in enumerate(wet, start=1):
         if n_wet > calendar.monthrange(2023, month)[1]:  # a non-leap year
             raise ValueError(
                 f"{name}: monthly_wet_days month {month} is {n_wet}, more than "
                 "the days in that month"
             )
+    for month, (total, n_wet) in enumerate(zip(precip, wet, strict=True), start=1):
         if n_wet > 0 and total < 1.0 * n_wet:
             raise ValueError(
                 f"{name}: monthly_precip_mm month {month} is {total} mm, below "

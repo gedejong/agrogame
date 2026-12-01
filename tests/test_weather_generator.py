@@ -659,3 +659,23 @@ def test_scenario_scales_markov_amount_only() -> None:
     for n, d in zip(normal, drought, strict=True):
         assert abs(d - 0.2 * n) <= 1e-9
     assert hot == normal
+
+
+def test_wet_day_at_the_threshold_depth_draws_no_amount() -> None:
+    """#575 AC3: a month whose mean wet-day depth is 1 mm rains exactly 1 mm.
+
+    With μ <= 1 no gamma draw is made and the amount is 1.0 × precip_mult.
+    """
+    preset = _chain_preset([0.3] * 12)
+    preset = replace(
+        preset,
+        monthly_precip_mm=list(preset.monthly_wet_days),
+        annual_mean_precip_mm_day=sum(preset.monthly_wet_days) / 365.25,
+    )
+    for scenario, depth in (("normal", 1.0), ("drought", 0.2)):
+        gen = SyntheticWeatherGenerator(preset, seed=3)
+        amounts = {
+            r.precip_mm or 0.0
+            for r in gen.generate(400, date(2024, 1, 1), scenario).records
+        }
+        assert amounts == {0.0, depth}, (scenario, amounts)
