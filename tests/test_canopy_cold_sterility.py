@@ -376,3 +376,17 @@ def test_two_rice_cycles_each_fire_once() -> None:
     assert len(second) == 1
     assert coldtt_at_window_start is not None and coldtt_at_window_start < 22.0
     assert second[0].coldtt_c_days == o.canopy.state.cold_tt_c_days
+
+
+@pytest.mark.parametrize("lag_growth", [0.0, 50.0])
+def test_fertility_multiplies_floor_and_window_terms(lag_growth: float) -> None:
+    """AC2: fertility scales the whole grain-number expression, floor included."""
+    p = _CROPS.get_preset("rice").canopy
+    canopy = CanopyModule(p)
+    canopy.state.lag_start_biomass_g_m2 = 400.0
+    canopy.state.biomass_g_m2 = 400.0 + lag_growth
+    canopy.state.spikelet_fertility = 0.5
+    canopy._update_grain_number()
+    floor = p.grains_per_g_source * p.grain_set_floor_frac * 400.0
+    expected = 0.5 * max(floor, p.grains_per_g_source * lag_growth)
+    assert canopy.state.grain_number == pytest.approx(expected, rel=1e-12)
