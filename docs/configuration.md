@@ -187,6 +187,10 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `leaf_remob_fraction` | number | fraction/day | 0–1 | 0.0 | Daily leaf pool remobilised to grain. |
 | `frost_threshold_c` | number | °C | guidance: −5–2 | 0.0 | Tmin below which frost damages LAI. |
 | `frost_damage_fraction` | number | fraction | 0–1 | 0.3 | LAI lost per frost event. |
+| `cold_sterility` | object | — | optional | absent | Chilling as cold spikelet sterility on grain number (ORYZA2000; #495). Needs `grains_per_g_source > 0`. Absent: no chilling response. |
+| `cold_sterility.tav_threshold_c` | number | °C | required | — | Daily mean below which cold degree-days accrue (rice 22.0). |
+| `cold_sterility.dvs_start` | number | DVS | 0–2, < `dvs_end` | — | Sensitive window opens (rice 0.75). |
+| `cold_sterility.dvs_end` | number | DVS | 0–2 | — | Sensitive window closes; `ChillingSterilityApplied` fires the next day (rice 1.2). |
 | `heat_damage_threshold_c` | number | °C | guidance: 30–40 | 35.0 | Tmax above which a flowering or grain-fill day counts as heat exposure (`HeatDamageApplied`); no effect on growth. |
 | `waterlog_days_for_damage` | integer | days | ≥ 1 | 3 | Consecutive saturated days before LAI loss. |
 | `waterlog_lai_loss_fraction` | number | fraction | 0–1 | 0.15 | LAI lost per waterlogging-damage event. |
