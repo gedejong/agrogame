@@ -64,13 +64,21 @@ climates:
   #   Niamey_Aero_61052.csv, parameters 1 and 2; accessed 2026-11-18. Sum
   #   554.2 mm and 40.1 days.
   #   precip_occurrence_persistence (r) and precip_amount_gamma_shape (k):
-  #   fitted on GHCN-Daily NG000001052 (Niamey Aero), 1961-1990, accessed
-  #   2026-11-18. r is the transition-weighted mean of the monthly
-  #   P(W|W) - P(W|D) (wet = >= 1.0 mm) over months with >= 30 transitions out
-  #   of a wet day (May-Sep): the squall-line regime has almost no persistence.
+  #   GHCN-Daily NG000001052 (Niamey Aero), accessed 2026-11-18.
   #   k is the maximum-likelihood gamma shape of (amount - 1 mm + 0.05 mm),
-  #   June-September, n = 1,020 wet days. Method and fit: #575 refinement,
-  #   sections 2 and 4.
+  #   June-September 1961-1990, n = 1,020 wet days (0.718; reproduced in the
+  #   #575 review).
+  #   r: the squall-line regime has almost no day-to-day persistence. r is
+  #   the transition-weighted mean of the monthly P(W|W) - P(W|D) (wet =
+  #   >= 1.0 mm) over months with >= 30 transitions out of a wet day, counting
+  #   only transitions between two consecutive recorded days. That gives
+  #   0.028 over 1961-1981 (May-Sep; the near-complete part of the record)
+  #   and -0.007 over 1961-1990 (May-Oct; 1982-1990 is 25-60% missing). GSOD
+  #   1991-2020 (partial) gives -0.05. The value 0.02 is the #575 refinement's;
+  #   it reproduces only if missing days are counted as dry (0.019 for
+  #   1961-1981, 0.023 for 1961-1990). It lies inside the spread of the clean
+  #   fits, which the chain cannot tell apart at 50 seed-years (#575 AC6a,
+  #   tolerance 0.03). Fitting script: PR #708.
   #   annual_mean_precip_mm_day = 554.2 / 365.25 (informational; loader check,
   #   tolerance 0.01). rainfall_monthly_weights is dropped: the arrays replace it.
   #   heavy_rain_probability is 0.0 (#575 D4): the old injector added 40 mm

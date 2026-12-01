@@ -106,8 +106,10 @@ the Sahel dry season.
   (1986, *Agric. For. Meteorol.* 36:363-376), P(W|D) = 0.75 f, as in DSSAT
   SIMMETEO (`Weather/WGEN.for`, SIMMIN).
 - Amount: 1 mm + Gamma(k, (μ_m − 1)/k), with μ_m the mean wet-day depth, so
-  the expected monthly total is the station total (WGEN; Richardson & Wright
-  1984, USDA-ARS ARS-8). Default k = 1 is Richardson's exponential.
+  the expected monthly total is the station total: the WGEN gamma
+  (Richardson & Wright 1984, USDA-ARS ARS-8) applied to the excess over the
+  1 mm WMO threshold. The shift is this model's; DSSAT's WGEN draws an
+  unshifted gamma. Default k = 1 is Richardson's exponential.
 - A dedicated rain stream (`random.Random(f"precip:{seed}")`); the chain runs
   continuously within one `generate()` call and starts from the stationary
   distribution. No save field: the chain state never outlives a call.
@@ -134,10 +136,21 @@ synoptic sums).
 
 | preset | `monthly_precip_mm`, `monthly_wet_days` | r | k | r, k from | leg |
 |---|---|---|---|---|---|
-| `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.02 | 0.72 | GHCN-Daily NG000001052, 1961-1990 | #575 |
+| `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.02 (see below) | 0.72 | GHCN-Daily NG000001052: k 1961-1990 June-September; r see below | #575 |
 | `netherlands_temperate` | KNMI De Bilt `etmgeg_260` RH, 1991-2020: 855 mm, 132.0 days | 0.31 | 0.88 | same record | issue 587 |
 | `kenya_highlands` | totals KMD Nyeri via WWIS (2949), counts Nairobi WWIS (251) (#560 D5 a): 964 mm, 93 days | 0.30 | 0.68 | GHCN-Daily KE000063740 (JKIA), 1961-1990 | issue 588 |
 | `kenya_coast_lowland` | not yet fitted (legacy rain) | — | — | — | issue 707 |
+
+*Sahel r provenance.* Niamey has almost no day-to-day rain persistence.
+Fitted as described in the YAML comment (transition-weighted monthly
+P(W|W) − P(W|D), months with ≥ 30 wet-day transitions, consecutive recorded
+days only), GHCN-Daily NG000001052 gives 0.028 over 1961-1981 (May-September;
+the near-complete span) and −0.007 over 1961-1990 (May-October; 1982-1990 is
+25-60% missing). GSOD 1991-2020 gives −0.05. The shipped 0.02 is the #575
+refinement's value. It reproduces only when missing days are counted as dry
+(0.019 and 0.023), but lies inside the clean fits' spread. The fitting script
+is posted on PR #708. Moving the value is a calibration ruling, not part of
+this amendment.
 
 *Per-leg rulings, preview.* Rain alone moves no realism bound for the Sahel
 (`test_realism.py` 57/57 on #575). Each other leg rules once on its own

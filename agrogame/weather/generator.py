@@ -180,9 +180,10 @@ class SyntheticWeatherGenerator:
             return 0.0, False
         # Wet-day amount (>= 1 mm, the WMO rain-day threshold) is
         # 1 + Gamma(k, (μ − 1)/k), whose mean μ is the station's mean wet-day
-        # depth, so the expected monthly total is the station total (WGEN,
-        # Richardson & Wright 1984, USDA-ARS ARS-8). precip_mult scales the
-        # amount only.
+        # depth, so the expected monthly total is the station total: the WGEN
+        # gamma (Richardson & Wright 1984, USDA-ARS ARS-8) on the excess over
+        # 1 mm. The 1 mm shift is this model's (DSSAT's WGEN draws an unshifted
+        # gamma). precip_mult scales the amount only.
         mu = p.monthly_precip_mm[d.month - 1] / n_wet
         if mu <= 1.0:
             return 1.0 * mods.precip_mult, True
