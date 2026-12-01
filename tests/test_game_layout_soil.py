@@ -168,3 +168,24 @@ def test_status_carries_same_fields(client) -> None:
     status = client.get(f"/api/v1/games/{game_id}/status")
     assert status.status_code == 200, status.text
     assert status.json()["fields"] == _layout(client, game_id)
+
+
+def test_saved_game_load_carries_its_soil(client, tmp_path, monkeypatch) -> None:
+    """(c'') A game saved mid-season and loaded into a fresh session reads the
+    saved soil on its first GET, before any step (the manager's note on #688)."""
+    from agrogame.api import routes
+    from agrogame.api.state import games
+
+    monkeypatch.setattr(routes, "_SAVE_DIR", tmp_path)
+    game_id = _create(client, _KENYA)
+    resp = client.post(f"/api/v1/games/{game_id}/step?days=30&seed=42")
+    assert resp.status_code == 200, resp.text
+    before = _layout(client, game_id)
+    assert client.post(f"/api/v1/games/{game_id}/save").status_code == 200
+    games.clear()
+    assert client.post(f"/api/v1/games/{game_id}/load").status_code == 200
+    after = _layout(client, game_id)
+    assert after == before
+    for fid in ("field_1", "field_2"):
+        assert after[fid][0]["root_depth_cm"] > 5.0, "the saved, grown roots"
+        assert len(after[fid][0]["soil_state"]["water_theta"]) == 3
