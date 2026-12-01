@@ -95,6 +95,14 @@ def test_small_canopy_drought_is_materially_limited() -> None:
     lai_pre = drought.canopy.state.lai
     assert lai_pre < 0.5, f"expected a small canopy, got LAI {lai_pre:.3f}"
 
+    # Drier start for the drought arm only (#535): every layer at half its
+    # available water, θ = WP + 0.5·(FC − WP). Under compensatory FAO-56 uptake
+    # a 30-day drought from a full loam profile never drives Ks below the wilt
+    # onset for an LAI-0.14 canopy, so the two senescence models coincide.
+    for i, layer in enumerate(drought.profile.layers):
+        drought.water_state.theta[i] = layer.wilting_point + 0.5 * (
+            layer.field_capacity - layer.wilting_point
+        )
     _run(drought, 30, 0.0, start, 8)  # total drought
     _run(control, 30, 6.0, start, 8)  # watered control
 
@@ -109,17 +117,18 @@ def test_small_canopy_drought_is_materially_limited() -> None:
     # 2×-inflated radiation), so the control pin drops 4.0 -> 2.8.
     assert lai_c > 2.8, f"watered control should build a canopy, got LAI {lai_c:.2f}"
     # Discriminating pin (#420): an ABSOLUTE drought-LAI bound that only the
-    # graded per-unit-leaf model can meet. Re-derived for ADR-014: with the
-    # smaller (halved-PAR) canopy transpiring less, this drought bites more
-    # weakly, so the graded model settles at lai_d ≈ 0.957 (was ~0.268) while
-    # the old size-independent discrete 10%-of-LAI step gives lai_d ≈ 1.437
-    # (was ~1.505). The 1.2 threshold sits between the two behaviours
-    # (0.957 < 1.2 < 1.437), preserving the #420 discrimination — re-verified by
-    # temp-reverting to the old ``_check_wilt_damage`` step. (Was 0.5, which now
-    # lies below both models and no longer discriminates.)
-    assert lai_d < 1.2, (
+    # graded per-unit-leaf model can meet. Re-derived for #535 (compensatory
+    # FAO-56 root-zone uptake) by temp-reverting to the old size-independent
+    # ``_check_wilt_damage`` step (``git show 5f3bb021^:agrogame/soil/canopy/
+    # runtime.py``, counter reset after each loss included). From a full
+    # profile both models gave lai_d 2.028 (no discrimination), and a longer
+    # drought only separates them once the canopy is no longer small (60 d:
+    # 1.335 vs 1.817). With the drier start above: graded lai_d ≈ 0.303, old
+    # step ≈ 0.603 (lai_c 3.084). The 0.45 threshold sits between the two
+    # (0.303 < 0.45 < 0.603). History: ADR-014 0.957 vs 1.437 (threshold 1.2).
+    assert lai_d < 0.45, (
         f"drought LAI ({lai_d:.3f}) must be materially limited in absolute terms "
-        f"(new graded model ~0.957; old size-independent step ~1.437 fails this)"
+        f"(new graded model ~0.303; old size-independent step ~0.603 fails this)"
     )
     # Relative asserts kept as sanity checks (they pass on both old and new, so
     # they are NOT the discriminating condition — the absolute pin above is).
