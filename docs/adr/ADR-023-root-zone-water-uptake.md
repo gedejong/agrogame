@@ -96,9 +96,17 @@ the file. Seeds 42 to 51 (#615 policy d), shown as seed 42 / median, from main
 **#526:** the NL × loam season-1 tillage sign is corrected (+15.5 → −13.4 %).
 The magnitudes need #526 B (PR #608), with which every arm is within ±1 %.
 
-**Forecast:** forecast and engine now agree. On the C5 measure of
-`test_forecast_agreement.py` (median |W − Ks| at row 5, in gauge points),
-kenya_maize goes from 4.83 to 1.35.
+**Forecast:** the C5 measure of `test_forecast_agreement.py` (median
+|W − Ks| at row 5, in gauge points, bound 6.0) moves both ways:
+
+| field | before | after |
+|---|---|---|
+| kenya_maize | 4.83 | 1.35 |
+| nl_maize | 0.00 | 0.42 |
+| sahel_sorghum | 0.00 | 2.86 |
+| kenya_wheat | 0.00 | 0.00 |
+
+The forecast keeps the unadjusted p; mirroring the ETc adjustment is issue 704.
 
 **New crops:** a new crop preset must cite its FAO-56 Table 22 p.
 
