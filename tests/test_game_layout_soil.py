@@ -143,18 +143,23 @@ def test_layout_after_step_carries_stepped_state(client) -> None:
 
 
 def test_layout_mid_season_two_seasons(client) -> None:
-    """(c') Loads deep into the run follow the live state across two seasons."""
+    """(c') Loads at day 200 and 400 (past the first maturity) read the live state."""
     game_id = _create(client, _KENYA)
+    dates: list[str] = []
     for _ in range(2):
         resp = client.post(f"/api/v1/games/{game_id}/step?days=200&seed=42")
         assert resp.status_code == 200, resp.text
         step = resp.json()
+        # day_number counts the season, so the run's length is checked by date
+        assert step["days_stepped"] == 200
+        dates.append(step["date"])
         after = _layout(client, game_id)
         for fid in ("field_1", "field_2"):
             got, want = after[fid][0], step["patches"][fid][0]
             assert got["soil_state"] == want["soil_state"]
             assert got["som_total_c_g_m2"] == want["som_total_c_g_m2"]
             assert got["soil_theta_surface"] == want["soil_theta_surface"]
+    assert dates == ["2024-10-18", "2025-05-06"]
 
 
 def test_status_carries_same_fields(client) -> None:

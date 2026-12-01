@@ -94,6 +94,12 @@ external automation. In-memory game sessions are keyed by `game_id`.
   area_fraction}` with the patch's current config (`crop_key` is `""` after a per-patch harvest). `soil_name` is the soil
   preset's display name from `data/soils/presets.yaml` (e.g. `Loam - Temperate`),
   which the client shows instead of deriving a label from the key (#629).
+  Each patch also carries its current soil under the same names as a `/step`
+  patch (#688): `soil_state` (a full `SoilStateResponse`), `soil_theta_surface`
+  (top-layer θ, m³/m³), `som_total_c_g_m2` (total SOM carbon, g C/m²) and
+  `root_depth_cm` (cm). They hold the day-0 state on a new game and the live
+  state on a stepped or loaded one, so the client draws the slab faces, the
+  tiles' soil and the status line on load, before the next step.
   `fields` lists every field in creation order, and the client lays out every
   field from it (#600): fields as row bands of the 6x6 map in this order, each
   field's patches as column bands, and day results, Plant and Harvest mapped by
