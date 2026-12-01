@@ -245,6 +245,11 @@ class CanopyRuntime(RuntimeMemory):
         if dvs < cs.dvs_start:
             return
         if dvs > cs.dvs_end:
+            # Fertility stays 1.0 only if this cycle never entered the window
+            # (the formula is <= 0.954 inside it), e.g. a mature canopy cut by
+            # Harvested; no window, no event.
+            if state.spikelet_fertility == 1.0:
+                return
             state.cold_sterility_closed = True
             from agrogame.soil.canopy.events import ChillingSterilityApplied
 
