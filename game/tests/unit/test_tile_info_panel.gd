@@ -161,3 +161,41 @@ func test_history_numbers_equal_the_cards() -> void:
 		var what: String = "%s Ks %s" % [day["crop_stage"], day["events"][0]["data"]["stress"]]
 		assert_eq(texts[0], "Water: " + card._gauge_labels["water"].text, what)
 		assert_eq(texts[1], "Root zone: " + card._gauge_labels["root_zone"].text, what)
+
+
+# --- #693: each mass series converts from its own source unit ---
+
+
+func _mass_texts(unit: String, update: bool) -> Array:
+	var saved: Variant = ProjectSettings.get_setting("agrogame/display/mass_unit")
+	ProjectSettings.set_setting("agrogame/display/mass_unit", unit)
+	var panel := PanelContainer.new()
+	panel.set_script(TileInfoPanel)
+	add_child_autofree(panel)
+	var day1 := {"crop_stage": "vegetative", "n_available": 10.0, "grain_g_m2": 0.0}
+	var day2 := {"crop_stage": "grain_fill", "n_available": 22.7, "grain_g_m2": 500.0}
+	if update:
+		panel.show_history([day1], "Sandy", "maize")
+		panel.update_history([day1, day2])
+	else:
+		panel.show_history([day1, day2], "Sandy", "maize")
+	var out: Array = [
+		panel._sparklines["n_available"].label_text(),
+		panel._sparklines["grain_g_m2"].label_text(),
+	]
+	ProjectSettings.set_setting("agrogame/display/mass_unit", saved)
+	return out
+
+
+func test_n_available_and_grain_in_g_m2_mode() -> void:
+	for update: bool in [false, true]:
+		var texts := _mass_texts(UiTheme.MASS_UNIT_GM2, update)
+		assert_eq(texts[0], "N available: 2.3 g/m²", "kg/ha ÷ 10; main read 22.7 g/m²")
+		assert_eq(texts[1], "Grain: 500 g/m²", "already g/m²")
+
+
+func test_n_available_and_grain_in_kg_ha_mode() -> void:
+	for update: bool in [false, true]:
+		var texts := _mass_texts(UiTheme.MASS_UNIT_KGHA, update)
+		assert_eq(texts[0], "N available: 22.7 kg/ha", "already kg/ha")
+		assert_eq(texts[1], "Grain: 5000 kg/ha", "g/m² × 10; main read 500 kg/ha")

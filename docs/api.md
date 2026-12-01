@@ -56,6 +56,13 @@ external automation. In-memory game sessions are keyed by `game_id`.
   `som_total_c_g_m2` (on `soil_state`, each patch's day result and `/report`) is
   the whole-profile SOM carbon in g C/m²: the pool arrays are kg C/ha and the
   field is their sum ÷ 10. Before #629 it carried the kg C/ha sum, 10× high.
+  The `soil_state` nutrient arrays are the engine's pools, unconverted, per
+  layer: `n_no3`, `n_nh4`, `n_organic` and `microbe_n` in kg N/ha,
+  `p_available` in kg P/ha and `microbe_c` in kg C/ha. A 50 kg N/ha urea
+  dressing raises `n_nh4[0]` by 50.0. `daily_snapshots[].n_available_total` is
+  the whole-profile NO₃ + NH₄ in kg N/ha (1 dp). Before #693 the schema called
+  these g/m², so the Soil Analysis panel and History's "N available" read 10×
+  high.
   `soil_state` also carries the profile layout the diorama slab's cut faces
   draw (#646, ADR-022), additive, per layer top-down and each the length of
   `water_theta`: `layer_thickness_cm` (cm), `field_capacity` and
