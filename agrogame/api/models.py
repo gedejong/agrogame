@@ -190,8 +190,33 @@ class SoilStateResponse(BaseModel):
         ),
     )
 
+    # Profile layout for the diorama slab's cut faces (#646, ADR-022), top-down
+    # and each the length of water_theta.
+    layer_thickness_cm: list[float] = Field(
+        default_factory=list, description="Layer thickness per layer (cm)"
+    )
+    field_capacity: list[float] = Field(
+        default_factory=list, description="Field capacity per layer (m³/m³)"
+    )
+    wilting_point: list[float] = Field(
+        default_factory=list, description="Wilting point per layer (m³/m³)"
+    )
+    texture: list[str] = Field(
+        default_factory=list, description="Texture class per layer (SoilTexture)"
+    )
+    soc_pct: list[float] = Field(
+        default_factory=list,
+        description=(
+            "Soil organic carbon per layer (% by mass): 100 × (labile + "
+            "intermediate + stable kg C/ha) / (bulk density g/cm³ × thickness "
+            "cm × 1e5), the inverse of SOMPools.initialize_from_profile."
+        ),
+    )
+
     # Aggregates
-    som_total_c_g_m2: float = Field(description="Total SOM carbon across all layers")
+    som_total_c_g_m2: float = Field(
+        description="Total SOM carbon, all layers (g C/m²; the kg C/ha pools ÷10)"
+    )
     theta_surface: float = Field(description="Top-layer water content (theta[0])")
 
 
@@ -248,6 +273,9 @@ class PatchLayoutResponse(BaseModel):
 
     patch_idx: int
     soil_profile_key: str
+    soil_name: str = Field(
+        description="The soil preset's display name, e.g. 'Loam - Temperate' (#629)"
+    )
     crop_key: str = Field(description="Current crop; empty after a per-patch harvest")
     climate_key: str
     area_fraction: float
@@ -297,13 +325,37 @@ class PatchDayResponse(BaseModel):
         " 0 sowing, 1 anthesis, 2 physiological maturity",
     )
     grain_g_m2: float
-    root_depth_cm: float = Field(description="Current root penetration depth (cm)")
+    root_depth_cm: float = Field(
+        description="Current root penetration depth (cm), capped at the crop's"
+        " maximum rooting depth and at the soil profile's total depth"
+    )
     lai: float = Field(description="Leaf area index (m²/m²)")
     soil_theta_surface: float = Field(description="Top-layer volumetric water content")
-    som_total_c_g_m2: float = Field(description="Total SOM carbon (g/m²)")
+    som_total_c_g_m2: float = Field(
+        description="Total SOM carbon, all layers (g C/m²; the kg C/ha pools ÷10)"
+    )
     water_stress: float = Field(
-        description="Plant water stress: transpiration supply/demand"
-        " (0=severe, 1=none)"
+        description="Growth water factor, not Ks: the running mean of daily"
+        " Ta/Tp over stress_memory_days times the VPD RUE factor (0=severe,"
+        " 1=none). Today's Ks is WaterStressComputed.stress in events."
+    )
+    growth_vs_potential: float | None = Field(
+        default=None,
+        description="Shoot biomass so far over the potential-production shadow"
+        " canopy's (water and nutrients unlimited; van Ittersum & Rabbinge 1997),"
+        " 0..1, 3 dp. None on a fallow patch or while potential biomass is 0",
+    )
+    root_zone_water_fraction: float = Field(
+        default=0.0,
+        description="Plant-available water over TAW in the root zone (FAO-56"
+        " Eq. 82), root depth floored at the top layer's thickness; uncapped"
+        " (above 1 when wetter than field capacity), 0.0 when TAW is 0, 3 dp",
+    )
+    depletion_fraction_p: float | None = Field(
+        default=None,
+        description="The crop's FAO-56 Table 22 depletion fraction p (RAW ="
+        " p x TAW); None on a fallow patch. Display only: no engine module"
+        " reads it",
     )
     soil_state: SoilStateResponse | None = Field(
         default=None, description="Full per-layer soil state for 3D view"
@@ -324,10 +376,18 @@ class DailySnapshot(BaseModel):
     patch_idx: int
     crop_stage: str = ""
     dev_stage: float = 0.0
+    root_depth_cm: float = Field(
+        default=0.0,
+        description="Root penetration depth (cm), as PatchDayResponse.root_depth_cm",
+    )
     lai: float = 0.0
     grain_g_m2: float = 0.0
     water_stress: float = 1.0
     soil_theta_surface: float = 0.0
+    root_zone_water_fraction: float = Field(
+        default=0.0,
+        description="That day's PatchDayResponse.root_zone_water_fraction (#669)",
+    )
     n_available_total: float = 0.0
     plant_n_nni: float = 1.0
     plant_n_stock_kg_ha: float = 0.0
@@ -389,12 +449,35 @@ class ActionRequest(BaseModel):
     params: dict = Field(default_factory=dict)
 
 
+class HarvestSettlement(BaseModel):
+    """One crop group settled by a harvest: the receipt line (#631, ADR-003)."""
+
+    crop_key: str
+    product: str = Field(description="Sold product, e.g. 'grain' or 'fruit'")
+    patch_indices: list[int]
+    area_ha: float = Field(description="Harvested area, ha")
+    dry_kg_ha: float = Field(description="Harvested dry mass, kg/ha")
+    dry_matter_fraction: float = Field(description="Dry mass / fresh mass, 0-1")
+    sold_kg_ha: float = Field(description="Sold (fresh) mass, kg/ha")
+    sold_kg: float = Field(description="Sold (fresh) mass over the area, kg")
+    quarter: int = Field(description="Calendar quarter of the sale, 1-4")
+    base_credits_per_kg: float
+    seasonal_multiplier: float
+    price_credits_per_kg: float = Field(description="base x multiplier, cr/kg")
+    revenue_credits: int = Field(description="Ledger revenue delta, credits")
+
+
 class ActionResponse(BaseModel):
     status: str
     action: str
     cost_credits: int
     balance_credits: int
     day_number: int
+    date: str = Field(default="", description="Session date after the action, ISO")
+    settlements: list[HarvestSettlement] = Field(
+        default_factory=list,
+        description="Harvest only: one entry per crop group settled (#631)",
+    )
     # Harvest-only settlement fields (0 for non-harvest actions).
     # grain_g_m2 is the harvested-organ dry mass: grain for cereals, fruit for
     # grape (#448).
@@ -432,12 +515,13 @@ class ForecastDayResponse(BaseModel):
     # older clients that only read weather fields backward-compatible.
     water_stress: float = Field(
         default=1.0,
-        description="Projected FAO-56 water-stress coefficient"
-        " (1.0 = none, 0.0 = severe)",
+        description="Projected Ta/Tp of the day, transpiration over its"
+        " potential (1.0 = none, 0.0 = severe)",
     )
     mineral_n_kg_ha: float = Field(
         default=0.0,
-        description="Projected root-zone mineral N (NO3 + NH4), kg/ha",
+        description="Projected root-zone mineral N (NO3 + NH4), kg/ha, from"
+        " the anchor day's engine fluxes",
     )
 
 
@@ -461,7 +545,9 @@ class PatchYieldReport(BaseModel):
     )
     yield_ratio: float = Field(description="Simulated / GYGA potential (0-1)")
     grade: str = Field(description="Letter grade A-F based on yield ratio")
-    som_total_c_g_m2: float
+    som_total_c_g_m2: float = Field(
+        description="Total SOM carbon, all layers (g C/m²; the kg C/ha pools ÷10)"
+    )
     theta_surface: float
     harvest_product: str = Field(
         default="grain", description="Sold product, e.g. 'grain' or 'fruit' (#448)"

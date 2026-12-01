@@ -100,7 +100,7 @@ A file is `{ "crops": { "<key>": { …cropParameters… } } }`.
 | `thermal_time.emergence_dd` | number | °C·day (GDD) | > 0 | *(required)* | Growing-degree-days from sowing to emergence. |
 | `thermal_time.flowering_dd` | number | °C·day (GDD) | > 0 | *(required)* | GDD from sowing to flowering. |
 | `thermal_time.maturity_dd` | number | °C·day (GDD) | > 0 | *(required)* | GDD from sowing to physiological maturity. |
-| `roots.max_depth_cm` | number | cm | > 0 (guidance: 30–300) | *(required)* | Maximum rooting depth. |
+| `roots.max_depth_cm` | number | cm | > 0 (guidance: 30–300) | *(required)* | Maximum rooting depth. The root front is also capped at the soil profile's total depth (DSSAT, APSIM). |
 | `roots.growth_rate_cm_per_day` | number | cm/day | > 0 (guidance: 0.5–4) | *(required)* | Downward root-front extension rate. |
 | `roots.distribution` | array[number] | fraction per layer | ≥ 3 items, each ≥ 0 | *(required)* | Relative root density by layer (top→bottom). |
 | `biomass.rue_g_per_mj` | number | g DM / MJ | > 0 (guidance: 1–4) | *(required)* | Radiation-use efficiency (biomass per MJ intercepted PAR). |
@@ -180,15 +180,14 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `grains_per_g_source` | number | grains·m⁻² per g·m⁻² | ≥ 0 | 0.0 | Grain number per unit peri-anthesis assimilate (0 = fixed-HI). |
 | `grain_set_window_gdd` | number | °C·day (GDD) | ≥ 0 | 200.0 | Peri-anthesis critical window for grain set. |
 | `grain_set_floor_frac` | number | fraction | 0–1 | 0.02 | Grain-set floor: `grain_number` ≥ `grains_per_g_source` × this × biomass at window start (grains initiated on pre-anthesis spike/ear structures). |
-| `potential_kernel_weight_mg` | number | mg | ≥ 0 (guidance: 20–300) | 40.0 | Potential single-kernel weight (CERES G2). |
+| `potential_kernel_weight_mg` | number | mg | ≥ 0 (guidance: 20–450) | 40.0 | Potential single-kernel weight; total grain sink = grain number × this (in CERES, `G3` × fill duration). |
 | `kernel_fill_rate_mg_per_grain_day` | number | mg/grain/day | ≥ 0 | 1.0 | Potential single-kernel daily fill rate. |
 | `hi_max` | number | fraction | 0–1 | 0.55 | Emergent-HI cap (cereal ceiling). |
 | `remobilization_fraction` | number | fraction/day | 0–1 | 0.0 | Daily stem biomass remobilised to grain. |
 | `leaf_remob_fraction` | number | fraction/day | 0–1 | 0.0 | Daily leaf pool remobilised to grain. |
 | `frost_threshold_c` | number | °C | guidance: −5–2 | 0.0 | Tmin below which frost damages LAI. |
 | `frost_damage_fraction` | number | fraction | 0–1 | 0.3 | LAI lost per frost event. |
-| `heat_damage_threshold_c` | number | °C | guidance: 30–40 | 35.0 | Tmax above which flowering heat reduces grain. |
-| `heat_grain_reduction_fraction` | number | fraction | 0–1 | 0.5 | Grain reduction per heat event at flowering. |
+| `heat_damage_threshold_c` | number | °C | guidance: 30–40 | 35.0 | Tmax above which a flowering or grain-fill day counts as heat exposure (`HeatDamageApplied`); no effect on growth. |
 | `waterlog_days_for_damage` | integer | days | ≥ 1 | 3 | Consecutive saturated days before LAI loss. |
 | `waterlog_lai_loss_fraction` | number | fraction | 0–1 | 0.15 | LAI lost per waterlogging-damage event. |
 
@@ -198,7 +197,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 
 | Field | Type | Unit | Range / enum | Default | Description |
 |---|---|---|---|---|---|
-| `max_depth_cm` | number | cm | ≥ 0 (guidance: 30–300) | 120.0 | Maximum rooting depth. |
+| `max_depth_cm` | number | cm | ≥ 0 (guidance: 30–300) | 120.0 | Maximum rooting depth. The root front is also capped at the soil profile's total depth (DSSAT, APSIM). |
 | `growth_rate_cm_per_day` | number | cm/day | ≥ 0 (guidance: 0.5–4) | 1.5 | Downward root-front extension rate. |
 | `distribution` | string | — | `exponential`, `uniform`, `taproot` | `exponential` | Root density profile shape. |
 

@@ -3,6 +3,9 @@
 crops:
   maize:
     name: "Maize (Zea mays)"
+    # Depletion fraction p for no stress, RAW = p * TAW (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Maize, Field (grain)".
+    depletion_fraction_p: 0.55
     # Tissue nutrient concentrations (kg nutrient / kg DM).
     # DSSAT CERES-Maize: whole-plant N 2.5-3.5%; P ~0.3%
     tissue_n_conc_kg_kg: 0.030
@@ -47,7 +50,6 @@ crops:
       frost_threshold_c: 0.0        # DSSAT: maize killed at 0C
       frost_damage_fraction: 0.4
       heat_damage_threshold_c: 35.0  # Hatfield & Prueger 2015
-      heat_grain_reduction_fraction: 0.5
       waterlog_days_for_damage: 3
       waterlog_lai_loss_fraction: 0.15
     climate_overrides:
@@ -68,6 +70,15 @@ crops:
           extinction_coefficient_k: 0.68  # maize vs-PAR k 0.6-0.7 (Lindquist 2005)
           temp_opt_c: 24.2        # Kenya posterior (AGRO-102)
           sla_m2_per_g: 0.013     # Kenya posterior (AGRO-102)
+          # #432: highland-hybrid kernel-weight potential, 290 x 96/69. Cooper
+          # (1979) J. Agric. Sci. 93:635-649: in Kenya at 1268-2250 m the kernel
+          # growth rate was constant and fill ran 69 -> 96 d after tasselling,
+          # so kernel weight rises with altitude. Cross-check: DSSAT CERES-Maize
+          # MZCER048.CUL KY0011 H614 (G3 10.15 mg/kernel/d, P5 623.6 degC d;
+          # DSGFT 170 degC d) gives ~470 mg at a 17 degC fill. Kenya-only:
+          # temperate hybrids show no cool-fill gain (Tollenaar & Bruulsema
+          # 1988, Can. J. Plant Sci. 68:935-940).
+          potential_kernel_weight_mg: 403.0
         phenology:
           flowering_gdd: 777.0    # Kenya posterior (AGRO-102)
           maturity_gdd: 1801.0    # Kenya posterior (AGRO-102)
@@ -91,6 +102,9 @@ crops:
 
   winter_wheat:
     name: "Winter Wheat (Triticum aestivum)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Winter Wheat".
+    depletion_fraction_p: 0.55
     # APSIM-Wheat: whole-plant N ~2.0-2.5%; P ~0.3%
     tissue_n_conc_kg_kg: 0.025
     tissue_p_conc_kg_kg: 0.003
@@ -99,6 +113,9 @@ crops:
     # Justes et al. (1994) Ann. Bot. 74:397-407.
     n_crit_a: 5.35
     n_crit_b: 0.442
+    # Law valid above 1.55 t/ha, constant N_ct = 4.4% below (Justes 1994);
+    # 5.35*1.55^-0.442 = 4.408%, so the flat value is the curve at 1.55 (#603).
+    n_crit_reference_biomass_t_ha: 1.55
     phenology:
       base_temperature_c: 0.0
       max_temperature_c: 30.0
@@ -142,7 +159,6 @@ crops:
       frost_threshold_c: -2.0       # Winter wheat tolerates mild frost
       frost_damage_fraction: 0.2
       heat_damage_threshold_c: 32.0  # C3 crop, sensitive to heat
-      heat_grain_reduction_fraction: 0.6
       waterlog_days_for_damage: 4    # Deeper roots, more tolerant
       waterlog_lai_loss_fraction: 0.1
     roots:
@@ -153,6 +169,9 @@ crops:
 
   spring_wheat:
     name: "Spring Wheat (Triticum aestivum)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Spring Wheat".
+    depletion_fraction_p: 0.55
     tissue_n_conc_kg_kg: 0.025
     tissue_p_conc_kg_kg: 0.003
     tissue_s_conc_kg_kg: 0.0018
@@ -160,6 +179,9 @@ crops:
     # Justes et al. (1994) Ann. Bot. 74:397-407.
     n_crit_a: 5.35
     n_crit_b: 0.442
+    # Law valid above 1.55 t/ha, constant N_ct = 4.4% below (Justes 1994);
+    # 5.35*1.55^-0.442 = 4.408%, so the flat value is the curve at 1.55 (#603).
+    n_crit_reference_biomass_t_ha: 1.55
     phenology:
       base_temperature_c: 0.0
       max_temperature_c: 30.0
@@ -194,7 +216,6 @@ crops:
       frost_threshold_c: -1.0       # Spring wheat less frost-hardy
       frost_damage_fraction: 0.25
       heat_damage_threshold_c: 32.0
-      heat_grain_reduction_fraction: 0.6
       waterlog_days_for_damage: 3
       waterlog_lai_loss_fraction: 0.12
     roots:
@@ -221,6 +242,11 @@ crops:
 
   rice:
     name: "Rice (Oryza sativa)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Rice". Footnote 4 says "0.20 of
+    # saturation", for paddy; this rice is rainfed on the free-draining bucket
+    # (#500, #658), so 0.20 of TAW applies, the only cited value.
+    depletion_fraction_p: 0.20
     # DSSAT CERES-Rice: whole-plant N ~2.0-2.5%; P ~0.25%
     tissue_n_conc_kg_kg: 0.022
     tissue_p_conc_kg_kg: 0.0025
@@ -258,7 +284,6 @@ crops:
       frost_threshold_c: 10.0      # Tropical crop, very frost-sensitive
       frost_damage_fraction: 0.5
       heat_damage_threshold_c: 38.0  # Adapted to heat
-      heat_grain_reduction_fraction: 0.4
       waterlog_days_for_damage: 7    # Paddy rice tolerates flooding
       waterlog_lai_loss_fraction: 0.05
     roots:
@@ -269,6 +294,9 @@ crops:
 
   sorghum:
     name: "Sorghum (Sorghum bicolor)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Sorghum, grain".
+    depletion_fraction_p: 0.55
     # DSSAT CERES-Sorghum: whole-plant N ~2.5%; P ~0.3%
     tissue_n_conc_kg_kg: 0.025
     tissue_p_conc_kg_kg: 0.003
@@ -305,7 +333,6 @@ crops:
       frost_threshold_c: 2.0       # Tropical C4, frost-sensitive
       frost_damage_fraction: 0.4
       heat_damage_threshold_c: 38.0  # Heat-adapted C4
-      heat_grain_reduction_fraction: 0.3
       waterlog_days_for_damage: 3
       waterlog_lai_loss_fraction: 0.15
     roots:
@@ -316,6 +343,9 @@ crops:
 
   soybean:
     name: "Soybean (Glycine max)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Soybeans".
+    depletion_fraction_p: 0.50
     n_fixation_credit_kg_ha: 60.0  # Peoples et al. (2009): 40-80 kg N/ha
     # Legumes: higher N from fixation, tissue N ~4-5%; P ~0.3%
     tissue_n_conc_kg_kg: 0.045
@@ -359,7 +389,6 @@ crops:
       frost_threshold_c: 0.0
       frost_damage_fraction: 0.35
       heat_damage_threshold_c: 35.0
-      heat_grain_reduction_fraction: 0.5
       waterlog_days_for_damage: 2    # Soybean sensitive to waterlogging
       waterlog_lai_loss_fraction: 0.2
     roots:
@@ -370,6 +399,10 @@ crops:
 
   grape:
     name: "Grape (Vitis vinifera)"
+    # Depletion fraction p for no stress (#660), display only:
+    # FAO-56 Table 22 (Allen et al. 1998), "Grapes, Wine": the preset is
+    # parameterised from wine cultivars ("Table or Raisin" is 0.35).
+    depletion_fraction_p: 0.45
     # Perennial vine: lower tissue N ~1.5-2.0%; P ~0.2%
     tissue_n_conc_kg_kg: 0.018
     tissue_p_conc_kg_kg: 0.002
@@ -389,6 +422,12 @@ crops:
       sla_m2_per_g: 0.015
       lai_max: 4.0
       senescence_rate_per_day: 0.005
+      # #623: MATURITY is fruit ripeness on a vine that still transpires:
+      # FAO-56 grapes (table/raisin, wine) end at Kc_end 0.45 (Table 12) and
+      # Kcb_end 0.40 (Table 17), above Kc_min 0.15-0.20 (Eq. 76), so green
+      # leaf outlives it. Analogy only: Table 12 footnote 18 (fruit- and
+      # nut-tree rows, not grapes) gives Kc_end as the value prior to leaf drop.
+      green_leaf_dies_at_maturity: false
       temp_base_c: 10.0
       temp_opt_c: 25.0         # Mediterranean optimum
       temp_max_c: 35.0
@@ -408,7 +447,6 @@ crops:
       frost_threshold_c: -5.0      # Dormant vines tolerate cold
       frost_damage_fraction: 0.2
       heat_damage_threshold_c: 38.0
-      heat_grain_reduction_fraction: 0.3
       waterlog_days_for_damage: 4
       waterlog_lai_loss_fraction: 0.1
     roots:
@@ -416,15 +454,26 @@ crops:
       growth_rate_cm_per_day: 0.8
       distribution: exponential
       root_allocation_fraction: 0.30   # perennial vine, high root investment
-    # Sold product (#448): grapes are sold fresh, so settlement converts the
-    # dry fruit pool to fresh mass, kg_sold = dry_kg / dry_matter_fraction.
-    # SOURCE: USDA FoodData Central, SR Legacy FDC 174683 (NDB 09132), "Grapes,
-    # red or green (European type, such as Thompson seedless), raw": water
-    # 80.54 g/100 g, so dry matter = 1 - 0.8054 = 0.1946. A food-composition
-    # database, NOT a primary viticulture source, and a TABLE cultivar
-    # (Thompson seedless, V. vinifera); no wine-grape entry exists there. Ripe
-    # wine grapes carry more sugar (20-24 Brix; Zhang & Keller 2017, J. Exp.
-    # Bot.), so this likely understates their dry matter fraction slightly.
+    # Sold product (#448, #506): grapes are sold fresh, so settlement converts
+    # the dry fruit pool to fresh mass, kg_sold = dry_kg / dry_matter_fraction.
+    # SOURCE, a wine-grape viticulture study (read pp. 86, 87, 89): García de
+    # Cortázar-Atauri, Brisson, Ollat, Jacquet & Payan 2009, J. Int. Sci. Vigne
+    # Vin 43(2):83-97 (OENO One, doi:10.20870/oeno-one.2009.43.2.801).
+    # Eq. (3), p. 89: Wc = -0.82 Cs + 94.40 (R² = 0.95), where Wc is berry
+    # water content in %, (FW - DW)/FW, and Cs is °Brix. The relation is
+    # independent of variety and year across the wine cultivars Syrah,
+    # Grenache N, Pinot noir and Chardonnay (p < 0.001).
+    # The paper defines harvest at 24 °Brix (p. 86), so
+    #   Wc = 94.40 - 0.82 × 24 = 74.72 %  ⇒  DMF = 1 - 0.7472 = 0.2528.
+    # Corroborated by Table 2, p. 87: maturity class MC8, 24.2 °Brix, 74.1 %
+    # water. APSIM NG implements the same line (ApsimX Grapevine.json,
+    # Berry.Brix after véraison = (0.944 - water fraction) / 0.0082).
+    # The fraction is a constant at commercial harvest, not maturity-linked:
+    # the engine has no berry sugar state, and under a flat per-kg-fresh price
+    # a ripeness-linked fraction would pay the player to pick unripe (#506).
+    # Cross-check only, not the basis: USDA FoodData Central FDC 174683
+    # (Thompson seedless, raw) gives 80.54 % water, which Eq. 3 places at
+    # 16.9 °Brix, a less ripe berry than a wine harvest.
     harvest_product:
       name: fruit
-      dry_matter_fraction: 0.1946
+      dry_matter_fraction: 0.2528

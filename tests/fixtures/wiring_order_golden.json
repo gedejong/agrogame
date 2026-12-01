@@ -1,7 +1,4 @@
 {
-  "AcidifyingFertilizerApplied": [
-    "ChemistryRuntime._on_acid_fert"
-  ],
   "BiomassAccumulated": [
     "MicronutrientRuntime._on_biomass",
     "FullSimulationOrchestrator._on_biomass_accumulated"
@@ -32,10 +29,12 @@
     "MicrobesRuntime._on_enzyme_produced"
   ],
   "GddAccumulated": [
-    "CanopyModule._on_gdd_accumulated"
+    "CanopyModule._on_gdd_accumulated",
+    "CanopyRuntime._on_potential_gdd"
   ],
   "Harvested": [
-    "CanopyModule._on_harvest"
+    "CanopyModule._on_harvest",
+    "CanopyRuntime._on_potential_harvest"
   ],
   "LimeApplied": [
     "ChemistryRuntime._on_lime"
@@ -51,17 +50,14 @@
     "EnvironmentalCache._on_microbe_fb",
     "AggregationRuntime._on_microbes_updated"
   ],
-  "NutrientLeached": [
-    "ChemistryRuntime._on_nutrient_leached"
-  ],
   "NutrientStressComputed": [
     "CanopyRuntime._on_nutrient_stress"
   ],
-  "PhosphorusFixationOccurred": [
-    "ChemistryRuntime._on_p_fix"
-  ],
   "PlantNUptakeComputed": [
     "PlantNitrogenRuntime._on_uptake"
+  ],
+  "ProtonLoadOccurred": [
+    "ChemistryRuntime._on_proton_load"
   ],
   "RedoxChanged": [
     "NitrogenRuntime._on_redox_changed",
@@ -97,7 +93,8 @@
     "EnvironmentalCache._on_soil_ph_updated"
   ],
   "StageChanged": [
-    "CanopyModule._on_stage_changed"
+    "CanopyModule._on_stage_changed",
+    "CanopyRuntime._on_potential_stage"
   ],
   "SubstrateReleased": [
     "MicrobialBiomassModule._on_substrate"

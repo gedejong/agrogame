@@ -14,18 +14,21 @@ key_events:
   - NutrientLeached
   - VolatilizationOccurred
   - MassFlowNSupplyComputed
+  - ProtonLoadOccurred
 primary_tests:
   - tests/test_soil_nitrogen.py
   - tests/test_nitrogen_volatilization_massflow.py
+  - tests/unit/test_proton_budget.py
   - tests/integration/test_realism.py
-related_adrs: [ADR-002, ADR-006, ADR-013]
+related_adrs: [ADR-002, ADR-006, ADR-013, ADR-020]
 ---
 
 Nitrogen module summary
 
 - Core: `NitrogenCycle` processes (mineralization, nitrification, denitrification, uptake)
 - Subscribes to water events to move NO3 with drainage
-- Emits: `MineralizationOccurred`, `NitrificationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached`, `MassFlowNSupplyComputed`
+- Emits: `MineralizationOccurred`, `NitrificationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached`, `MassFlowNSupplyComputed`, `ProtonLoadOccurred`
+- Proton budget (#492, ADR-020): each transformation adds its stoichiometric H+ per N to a per-layer budget, released at `DayTick(day_end)` as `ProtonLoadOccurred` (urea hydrolysis at application); soil chemistry turns it into pH through the buffer capacity. See `docs/soil.md`.
 
 Daily step inputs
 - temperature, plant demand, root fractions, optional per-layer pH
@@ -61,6 +64,19 @@ exposed as `NitrogenCycle.massflow_supply_kg_ha`; it debits nothing. Plant uptak
 `daily_step` is demand-driven and capped by the mineral N in each rooted layer
 (ADR-013), so the mass-flow figure says whether convection alone could meet the crop's
 demand or diffusion must contribute.
+
+### Uptake residual
+
+Roots cannot extract a layer's last mineral N (#694). Uptake stops at 0.25 mg/kg
+NO3-N and 0.5 mg/kg NH4-N, the CERES `XMIN` (DSSAT-CSM v4.8.6.0
+`MZ_NUPTAK.for:211-214`, shared by CERES-Sorghum and CROPGRO; Jones et al. 2003,
+Eur. J. Agron. 18:235-265). Per layer that is `0.25 × BD × depth_cm / 10` and
+`0.5 × BD × depth_cm / 10` kg N/ha, about 11–14 kg N/ha over a 1 m profile. A layer
+at or below its residual gives nothing, and its shortfall is not passed to other
+layers. Only uptake is floored: leaching, denitrification, nitrification and
+volatilisation can still take a layer below it, as in DSSAT. On unfertilised maize
+the profile now holds about 10 kg N/ha through the season instead of running to
+0.2–0.6 kg N/ha.
 
 ### Stress signal
 

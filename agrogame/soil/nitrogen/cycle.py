@@ -10,6 +10,7 @@ AGRO-17 acceptance criteria:
 - Denitrification under anaerobic (near-saturated) conditions
 - Mass-balance check within a small tolerance
 - Fertilizer additions (urea, ammonium nitrate)
+- Per-layer proton budget of the transformations above (#492, ADR-020)
 """
 
 from __future__ import annotations
@@ -29,18 +30,44 @@ from agrogame.params.memory import RuntimeMemory
 from agrogame.params.ports import SoilProfileView, WaterState
 
 
-from .constants import NH3_PKA, UREA_BAND_REFERENCE_PH
+from .constants import (
+    H_PER_N_AMMONIFICATION,
+    H_PER_N_DENITRIFICATION,
+    H_PER_N_NH4_UPTAKE,
+    H_PER_N_NITRIFICATION,
+    H_PER_N_NO3_UPTAKE,
+    H_PER_N_UREA_HYDROLYSIS,
+    H_PER_N_VOLATILIZATION,
+    N_KG_PER_KMOL,
+    NH3_PKA,
+    NH4_UPTAKE_RESIDUAL_MG_KG,
+    NO3_UPTAKE_RESIDUAL_MG_KG,
+    UREA_BAND_REFERENCE_PH,
+)
 from .events import (
     DenitrificationOccurred,
     MassFlowNSupplyComputed,
     MineralizationOccurred,
     NitrificationOccurred,
     NutrientLeached,
+    ProtonLoadOccurred,
     VolatilizationOccurred,
 )
 from .params import NitrogenRateParams
 from .state import SoilNitrogenState
 from .types import NitrogenFluxes
+
+
+def _kg_ha_per_mg_kg(profile: SoilProfileView | None, n_layers: int) -> list[float]:
+    """Each layer's kg N/ha per mg N/kg soil: BD x depth_cm / 10 (#694).
+
+    The inverse of DSSAT's ``KG2PPM = 10/(BD*DLAYR)`` (MZ_NUPTAK.for). Without
+    a profile it is 0, so a profile-less cycle (unit tests) has no uptake
+    residual and takes up N exactly as before.
+    """
+    if profile is None:
+        return [0.0] * n_layers
+    return [ly.bulk_density_g_cm3 * ly.depth_cm / 10.0 for ly in profile.layers]
 
 
 def _nh3_fraction(ph: float) -> float:
@@ -56,13 +83,21 @@ class NitrogenCycle(RuntimeMemory):
     """Nitrogen processes and event integration for the soil profile."""
 
     # Saved with the patch (#577): the cache and the per-layer SOM, O2 and
-    # mass-flow terms carried from one event or day to the next.
+    # mass-flow terms carried from one event or day to the next. The proton
+    # budget (#492) is empty at every step boundary, so it saves as zeros; it
+    # is declared so a save stays exact even if that invariant ever breaks.
     _MEMORY = (
         "_env",
         "_som_mineralized_n",
         "_aerobic_fraction_override",
         "_massflow_supply_by_layer",
+        "_pending_h_kmol_ha",
+        "_plant_uptake_kg_ha",
     )
+    # The mass-flow figure and the day's plant uptake are crop diagnostics and
+    # reset with the crop (a fallow would show them stale forever); the rest is
+    # soil-owned (#583).
+    _CROP_MEMORY = ("_massflow_supply_by_layer", "_plant_uptake_kg_ha")
 
     def __init__(
         self,
@@ -78,6 +113,11 @@ class NitrogenCycle(RuntimeMemory):
         self._water_state = water_state
         self._profile = profile
         self._params = params if params is not None else NitrogenRateParams()
+        # Mineral N per layer that roots cannot extract, kg N/ha, fixed by the
+        # profile (#694; the CERES residual concentrations in constants.py).
+        per_mg_kg = _kg_ha_per_mg_kg(profile, self._n_layers)
+        self._uptake_residual_no3 = [NO3_UPTAKE_RESIDUAL_MG_KG * m for m in per_mg_kg]
+        self._uptake_residual_nh4 = [NH4_UPTAKE_RESIDUAL_MG_KG * m for m in per_mg_kg]
 
         # Subscribe to water movement events
         event_bus.subscribe(WaterDrained, self._on_water_drained)
@@ -108,6 +148,15 @@ class NitrogenCycle(RuntimeMemory):
         # most recent TranspirationByLayer event (diagnostic only).
         self._massflow_supply_by_layer: list[float] = [0.0] * self._n_layers
 
+        # Per-layer signed H+ (kmol/ha) from today's N transformations (#492).
+        # Filled during the nutrients phase, released at DayTick(day_end) by
+        # NitrogenRuntime, so it is empty at every step boundary.
+        self._pending_h_kmol_ha: list[float] = [0.0] * self._n_layers
+
+        # Plant N taken up on the most recent day (kg/ha); the forecast holds
+        # it over its horizon as the uptake term (#689).
+        self._plant_uptake_kg_ha: float = 0.0
+
     # --- SOM net-mineralisation flux diagnostic (#365) ---------------------
     @property
     def som_mineralized_n_by_layer(self) -> list[float]:
@@ -131,6 +180,36 @@ class NitrogenCycle(RuntimeMemory):
     def som_mineralized_n_total(self) -> float:
         """Whole-profile net SOM→mineral-N flux from the most recent day (kg/ha)."""
         return sum(self._som_mineralized_n)
+
+    @property
+    def plant_uptake_kg_ha(self) -> float:
+        """Plant N uptake on the most recent day (kg/ha): ``PlantNUptakeComputed``."""
+        return self._plant_uptake_kg_ha
+
+    @property
+    def pending_proton_load_kmol_ha(self) -> list[float]:
+        """Per-layer H+ (kmol/ha) accrued but not yet released (#492)."""
+        return list(self._pending_h_kmol_ha)
+
+    def release_proton_budget(self) -> None:
+        """Emit the pending H+ as one ``ProtonLoadOccurred`` per layer, then clear.
+
+        Called at ``DayTick(day_end)``, after SOM ammonification has reached
+        this cycle through ``SOMDecomposed`` in the same nutrients phase, so a
+        day's budget is complete and nothing is carried to the next day.
+        Layers with a zero budget emit nothing.
+        """
+        pending = list(self._pending_h_kmol_ha)
+        self._pending_h_kmol_ha[:] = [0.0] * self._n_layers
+        for layer, h_kmol_ha in enumerate(pending):
+            if h_kmol_ha != 0.0:
+                self.event_bus.emit(
+                    ProtonLoadOccurred(layer=layer, h_kmol_ha=h_kmol_ha)
+                )
+
+    def _accrue_protons(self, layer: int, n_kg_ha: float, h_per_n: float) -> None:
+        """Add ``h_per_n`` mol H+ per mol of ``n_kg_ha`` N to the layer budget."""
+        self._pending_h_kmol_ha[layer] += h_per_n * n_kg_ha / N_KG_PER_KMOL
 
     @property
     def massflow_supply_kg_ha(self) -> float:
@@ -233,6 +312,9 @@ class NitrogenCycle(RuntimeMemory):
         if event.mineralized_n_kg_ha > 0:
             self.state.nh4[event.layer] += event.mineralized_n_kg_ha
             self._som_mineralized_n[event.layer] += event.mineralized_n_kg_ha
+            self._accrue_protons(
+                event.layer, event.mineralized_n_kg_ha, H_PER_N_AMMONIFICATION
+            )
 
     # --- Daily update ---------------------------------------------------
     def daily_step(
@@ -289,6 +371,7 @@ class NitrogenCycle(RuntimeMemory):
         volatilized = self._volatilize_surface(temp_factor, ph_by_layer[0])
 
         plant_uptake = self._take_up_plant(max(0.0, plant_demand_kg_ha), root_fractions)
+        self._plant_uptake_kg_ha = plant_uptake
 
         # Mass balance: inputs - outputs should match Δstorage
         after = self._total_n()
@@ -317,11 +400,22 @@ class NitrogenCycle(RuntimeMemory):
         that ``_volatilize_surface`` depletes at the urea-band rate; deeper
         placements are incorporated by definition and volatilize as native
         NH4.
+
+        Hydrolysis consumes one H+ per N (#492). It is released at once as a
+        ``ProtonLoadOccurred``: the application happens between steps, so
+        holding it for the next ``day_end`` would carry H+ across a step
+        boundary, a ``reset_crop`` or a save.
         """
         if 0 <= layer < self._n_layers and amount_kg_ha > 0.0:
             self.state.nh4[layer] += amount_kg_ha
             if layer == 0:
                 self.state.surface_fertilizer_nh4_kg_ha += amount_kg_ha
+            self.event_bus.emit(
+                ProtonLoadOccurred(
+                    layer=layer,
+                    h_kmol_ha=H_PER_N_UREA_HYDROLYSIS * amount_kg_ha / N_KG_PER_KMOL,
+                )
+            )
 
     def apply_ammonium_nitrate(self, layer: int, amount_kg_ha: float) -> None:
         """Add ammonium nitrate split 50/50 to NH4 and NO3 pools.
@@ -329,7 +423,9 @@ class NitrogenCycle(RuntimeMemory):
         An acid-forming salt: its NH4 does not raise the surface pH, so it
         volatilizes as native NH4 (1-3 % of the applied N in the field;
         Bouwman, Boumans & Batjes 2002) and does not join the exposed urea
-        pool. Rapid transformations at application are ignored.
+        pool. Rapid transformations at application are ignored. Dissolving
+        the salt releases no H+; its acidity arises later from nitrification
+        of the NH4 half (#492).
         """
         if 0 <= layer < self._n_layers and amount_kg_ha > 0.0:
             self.state.nh4[layer] += 0.5 * amount_kg_ha
@@ -449,6 +545,10 @@ class NitrogenCycle(RuntimeMemory):
             return 0.0
         self.state.organic_n[idx] -= delta
         self.state.nh4[idx] += delta
+        # Ammonification consumes one H+ per N (#492). Zero in the
+        # orchestrator, where SOM is authoritative and its ammonification
+        # enters through _on_som_decomposed instead (#351).
+        self._accrue_protons(idx, delta, H_PER_N_AMMONIFICATION)
         self.event_bus.emit(MineralizationOccurred(layer=idx, amount_kg_ha=delta))
         return delta
 
@@ -483,6 +583,7 @@ class NitrogenCycle(RuntimeMemory):
             return 0.0
         self._remove_nh4(idx, dn)
         self.state.no3[idx] += dn
+        self._accrue_protons(idx, dn, H_PER_N_NITRIFICATION)
         self.event_bus.emit(NitrificationOccurred(layer=idx, amount_kg_ha=dn))
         return dn
 
@@ -515,6 +616,7 @@ class NitrogenCycle(RuntimeMemory):
         if dd <= 0.0:
             return 0.0
         self.state.no3[idx] -= dd
+        self._accrue_protons(idx, dd, H_PER_N_DENITRIFICATION)
         self.event_bus.emit(DenitrificationOccurred(layer=idx, amount_kg_ha=dd))
         # N2O/N2 partitioning based on Eh
         # Ref: Firestone & Davidson 1989; Weier et al. 1993
@@ -561,6 +663,7 @@ class NitrogenCycle(RuntimeMemory):
         if loss <= 0.0:
             return 0.0
         self.state.nh4[0] -= loss
+        self._accrue_protons(0, loss, H_PER_N_VOLATILIZATION)
         self.event_bus.emit(VolatilizationOccurred(layer=0, amount_kg_ha=loss))
         return loss
 
@@ -584,6 +687,18 @@ class NitrogenCycle(RuntimeMemory):
         return taken
 
     def _take_up_plant(self, total_demand: float, root_fractions: list[float]) -> float:
+        """Take the day's plant N demand from the rooted layers (kg N/ha).
+
+        Each layer's share of the demand follows its normalised root fraction
+        and is met from NO3 first, then NH4 (ADR-013 decision point 3). A
+        layer gives up only the mineral N above its residual (#694): roots
+        cannot draw NO3-N below 0.25 mg/kg nor NH4-N below 0.5 mg/kg, the
+        CERES ``XMIN`` (DSSAT-CSM ``MZ_NUPTAK.for:211-214``). A shortfall is
+        not passed on to other layers. Only uptake is floored; leaching,
+        denitrification, nitrification and volatilisation are not, as in
+        DSSAT. A cycle built without a profile has no residual and takes up
+        N exactly as it did before #694.
+        """
         if total_demand <= 0.0:
             return 0.0
         s = sum(x for x in root_fractions if x > 0.0) or 1.0
@@ -593,11 +708,15 @@ class NitrogenCycle(RuntimeMemory):
         for i, want in enumerate(wants):
             if want <= 0.0:
                 continue
-            take_no3 = min(self.state.no3[i], want)
+            no3_above = max(0.0, self.state.no3[i] - self._uptake_residual_no3[i])
+            take_no3 = min(no3_above, want)
             self.state.no3[i] -= take_no3
             remaining = want - take_no3
             take_nh4 = 0.0
             if remaining > 0.0:
-                take_nh4 = self._remove_nh4(i, remaining)
+                nh4_above = max(0.0, self.state.nh4[i] - self._uptake_residual_nh4[i])
+                take_nh4 = self._remove_nh4(i, min(nh4_above, remaining))
+            self._accrue_protons(i, take_no3, H_PER_N_NO3_UPTAKE)
+            self._accrue_protons(i, take_nh4, H_PER_N_NH4_UPTAKE)
             taken += take_no3 + take_nh4
         return taken
