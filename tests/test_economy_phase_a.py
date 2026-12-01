@@ -631,7 +631,14 @@ def _check_receipt(body: dict, balance_before: int) -> dict:
     """The B2 identities every receipt must satisfy; returns the settlement."""
     assert len(body["settlements"]) == 1
     st = body["settlements"][0]
-    assert abs(st["sold_kg_ha"] - st["dry_kg_ha"] / st["dry_matter_fraction"]) < 0.1
+    # sold = dry / f, but the API rounds both fields to 0.1 independently, and
+    # sold is computed from the unrounded dry mass. With |e_s|, |e_d| <= 0.05:
+    # |sold_r - dry_r / f| = |e_s - e_d / f| <= 0.05 + 0.05 / f. That is 0.109
+    # for maize grain (f 0.845) and 0.248 for fresh grape fruit (f 0.2528), so
+    # a flat 0.1 cannot hold for fruit (#535 re-refinement, refiner's ruling).
+    f = st["dry_matter_fraction"]
+    rounding_bound = 0.05 + 0.05 / f
+    assert abs(st["sold_kg_ha"] - st["dry_kg_ha"] / f) <= rounding_bound + 1e-9
     assert abs(st["sold_kg"] - st["sold_kg_ha"] * st["area_ha"]) < 0.1
     assert abs(st["revenue_credits"] - st["sold_kg"] * st["price_credits_per_kg"]) < 1
     assert body["revenue_credits"] == st["revenue_credits"]

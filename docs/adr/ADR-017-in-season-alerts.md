@@ -64,7 +64,8 @@ Signals are the simulation's own state, never a proxy:
   Ta/Tp, actual over potential transpiration from supply and demand
   (`water_from_supply_demand`). It plays the role of the FAO-56 water-stress
   coefficient Ks (Allen et al. 1998, ch. 8), which FAO-56 itself derives from
-  root-zone depletion. N stress is the graded NNI-based
+  root-zone depletion. Since #535 it *is* FAO-56 Eq. 84 on the rooted zone
+  ([ADR-023](ADR-023-root-zone-water-uptake.md)). N stress is the graded NNI-based
   `NutrientStressComputed` payload for N (ADR-013).
 - The frost gate is `FROST_VULNERABLE_STAGES`, the constant
   `CanopyRuntime._check_frost_damage` itself uses. An alert therefore never

@@ -67,6 +67,7 @@ nav:
       - Climate Station Normals: adr/ADR-019-climate-station-normals.md
       - Soil pH Proton Budget: adr/ADR-020-soil-ph-proton-budget.md
       - Diorama Presentation: adr/ADR-022-diorama-presentation.md
+      - Root-zone Water Uptake: adr/ADR-023-root-zone-water-uptake.md
   - Validation: validation.md
   - Research: research-correctness.md
   - Configuration: configuration.md

@@ -865,6 +865,7 @@ class FullSimulationOrchestrator(RuntimeMemory):
             _evap_state=EtState(),
             _residue=ResidueState(cover_fraction=self.et.params.residue_cover_fraction),
             plant_present=not self._fallow,
+            depletion_fraction_p=self.roots.params.depletion_fraction_p,
         )
 
     def _make_som_runtime(self, profile_view: SoilProfileView) -> SOMRuntime:
