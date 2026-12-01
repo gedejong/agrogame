@@ -17,8 +17,9 @@ const DEFAULT_ID: int = 0
 
 ## Curated scenarios in display order. Every crop/climate/soil key below is a
 ## real preset key (data/crops/presets.yaml, data/climate/presets.yaml,
-## data/soils/presets.yaml). Only netherlands_temperate, kenya_highlands and
-## sahel_arid climates exist today, so the tested envelope spans those three.
+## data/soils/presets.yaml). Four climates exist today (netherlands_temperate,
+## kenya_highlands, sahel_arid and kenya_coast_lowland), so the tested envelope
+## spans those four.
 const SCENARIOS: Array = [
 	{
 		"label": "Netherlands maize (default)",
@@ -88,7 +89,9 @@ const SCENARIOS: Array = [
 		],
 	},
 	{
-		"label": "Kenya rice",
+		# Rain-fed, aerobic rice on the Kenyan coast (Malindi, FAO AEZ L3, sown
+		# 1-30 April); the engine has no paddy (ponding) model (#500).
+		"label": "Kenya coast rice (rain-fed)",
 		"fields":
 		[
 			{
@@ -98,7 +101,7 @@ const SCENARIOS: Array = [
 					{
 						"soil_profile_key": "clay_temperate",
 						"crop_key": "rice",
-						"climate_key": "kenya_highlands",
+						"climate_key": "kenya_coast_lowland",
 						"area_fraction": 1.0,
 					},
 				],
