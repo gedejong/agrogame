@@ -75,7 +75,9 @@ class WaterState(Protocol):
 class TranspirationExtractor(Protocol):
     """Capability to extract transpiration by root distribution.
 
-    Implemented by water models.
+    Implemented by water models: remove up to the given demand from layers
+    with a positive root fraction, reassigning a dry layer's share to wetter
+    rooted layers (compensatory uptake, #535, ADR-023).
     """
 
     def extract_transpiration_by_roots(
