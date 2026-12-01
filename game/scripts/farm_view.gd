@@ -20,8 +20,8 @@ const WIND_SCALE_MAX_MS := 8.0
 const WIND_MIN_STRENGTH := 0.05
 
 const LOAD_RETRY_MAX_S := 30.0  # the longest wait between layout-load retries (#564)
-const SOM_MAX_C_G_M2 := 5000.0
-const THETA_SATURATED := 0.45
+## FarmLayout's top texture classes in SoilFaceColour's column order (S, L, C).
+const TOP_COLUMNS: Array[String] = ["sandy", "organic", "clay"]
 const AVAILABLE_CROPS: Array[String] = ["maize", "spring_wheat", "sorghum", "rice", "grape"]
 ## Plants per tile as (rows across, plants per row). A tile is
 ## METERS_PER_TILE^2 = 4 m^2, so plants/tile / 4 = plants/m^2.
@@ -36,18 +36,6 @@ const CROP_GRID := {
 	"grape": Vector2i(2, 2),
 }
 
-## Action buttons and the exact params their handlers send, so the previewed
-## cost label matches the eventual ledger deduction (#318). Fertilize spans
-## several priced tiers (#349), so it carries no fixed params: the preview
-## resolves the cheapest tier at request time (see _preview_params_for) and its
-## button shows a "from" price, gating only when no tier is affordable.
-const _PREVIEW_ACTIONS: Array[Dictionary] = [
-	{"action": "irrigate", "label": "Irrigate", "params": {"amount_mm": 20}},
-	{"action": "fertilize", "label": "Fertilize", "params": {}, "variable_cost": true},
-	{"action": "tillage", "label": "Tillage", "params": {"intensity": 0.8}},
-	{"action": "lime", "label": "Lime", "params": {}, "variable_cost": true},
-]
-
 var _game_id: String = ""
 var _selected_tile := Vector2i(-1, -1)
 var _tile_meshes: Array[MeshInstance3D] = []
@@ -57,8 +45,11 @@ var _crop_sprites: Array[Array] = []
 var _crop_popup: CropPopup = null
 var _fertilizer_popup: PopupMenu = null
 var _lime_popup: LimePopup = null
-var _cutaway := SoilCutawayController.new()
+var _soil_panel := SoilPanelController.new()  # View Soil's Soil Analysis panel (#647)
 var _quick_status: QuickStatusCard = null
+var _previews: ActionPreviews = null
+var _active: ActiveField = null
+var _strip := FieldStrip.new()  # one card per field, top-centre (#602)
 var _stress_icons: StressIcons = null
 var _api_client: Node
 var _last_step_data: Dictionary = {}
@@ -70,10 +61,10 @@ var _wind_ms: float = 2.0
 var _wind_dir: Vector2 = Vector2(0.7, 0.7)
 var _debug_console: DebugConsole = null
 var _debug := FarmViewDebug.new()
-## Per-patch history: keyed by patch_idx, each an Array[Dictionary].
+## Per-patch history: keyed by FarmLayout.patch_key, each an Array[Dictionary].
 ## Capped at FarmViewHistory.MAX_HISTORY_DAYS. Cleared on season reset.
 var _daily_history: Dictionary = {}
-var _layout: Array = []  # field_1's patches as laid out on the tiles (#516)
+var _layout: Array = []  # every field, [{field_id, patches}], as laid out (#516, #600)
 ## Scene changer and title-return delay, swappable so tests can observe them.
 var _change_scene: Callable
 var _title_delay_s: float = 2.0
@@ -101,6 +92,7 @@ var _load_retry_s: float = 1.0  # the first layout-load retry's delay; doubles p
 @onready var next_day_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/NextDayButton
 @onready var ff7_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FastForward7
 @onready var ff_all_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FastForwardAll
+@onready var active_field_label: Label = $UILayer/BottomBar/BottomVBox/ActionBar/ActiveFieldLabel
 @onready var irrigate_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/IrrigateButton
 @onready var fertilize_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FertilizeButton
 @onready var tillage_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/TillageButton
@@ -109,6 +101,7 @@ var _load_retry_s: float = 1.0  # the first layout-load retry's delay; doubles p
 @onready var harvest_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/HarvestButton
 @onready var soil_view_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/SoilViewButton
 @onready var forecast_panel: VBoxContainer = $UILayer/ForecastPanel
+@onready var _slab := DioramaSlab.new()  # the soil under the fields' cut edges (#646)
 
 
 func _ready() -> void:
@@ -128,12 +121,27 @@ func _ready() -> void:
 	plant_btn.pressed.connect(_on_plant_pressed)
 	harvest_btn.pressed.connect(_on_harvest_pressed)
 	soil_view_btn.pressed.connect(_on_soil_view)
+	_previews = ActionPreviews.new(
+		_api_client,
+		{
+			"irrigate": irrigate_btn,
+			"fertilize": fertilize_btn,
+			"tillage": tillage_btn,
+			"lime": lime_btn,
+		},
+		func(balance: int) -> void: _balance_credits = balance,
+		func() -> bool: return _bar_held,
+	)
+	_active = ActiveField.new(active_field_label, _api_client, _on_forecast_received)
+	_strip.field_pressed.connect(_on_field_card)
+	$UILayer.add_child(_strip)
 	_setup_crop_popup()
 	_setup_fertilizer_popup()
 	_setup_lime_popup()
 	_apply_ui_theme()
 	_build_tile_grid()
-	_apply_layout(ScenarioCatalog.default_patches())
+	add_child(_slab)
+	_apply_layout(ScenarioCatalog.default_fields())
 	_stress_icons = StressIcons.new()
 	add_child(_stress_icons)
 	# Debug console: toggle with backtick (`)
@@ -149,8 +157,7 @@ func _ready() -> void:
 	status_label.text = "3D view \u2014 click tile to select"
 	if not _game_id.is_empty():
 		_load_layout()
-	var debug_auto: bool = ProjectSettings.get_setting("agrogame/debug/auto_cutaway", false)
-	if debug_auto:
+	if ProjectSettings.get_setting("agrogame/debug/auto_soil_view", false):
 		_start_debug_driver()
 
 
@@ -190,10 +197,18 @@ func _build_tile_grid() -> void:
 	_tile_data.append_array(grid["tile_data"])
 
 
-func _apply_layout(patches: Array) -> void:
-	## Lay field_1's patches out as column bands, textured by soil (#516).
-	_layout = patches
-	FarmLayout.assign_tiles(patches, _tile_data, _tile_materials, GRID_COLS)
+func _apply_layout(fields: Array) -> void:
+	## Lay every field out as a row band of its patches' column bands, textured
+	## by soil (#516), with FarmLayout.FIELD_GAP between fields (#600).
+	_layout = fields
+	_active.reset(fields)
+	FarmLayout.assign_fields(fields, _tile_data, _tile_materials, Vector2i(GRID_COLS, GRID_ROWS))
+	var row_z := FarmLayout.row_z(fields.size(), GRID_ROWS, TILE_SIZE)
+	for i in range(_tile_data.size()):
+		_tile_meshes[i].position.z = row_z[_tile_data[i]["row"]]
+		(_crop_sprites[i][0] as Node3D).position = _tile_meshes[i].position
+	_slab.lay_out(fields, _tile_data, _tile_meshes)
+	_strip.lay_out(fields, _tile_data, _active.id)
 
 
 func _load_layout() -> void:
@@ -203,7 +218,8 @@ func _load_layout() -> void:
 
 
 func _on_game_loaded(success: bool, data: Dictionary) -> void:
-	var patches: Array = FarmLayout.patches_from_game(data)
+	var fields: Array = FarmLayout.fields_from_game(data)
+	var unfit := FarmLayout.layout_error(fields, Vector2i(GRID_COLS, GRID_ROWS))
 	if data.get("not_found", false):
 		# Backend lost the game (e.g. restarted): never substitute a default (#516).
 		status_label.text = "Game not found, returning to title"
@@ -211,18 +227,31 @@ func _on_game_loaded(success: bool, data: Dictionary) -> void:
 		GameState.game_id = ""
 		var title := "res://scenes/main.tscn"
 		get_tree().create_timer(_title_delay_s).timeout.connect(_change_scene.bind(title))
-	elif not success or patches.is_empty():
+	elif not success or fields.is_empty():
 		# The bar stays held (#516), so retry on our own, backing off (#564).
 		var delay: float = minf(_load_retry_s * pow(2.0, _load_failures), LOAD_RETRY_MAX_S)
 		_load_failures += 1
 		status_label.text = "Error: could not load game %s, retrying in %.0f s" % [_game_id, delay]
 		get_tree().create_timer(delay).timeout.connect(_load_layout)
+	elif not unfit.is_empty():
+		# Showing part of the farm would hide a field, so the bar stays held (#600).
+		status_label.text = "Error: game %s does not fit the map: %s" % [_game_id, unfit]
 	else:
 		if _load_failures > 0:  # replace the retry notice
 			status_label.text = "Game %s loaded" % _game_id
 		_load_failures = 0
-		_apply_layout(patches)
+		_apply_layout(fields)
+		_take_crops(data.get("fields", {}))  # tiles start bare; the scenario is sown (#685)
+		_show_balance(data.get("balance_credits", -1))
 		_set_buttons_disabled(false)
+
+
+## The loaded game's balance, in place of the scene's "—" (#582); -1 when unknown.
+func _show_balance(balance: int) -> void:
+	if balance < 0:
+		return
+	_balance_credits = balance
+	credits_label.text = "%d" % balance
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -233,8 +262,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and ke.keycode == KEY_ESCAPE:
-			_cutaway.hide_cutaway(_tile_meshes, _crop_sprites, _update_crop_visuals)
-			_deselect()
+			_deselect()  # also closes the Soil Analysis panel
 		elif ke.pressed and ke.keycode == KEY_QUOTELEFT:
 			_debug_console.toggle()
 
@@ -258,49 +286,94 @@ func _handle_click(screen_pos: Vector2) -> void:
 
 
 func _select_tile(col: int, row: int) -> void:
-	_deselect()
+	_deselect(true)
 	_selected_tile = Vector2i(col, row)
 	var idx := row * GRID_COLS + col
 	_tile_materials[idx].set_shader_parameter("selected", 1.0)
 	var data: Dictionary = _tile_data[idx]
+	_activate(data["field_id"])
 	var crop_key: String = data.get("crop_key", "")
 	var crop_info := " | %s" % crop_key if not crop_key.is_empty() else ""
 	status_label.text = (
-		"[%d,%d] %s%s | SOM %.0f | θ %.2f"
+		"[%d,%d] %s%s | SOM %s %s | θ %.2f"
 		% [
 			col,
 			row,
-			data["soil_type"],
+			FarmLayout.soil_label(data),
 			crop_info,
-			data.get("som_total_c_g_m2", 0.0),
+			_som_text(data.get("som_total_c_g_m2", 0.0)),
+			UiTheme.carbon_label(),
 			data.get("theta_surface", 0.0),
 		]
 	)
-	var soil_type: String = data.get("soil_type", "")
 	# Show Quick Status card instead of full sparkline panel
-	_show_quick_status(data, soil_type)
+	_show_quick_status(data, FarmLayout.soil_label(data))
 	_update_harvest_button()
+	if _soil_panel.is_open():  # the open panel follows the selection (#647)
+		_show_soil_panel()
 
 
-func _deselect() -> void:
+func _activate(field_id: String) -> void:
+	## Selecting a tile makes its field the active one; on a change, the forecast
+	## and the cost previews are re-asked for it (#601). Esc keeps it.
+	if _active.select(field_id) and not _game_id.is_empty():
+		_active.request_forecast(_game_id)
+		_refresh_action_costs()
+	_strip.highlight(_active.id)  # a reselect re-presses a card the click released
+
+
+## A field card makes its field active through the tile path (#602). A selected
+## tile of another field is let go, so Plant and Harvest, which act on the
+## selected tile's field, never act on a field the action bar does not name.
+func _on_field_card(field_id: String) -> void:
+	if _selected_tile.x >= 0 and _selected_field() != field_id:
+		_deselect()
+	_activate(field_id)
+
+
+## SOM carbon (API g C/m²) in the display unit, thousands separated: "7,345".
+static func _som_text(som_g_m2: float) -> String:
+	var digits := str(roundi(UiTheme.to_display_mass_from_gm2(som_g_m2)))
+	var out := ""
+	for i in range(digits.length()):
+		if i > 0 and (digits.length() - i) % 3 == 0:
+			out += ","
+		out += digits[i]
+	return out
+
+
+## Clear the selection and its panels; a new one keeps Soil Analysis open (#647).
+func _deselect(keep_soil_panel: bool = false) -> void:
 	if _selected_tile.x >= 0:
 		var idx := _selected_tile.y * GRID_COLS + _selected_tile.x
 		_tile_materials[idx].set_shader_parameter("selected", 0.0)
 	_selected_tile = Vector2i(-1, -1)
 	_hide_quick_status()
-	_cutaway.hide_tile_info()
+	_soil_panel.hide_tile_info()
+	if not keep_soil_panel:
+		_soil_panel.hide_nutrient_panel()
 	_update_harvest_button()
 
 
 func _show_quick_status(tile_data: Dictionary, soil_type: String) -> void:
 	_hide_quick_status()
 	_quick_status = QuickStatusCard.new()
-	_quick_status.position = Vector2(16, 40)
-	_quick_status.size = Vector2(180, 0)
+	_quick_status.position = QuickStatusCard.ORIGIN
 	_quick_status.show_status(tile_data, soil_type)
 	_quick_status.history_requested.connect(_on_quick_status_history)
 	_quick_status.soil_view_requested.connect(_on_soil_view)
 	$UILayer.add_child(_quick_status)
+
+
+## Rebuild the field strip and the selected tile's card from the tiles' current
+## data, so neither outlives a crop or status change from a step, action reply
+## or reconcile (#582, #602).
+func _refresh_cards() -> void:
+	_strip.refresh(_tile_data)
+	if _selected_tile.x < 0:
+		return
+	var data: Dictionary = _tile_data[_selected_tile.y * GRID_COLS + _selected_tile.x]
+	_show_quick_status(data, FarmLayout.soil_label(data))
 
 
 func _hide_quick_status() -> void:
@@ -314,16 +387,23 @@ func _on_quick_status_history() -> void:
 		return
 	var idx := _selected_tile.y * GRID_COLS + _selected_tile.x
 	var data: Dictionary = _tile_data[idx]
-	var history: Array = _daily_history.get(data.get("patch_idx", 0), [])
-	_cutaway.show_tile_info(data.get("soil_type", ""), data.get("crop_key", ""), history, $UILayer)
+	var history: Array = _daily_history.get(FarmLayout.tile_key(data), [])
+	var soil := FarmLayout.soil_label(data)
+	_soil_panel.show_tile_info(
+		soil, data.get("crop_key", ""), history, $UILayer, QuickStatusCard.history_position()
+	)
 
 
 func _update_tile_shader(idx: int) -> void:
+	# The top is the face's top band: one colour for both (#680). Before the
+	# first payload with a profile, the texture shows as it is.
 	var data: Dictionary = _tile_data[idx]
-	var som_frac: float = clampf(data.get("som_total_c_g_m2", 0.0) / SOM_MAX_C_G_M2, 0.0, 1.0)
-	var moisture_frac: float = clampf(data.get("theta_surface", 0.0) / THETA_SATURATED, 0.0, 1.0)
-	_tile_materials[idx].set_shader_parameter("som_frac", som_frac)
-	_tile_materials[idx].set_shader_parameter("moisture_frac", moisture_frac)
+	if not data.has("surface_albedo"):
+		return
+	var col := maxi(TOP_COLUMNS.find(data.get("soil_type", "organic")), 0)
+	var gain := SoilFaceColour.top_gain(data["surface_albedo"], col)
+	_tile_materials[idx].set_shader_parameter("colour_gain", gain)
+	_tile_materials[idx].set_shader_parameter("saturation", data.get("surface_saturation", 0.0))
 
 
 func _update_crop_visuals(idx: int) -> void:
@@ -448,76 +528,17 @@ func _on_step_complete(success: bool, data: Dictionary) -> void:
 		return
 	_last_step_data = data
 	_apply_day_result(data)
-	_api_client.get_forecast(_game_id, FarmLayout.FIELD_ID, _on_forecast_received)
+	_active.request_forecast(_game_id)
 	_refresh_action_costs()
-	if _cutaway.is_active() and _selected_tile.x >= 0:
-		_show_soil_cutaway()
+	if _soil_panel.is_open() and _selected_tile.x >= 0:
+		_show_soil_panel()
 
 
 func _refresh_action_costs() -> void:
 	## Preview each fixed-cost action so buttons show cost + block if unaffordable.
 	if _game_id.is_empty():
 		return
-	_preview_action_at(0)
-
-
-func _preview_action_at(i: int) -> void:
-	if i < 0 or i >= _PREVIEW_ACTIONS.size():
-		return
-	var spec: Dictionary = _PREVIEW_ACTIONS[i]
-	_api_client.preview_action(
-		_game_id,
-		FarmLayout.FIELD_ID,
-		spec["action"],
-		_preview_params_for(spec),
-		func(success: bool, data: Dictionary) -> void: _on_preview_cost(success, data, i)
-	)
-
-
-func _preview_params_for(spec: Dictionary) -> Dictionary:
-	## Fertilize has no fixed tier: preview (and gate on) the cheapest option so
-	## the button only blocks when no tier is affordable (#349 review).
-	if spec["action"] == "fertilize":
-		return FertilizerPicker.params_for(FertilizerPicker.cheapest_option_id())
-	if spec["action"] == "lime":
-		return LimePicker.params_for(LimePicker.cheapest_option_id())
-	return spec["params"]
-
-
-func _on_preview_cost(success: bool, data: Dictionary, i: int) -> void:
-	if success:
-		_apply_cost_to_button(i, data)
-	# Chain the next preview (one shared HTTPRequest handles them sequentially).
-	_preview_action_at(i + 1)
-
-
-func _apply_cost_to_button(i: int, data: Dictionary) -> void:
-	var spec: Dictionary = _PREVIEW_ACTIONS[i]
-	var btn: Button = _action_button_for(spec["action"])
-	if btn == null:
-		return
-	var cost: int = data.get("cost_credits", 0)
-	var balance: int = data.get("balance_credits", 0)
-	var affordable: bool = data.get("affordable", true)
-	_balance_credits = balance
-	var variable_cost: bool = spec.get("variable_cost", false)
-	btn.text = ActionCost.format_button_label(spec["label"], cost, variable_cost)
-	btn.tooltip_text = ActionCost.tooltip_text(spec["action"], cost, balance)
-	btn.disabled = not affordable or _bar_held
-
-
-func _action_button_for(action: String) -> Button:
-	match action:
-		"irrigate":
-			return irrigate_btn
-		"fertilize":
-			return fertilize_btn
-		"tillage":
-			return tillage_btn
-		"lime":
-			return lime_btn
-		_:
-			return null
+	_previews.refresh(_game_id, _active.id)
 
 
 func _on_weather_clicked(event: InputEvent) -> void:
@@ -580,45 +601,55 @@ func _apply_day_result(data: Dictionary) -> void:
 
 	var snapshots: Array = data.get("daily_snapshots", [])
 	FarmViewHistory.append_snapshots(snapshots, _daily_history, _layout)
+	CropStatus.tally_step(snapshots, _tile_data)
 
 	var patches: Dictionary = data.get("patches", {})
 	if ProjectSettings.get_setting("agrogame/debug/stress_events", false):
 		FarmViewDebug.inject_debug_stress_events(patches)
+	FarmTiles.latch_step_damage(snapshots, patches)
 	_apply_patch_data(patches, not snapshots.is_empty())
 
 
 func _apply_patch_data(patches: Dictionary, skip_history: bool = false) -> void:
-	for field_key: String in patches:
-		var patch_list: Array = patches[field_key]
+	for field_id: String in patches:
+		var patch_list: Array = patches[field_id]
 		for patch_idx in range(patch_list.size()):
 			var patch: Dictionary = patch_list[patch_idx]
-			# Accumulate per-patch history (skip when daily_snapshots covered it)
-			if not skip_history:
-				FarmViewHistory.append_patch(patch, patch_idx, _daily_history)
 			# Tile writes live in FarmTiles (#546); refreshes stay here, tile order.
-			for i: int in FarmTiles.write_patch(patch, patch_idx, _tile_data):
+			var written := FarmTiles.write_patch(patch, field_id, patch_idx, _tile_data)
+			# History for a laid-out patch (skip when daily_snapshots covered it)
+			if not skip_history and not written.is_empty():
+				FarmViewHistory.append_patch(patch, field_id, patch_idx, _daily_history)
+			for i: int in written:
 				_update_tile_shader(i)
 				_update_crop_visuals(i)
+	_slab.update(patches)
 	# Update stress icons from patch events
 	if _stress_icons:
 		_stress_icons.update_from_patches(patches, _tile_data, _tile_meshes)
 	if _selected_tile.x >= 0:
 		var idx := _selected_tile.y * GRID_COLS + _selected_tile.x
-		var history: Array = _daily_history.get(_tile_data[idx]["patch_idx"], [])
-		_cutaway.update_tile_info(history)
+		_soil_panel.update_tile_info(_daily_history.get(FarmLayout.tile_key(_tile_data[idx]), []))
 	# Crop stage may have changed (e.g. reached maturity or was cleared).
 	_update_harvest_button()
+	_refresh_cards()
 
 
 ## Every /action goes out here, holding the bar until its reply, and for all
 ## but Harvest the step that reply triggers, has been applied (#534).
-func _send_action(action: String, params: Dictionary, on_reply: Callable) -> void:
+func _send_action(field_id: String, action: String, params: Dictionary, on_reply: Callable) -> void:
 	_set_buttons_disabled(true)
-	_api_client.execute_action(_game_id, FarmLayout.FIELD_ID, action, params, on_reply)
+	_api_client.execute_action(_game_id, field_id, action, params, on_reply)
+
+
+## Irrigate, Fertilize, Tillage and Lime act on the whole active field (#601).
+## Plant and Harvest name the selected tile's, which is the active one.
+func _send_field_action(action: String, params: Dictionary) -> void:
+	_send_action(_active.id, action, params, _on_action_complete.bind(_active.id))
 
 
 func _on_irrigate() -> void:
-	_ensure_game(func() -> void: _send_action("irrigate", {"amount_mm": 20}, _on_action_complete))
+	_ensure_game(func() -> void: _send_field_action("irrigate", {"amount_mm": 20}))
 
 
 func _setup_fertilizer_popup() -> void:
@@ -669,7 +700,7 @@ func _on_fertilizer_selected(option_id: int) -> void:
 			status_label.text = (
 				"Applying %s %d %s — est. %d credits" % [display_name, int(amount), unit, cost]
 			)
-			_send_action("fertilize", params, _on_action_complete)
+			_send_field_action("fertilize", params)
 	)
 
 
@@ -693,12 +724,12 @@ func _on_lime_selected(amount_kg_ha: float, cost: int) -> void:
 			status_label.text = (
 				"Applying lime %.1f t/ha — est. %d credits" % [amount_kg_ha / 1000.0, cost]
 			)
-			_send_action("lime", params, _on_action_complete)
+			_send_field_action("lime", params)
 	)
 
 
 func _on_tillage() -> void:
-	_ensure_game(func() -> void: _send_action("tillage", {"intensity": 0.8}, _on_action_complete))
+	_ensure_game(func() -> void: _send_field_action("tillage", {"intensity": 0.8}))
 
 
 func _on_harvest_pressed() -> void:
@@ -707,13 +738,15 @@ func _on_harvest_pressed() -> void:
 		return
 	var idx := _selected_tile.y * GRID_COLS + _selected_tile.x
 	var crop_key: String = _tile_data[idx].get("crop_key", "")
+	var field_id := _selected_field()
 	var patch_idx: int = _tile_data[idx]["patch_idx"]
-	var on_reply := _on_harvest_complete.bind(crop_key, patch_idx)
-	_ensure_game(func() -> void: _send_action("harvest", {"patch_idx": patch_idx}, on_reply))
+	var on_reply := _on_harvest_complete.bind(crop_key, field_id, patch_idx)
+	var params := {"patch_idx": patch_idx}
+	_ensure_game(func() -> void: _send_action(field_id, "harvest", params, on_reply))
 
 
 func _on_harvest_complete(
-	success: bool, data: Dictionary, crop_key: String, patch_idx: int
+	success: bool, data: Dictionary, crop_key: String, field_id: String, patch_idx: int
 ) -> void:
 	_set_buttons_disabled(false)
 	if not success:
@@ -721,36 +754,28 @@ func _on_harvest_complete(
 		return
 	var cost: int = data.get("cost_credits", 0)
 	credits_label.text = "%d" % data.get("balance_credits", 0)
+	var where := ActiveField.display_name(field_id)
 	# Backend really settled + cleared the crop, so this clear survives /step.
-	for i in range(_tile_data.size()):
-		if _tile_data[i]["patch_idx"] == patch_idx:
-			_tile_data[i]["crop_key"] = ""
-			_tile_data[i]["crop_stage"] = 0
-			_tile_data[i]["lai"] = 0.0
-			_tile_data[i]["grain_g_m2"] = 0.0
-			_update_crop_visuals(i)
-	# Yield + P&L come straight from the harvest action's settlement response.
-	var grain_g_m2: float = data.get("grain_g_m2", 0.0)
+	var cleared := FarmTiles.clear_crop(field_id, patch_idx, _tile_data)
+	_stress_icons.clear_tiles(cleared)
+	for i: int in cleared:
+		_update_crop_visuals(i)
+	_refresh_cards()
+	# The receipt carries the yield and price; the line keeps the net and farm profit.
+	var net: int = int(data.get("revenue_credits", 0)) - cost
 	status_label.text = (
-		"Harvested %s: %.0f g/m² grain (cost %d credits) — revenue %d | profit %d credits"
+		"Harvested %s %s on %s: net %d (revenue %d) | farm profit %d credits"
 		% [
 			crop_key,
-			grain_g_m2,
-			cost,
+			data.get("harvest_product", ""),
+			where,
+			net,
 			int(data.get("revenue_credits", 0)),
 			int(data.get("profit_credits", 0)),
 		]
 	)
+	HarvestReceipt.show_in($UILayer, data, field_id)
 	_update_harvest_button()
-	# The action response is authoritative for P&L; fetch the season report only
-	# to confirm the fuller breakdown is available and note the gap if it is not.
-	_api_client.get_report(_game_id, _on_harvest_report_received)
-
-
-func _on_harvest_report_received(success: bool, _data: Dictionary) -> void:
-	# Report failure (e.g. mid-season 400) just notes the gap; P&L already shown.
-	if not success:
-		status_label.text += " (detailed report unavailable)"
 
 
 func _setup_crop_popup() -> void:
@@ -764,7 +789,7 @@ func _on_plant_pressed() -> void:
 	if _selected_tile.x < 0:
 		status_label.text = "Select a tile first to plant"
 		return
-	_crop_popup.refresh_costs(_api_client, _game_id, FarmLayout.FIELD_ID, _plant_params)
+	_crop_popup.refresh_costs(_api_client, _game_id, _selected_field(), _plant_params)
 	var btn_rect := plant_btn.get_global_rect()
 	_crop_popup.position = Vector2i(int(btn_rect.position.x), int(btn_rect.end.y))
 	_crop_popup.popup()
@@ -777,34 +802,42 @@ func _plant_params(crop_key: String) -> Dictionary:
 	return {"crop_key": crop_key, "patch_idx": _tile_data[idx]["patch_idx"]}
 
 
+func _selected_field() -> String:
+	## The field of the selected tile, which Plant and Harvest act on (#600).
+	return _tile_data[_selected_tile.y * GRID_COLS + _selected_tile.x]["field_id"]
+
+
 func _on_crop_selected(id: int) -> void:
 	if id < 0 or id >= AVAILABLE_CROPS.size():
 		return
 	var crop_key: String = AVAILABLE_CROPS[id]
 	var params := _plant_params(crop_key)
-	var patch_idx: int = params["patch_idx"]
-	var on_reply := _on_plant_complete.bind(crop_key, patch_idx)
-	_ensure_game(func() -> void: _send_action("plant", params, on_reply))
+	var field_id := _selected_field()
+	var on_reply := _on_plant_complete.bind(crop_key, field_id, params["patch_idx"])
+	_ensure_game(func() -> void: _send_action(field_id, "plant", params, on_reply))
 
 
-func _on_plant_complete(success: bool, data: Dictionary, crop_key: String, patch_idx: int) -> void:
+func _on_plant_complete(
+	success: bool, data: Dictionary, crop_key: String, field_id: String, patch_idx: int
+) -> void:
 	if not success:
 		_set_buttons_disabled(false)
 		_reconcile("Plant failed")
 		return
 	var cost: int = data.get("cost_credits", 0)
 	credits_label.text = "%d" % data.get("balance_credits", 0)
-	for i in range(_tile_data.size()):
-		if _tile_data[i]["patch_idx"] == patch_idx:
-			_tile_data[i]["crop_key"] = crop_key
-			_tile_data[i]["crop_stage"] = 1
-			_tile_data[i]["lai"] = 0.0
-			_update_crop_visuals(i)
-	status_label.text = "Planted %s — %d credits" % [crop_key, cost]
+	var sown := FarmTiles.sow_crop(crop_key, field_id, patch_idx, _tile_data)
+	_stress_icons.clear_tiles(sown)
+	for i: int in sown:
+		_update_crop_visuals(i)
+	_refresh_cards()
+	status_label.text = (
+		"Planted %s on %s — %d credits" % [crop_key, ActiveField.display_name(field_id), cost]
+	)
 	_step_days(1)
 
 
-func _on_action_complete(success: bool, data: Dictionary) -> void:
+func _on_action_complete(success: bool, data: Dictionary, field_id: String) -> void:
 	if not success:
 		_set_buttons_disabled(false)
 		_reconcile("Action failed")
@@ -812,7 +845,7 @@ func _on_action_complete(success: bool, data: Dictionary) -> void:
 	var action: String = data.get("action", "")
 	var cost: int = data.get("cost_credits", 0)
 	credits_label.text = "Credits: %d" % data.get("balance_credits", 0)
-	status_label.text = "%s — %d credits" % [action, cost]
+	status_label.text = "%s on %s — %d credits" % [action, ActiveField.display_name(field_id), cost]
 	_step_days(1)
 
 
@@ -829,10 +862,18 @@ func _on_reconciled(ok: bool, data: Dictionary, failure: String, releases: int) 
 	status_label.text = "%s; credits and crops re-read from the server" % failure
 	_balance_credits = data["balance_credits"]
 	credits_label.text = "%d" % _balance_credits
-	for i: int in FarmTiles.reconcile_crops(data.get("fields", {}), _tile_data):
+	_take_crops(data.get("fields", {}))
+	_refresh_action_costs()
+
+
+## Give each tile its patch's crop from a GET /games/{id} reply's `fields`
+## (FarmTiles.reconcile_crops), then redraw the changed tiles' crops and refresh
+## the Harvest button, the field strip and the selected tile's card.
+func _take_crops(fields: Dictionary) -> void:
+	for i: int in FarmTiles.reconcile_crops(fields, _tile_data):
 		_update_crop_visuals(i)
 	_update_harvest_button()
-	_refresh_action_costs()
+	_refresh_cards()
 
 
 func _on_season_complete(success: bool, data: Dictionary) -> void:
@@ -841,27 +882,23 @@ func _on_season_complete(success: bool, data: Dictionary) -> void:
 
 
 func _on_soil_view() -> void:
+	if _soil_panel.is_open():
+		_soil_panel.hide_nutrient_panel()
+		return
 	if _selected_tile.x < 0:
 		status_label.text = "Select a tile first to view soil"
 		return
 	if _last_step_data.is_empty():
 		status_label.text = "Step at least 1 day to see soil data"
 		return
-	_show_soil_cutaway()
+	_show_soil_panel()
 
 
-func _show_soil_cutaway() -> void:
-	var ctx := {
-		"selected": _selected_tile,
-		"tile_data": _tile_data,
-		"tile_meshes": _tile_meshes,
-		"crop_sprites": _crop_sprites,
-		"patches": _last_step_data.get("patches", {}),
-		"grid_cols": GRID_COLS,
-		"grid_rows": GRID_ROWS,
-		"update_crop_fn": _update_crop_visuals,
-	}
-	if not _cutaway.show_cutaway(ctx, self, $UILayer):
+## The selected tile's patch in the last /step, in the panel above the bottom bar.
+func _show_soil_panel() -> void:
+	var tile: Dictionary = _tile_data[_selected_tile.y * GRID_COLS + _selected_tile.x]
+	var patches: Dictionary = _last_step_data.get("patches", {})
+	if not _soil_panel.show_panel(patches, tile, $UILayer, $UILayer/BottomBar):
 		status_label.text = "No soil data available"
 
 
@@ -874,7 +911,8 @@ func _start_debug_driver() -> void:
 			"ensure_game_fn": _ensure_game,
 			"apply_step_fn": _apply_debug_step,
 			"select_tile_fn": _select_tile,
-			"show_cutaway_fn": _show_soil_cutaway,
+			"show_soil_fn": _show_soil_panel,
+			"field_id_fn": func() -> String: return _active.id,
 		}
 	)
 

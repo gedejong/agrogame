@@ -89,7 +89,10 @@ class CanopyModule:
         Flowering: moderate (lower canopy leaves begin dying).
         Grain fill: smooth linear ramp from flowering level to
         senescence_grain_fill_max over the grain fill GDD duration.
-        Maturity: peak senescence.
+        Maturity: peak senescence. Only a crop whose green leaf outlives
+        maturity (``green_leaf_dies_at_maturity`` false, grape) keeps decaying
+        at this rate; a determinate crop loses all green leaf at its first
+        MATURITY step in ``update_lai`` (#623).
         """
         stage = self._current_stage
         if stage in (PhenologyStage.EMERGED, PhenologyStage.VEGETATIVE):
@@ -117,11 +120,11 @@ class CanopyModule:
         and APSIM physiological-maturity convention (Jones et al. 2003, DSSAT
         CERES; Holzworth et al. 2014, APSIM). Before maturity the RUE pool is
         passed through unattenuated (the day's water/N/temperature factors in
-        ``calculate_biomass_growth`` already scale it). A senescing canopy can
-        still intercept PAR because LAI decays gradually rather than dropping
-        to zero, so without this gate a stressed crop keeps accreting biomass
-        through maturity (#433). LAI senescence is unaffected — the canopy
-        still visibly dies back.
+        ``calculate_biomass_growth`` already scale it). The canopy still
+        intercepts PAR on the first MATURITY day, before ``update_lai`` drops a
+        determinate crop's green leaf (#623), and every day after for a crop
+        that keeps its leaves (grape), so without this gate it would keep
+        accreting biomass through maturity (#433).
         """
         if self._current_stage == PhenologyStage.MATURITY:
             return 0.0
@@ -221,7 +224,10 @@ class CanopyModule:
         return intercepted_par_mj_m2 * max(0.0, temp_factor) * rue * stress
 
     def update_lai(self, new_leaf_biomass_g_m2: float) -> float:
-        """Update LAI from new leaf biomass and senescence with logistic taper."""
+        """Update LAI from new leaf biomass and senescence with logistic taper.
+
+        In MATURITY a determinate crop senesces all green leaf (#623).
+        """
         prev = self.state.lai
         growth = (
             max(0.0, new_leaf_biomass_g_m2) * self.params.specific_leaf_area_m2_per_g
@@ -234,6 +240,16 @@ class CanopyModule:
             * self.params.senescence_rate_per_day
             * self._senescence_multiplier
         )
+        # #623: a determinate crop carries no green leaf from its first MATURITY
+        # step (citations on ``CanopyParams.green_leaf_dies_at_maturity``). The
+        # gate reads the stage, which a loaded save restores, so a pre-#623 save
+        # with a green mature canopy is zeroed too, with no runtime memory
+        # (#585). ET, rain interception and the client follow LAI.
+        if (
+            self.params.green_leaf_dies_at_maturity
+            and self._current_stage == PhenologyStage.MATURITY
+        ):
+            sen = self.state.lai
         self.state.lai = min(
             self.params.lai_max, max(0.0, self.state.lai + growth - sen)
         )
@@ -276,28 +292,26 @@ class CanopyModule:
                     )
                 )
 
-    def _partition_grain(
-        self, biomass_inc: float, leaf_fraction: float, heat_grain_factor: float
-    ) -> None:
+    def _partition_grain(self, biomass_inc: float, leaf_fraction: float) -> None:
         """Partition the day's non-leaf increment (and reserves) into grain/stem.
 
         Sink-source model (``grains_per_g_source > 0``): a daily genotypic fill
         *potential* (single-kernel rate x grain number, bounded by the
         remaining total sink = number x potential kernel weight) is met from
         current assimilate first, then topped up from remobilised reserves.
-        Post-anthesis heat slows only the *current-assimilate* share; reserves
-        buffer grain fill toward the full potential rate under stress (#434 —
-        Blum 1998; Yang & Zhang 2006). Grain number thus sets total yield, the
-        fill rate governs kernel weight, and stress lowers grain via a shorter
-        fill window and depleted reserves (CERES-style; Andrade et al. 1999;
-        Fischer 1985). Falls back to the legacy fixed-HI split for non-grain /
+        Stress lowers grain via a shorter fill window and depleted reserves
+        (CERES-style; Andrade et al. 1999; Fischer 1985). Grain number sets
+        total yield and the fill rate governs kernel weight. There is no heat
+        term here: a per-day cap on the current-assimilate share was refilled
+        from reserves (#434; Blum 1998) and was retired in #664.
+        Falls back to the legacy fixed-HI split for non-grain /
         un-migrated presets. Mutates grain and stem in place.
         """
         p = self.params
         nonleaf = biomass_inc * (1.0 - leaf_fraction)
         in_grain_fill = self._current_stage == PhenologyStage.GRAIN_FILL
         if p.grains_per_g_source <= 0.0:
-            self._partition_grain_legacy(biomass_inc, nonleaf, heat_grain_factor)
+            self._partition_grain_legacy(biomass_inc, nonleaf)
             return
         if not in_grain_fill:
             self.state.stem_biomass_g_m2 += nonleaf
@@ -311,26 +325,16 @@ class CanopyModule:
             self.state.grain_number * p.kernel_fill_rate_mg_per_grain_day * 1e-3,
             remaining_total,
         )
-        # Post-anthesis heat stress slows *current-assimilate* grain filling,
-        # but pre-anthesis reserves are not equally impaired: pre-formed
-        # stem/leaf carbohydrate keeps translocating to grain even when
-        # heat/drought crush current photosynthesis. This terminal-stress
-        # buffering by reserves is the whole reason cereals store stem reserves
-        # (Blum 1998; Yang & Zhang 2006; Gebbing & Schnyder 1999). So heat caps
-        # only the source-met share; remobilised reserves then top grain up
-        # toward the full potential rate. With no heat stress
-        # (heat_grain_factor == 1) source_demand == potential_demand and this
-        # reduces to the prior source-first, reserves-fill-the-gap behaviour.
-        source_demand = potential_demand * heat_grain_factor
-        from_source = min(nonleaf, source_demand)
+        # Current assimilate meets the potential first; remobilised reserves
+        # top grain up toward the full potential rate (Blum 1998; Yang & Zhang
+        # 2006; Gebbing & Schnyder 1999).
+        from_source = min(nonleaf, potential_demand)
         self.state.stem_biomass_g_m2 += nonleaf - from_source
         deficit = potential_demand - from_source
         remob = self._draw_reserves(deficit) if deficit > 0.0 else 0.0
         self.state.grain_biomass_g_m2 += from_source + remob
 
-    def _partition_grain_legacy(
-        self, biomass_inc: float, nonleaf: float, heat_grain_factor: float
-    ) -> None:
+    def _partition_grain_legacy(self, biomass_inc: float, nonleaf: float) -> None:
         """Legacy fixed harvest-index allocation (grains_per_g_source == 0).
 
         A fixed share of the daily increment goes to grain during grain fill,
@@ -340,9 +344,7 @@ class CanopyModule:
         """
         p = self.params
         in_grain_fill = self._current_stage == PhenologyStage.GRAIN_FILL
-        grain_inc = (
-            biomass_inc * p.harvest_index * heat_grain_factor if in_grain_fill else 0.0
-        )
+        grain_inc = biomass_inc * p.harvest_index if in_grain_fill else 0.0
         stem = nonleaf - grain_inc
         if stem < 0.0:  # keep stem >= 0 when HI > (1 - leaf_fraction)
             grain_inc += stem
@@ -414,7 +416,6 @@ class CanopyModule:
         temp_factor: float,
         water_stress: float,
         n_stress: float,
-        heat_grain_factor: float = 1.0,
         root_allocation_fraction: float = 0.0,
     ) -> CanopyFluxes:
         """Grow the canopy for one day from a single finite assimilate pool.
@@ -441,8 +442,8 @@ class CanopyModule:
         # Gate net assimilation at physiological maturity (#433). The RUE
         # formula stays pure (it is exercised directly in the unit tests); the
         # phenological stop is applied here so a senescing, still-PAR-
-        # intercepting canopy fixes no further net carbon in MATURITY. LAI
-        # senescence below is left untouched, so the canopy still dies back.
+        # intercepting canopy fixes no further net carbon in MATURITY. The LAI
+        # step below ends a determinate crop's green leaf at maturity (#623).
         gross_inc *= self._growth_multiplier
         # Split the single finite pool root vs shoot before any shoot
         # partitioning, so the root share is genuinely withheld from shoot/grain.
@@ -456,7 +457,7 @@ class CanopyModule:
         # growth gate above (DSSAT/APSIM physiological-maturity convention).
         leaf_fraction = self._leaf_fraction
         leaf_biomass = biomass_inc * leaf_fraction
-        self._partition_grain(biomass_inc, leaf_fraction, heat_grain_factor)
+        self._partition_grain(biomass_inc, leaf_fraction)
         self._apply_harvest_index_cap()
         self.update_lai(new_leaf_biomass_g_m2=leaf_biomass)
         if self.event_bus is not None and gross_inc > 0.0:
@@ -480,7 +481,6 @@ class CanopyModule:
         actual_transpiration_mm: float,
         potential_transpiration_mm: float,
         n_stress: float,
-        heat_grain_factor: float = 1.0,
         root_allocation_fraction: float = 0.0,
     ) -> CanopyFluxes:
         """Variant that derives water stress from ET supply/demand.
@@ -494,6 +494,5 @@ class CanopyModule:
             temp_factor=temp_factor,
             water_stress=ws,
             n_stress=n_stress,
-            heat_grain_factor=heat_grain_factor,
             root_allocation_fraction=root_allocation_fraction,
         )
