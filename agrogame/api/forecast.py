@@ -156,11 +156,11 @@ def _advance_root_depth(
 
     Mirrors ``RootModule._update_depth``'s core update
     ``depth = min(max_depth, prev + max(0, growth_rate × stage_mult × cf))``.
-    The caller folds the **aggregate-penetration** channel of the engine's
+    The caller folds the **elongation-factor** channel of the engine's
     constraint factor ``cf`` into ``daily_increment_cm`` (#383; see
     ``project_soil_forecast``), so the increment reaching this function already
-    carries agg-penetration. That channel is a single top-layer, depth-independent
-    scalar held constant over the horizon, which *mirrors* the engine exactly.
+    carries it. That channel is a depth-independent constant in the engine
+    (ADR-021, #526), so the fold *mirrors* the engine exactly.
 
     Still intentionally omitted are the engine's two **depth-triggered**
     constraint multipliers (hardpan ×0.2 once ``depth ≥ hardpan_cm``; water-table
@@ -169,7 +169,7 @@ def _advance_root_depth(
     soil-mechanical state into a decision-support heuristic is disproportionate
     (#383). The residual — a projected zone that deepens past a hardpan/water-table
     the engine would have hit — is a documented, rarely-binding divergence,
-    symmetric with how the anchor-day fluxes and per-layer MWD are held constant.
+    symmetric with how the anchor-day fluxes are held constant.
     """
     return min(max_depth_cm, root_depth_cm + max(0.0, daily_increment_cm))
 
@@ -363,12 +363,14 @@ def project_soil_forecast(
     ``root_growth_rate_cm_per_day × root_stage_multiplier × root_penetration_factor``
     (capped at ``root_max_depth_cm``), mirroring ``RootModule._update_depth``, and
     the newly rooted soil adds its anchor-day mineral N. Omit them to hold the
-    depth constant. ``root_penetration_factor`` is the engine's
-    aggregate-penetration constraint, ``root_penetration_factor(agg_state.mwd(0))``,
-    a single top-layer scalar in [0, 1] that held constant mirrors the engine
-    exactly; the depth-triggered hardpan and water-table multipliers are not
-    threaded (see ``_advance_root_depth``). The water channel reads none of the
-    deepening inputs.
+    depth constant. ``root_penetration_factor`` is the engine's elongation
+    factor, a single depth-independent scalar in [0, 1]. The engine holds it at
+    ``CALIBRATED_ROOT_ELONGATION_FACTOR``: root elongation does not read
+    aggregate structure, because tillage must not slow rooting (ADR-021, #526),
+    so threading the same constant mirrors the engine exactly. The
+    depth-triggered hardpan and water-table multipliers are not threaded (see
+    ``_advance_root_depth``). The water channel reads none of the deepening
+    inputs.
     """
     et = Evapotranspiration()
     stage1, coef = et.residue_adjusted_params(
@@ -412,8 +414,10 @@ def project_soil_forecast(
         and root_depth_cm is not None
     ):
         deepen_layers = (n_no3_by_layer, n_nh4_by_layer, layer_depths_cm)
-    # Fold the aggregate-penetration constraint (#383) into the daily increment
-    # once: clamped to [0, 1], the 1.0 default reproduces the cf-omitted path.
+    # Fold the elongation factor (#383) into the daily increment once. The
+    # engine holds it constant (CALIBRATED_ROOT_ELONGATION_FACTOR, ADR-021), so
+    # the fold mirrors the engine. Clamped to [0, 1]; the 1.0 default
+    # reproduces the cf-omitted path.
     cf = max(0.0, min(1.0, root_penetration_factor))
     nitrogen = _NDrivers(
         deepen_layers=deepen_layers,
