@@ -281,8 +281,19 @@ crops:
       kernel_fill_rate_mg_per_grain_day: 1.0
       hi_max: 0.50
       remobilization_fraction: 0.02
-      frost_threshold_c: 10.0      # Tropical crop, very frost-sensitive
+      # Frost (leaf kill) only at freezing: DSSAT CERES-Rice v4.8 RI_GROSUB.for
+      # leaf-senescence temperature factor SLFT is zero at Tmin <= 0 degC and
+      # graded below Tmean 6 degC (Jones et al. 2003, Eur. J. Agron. 18:
+      # 235-265). Chilling is the cold_sterility block below, not frost (#495).
+      frost_threshold_c: 0.0
       frost_damage_fraction: 0.5
+      # Chilling = cold-induced spikelet sterility on grain number, ORYZA2000
+      # default (Bouman et al. 2001; van Oort et al. 2015, PLoS ONE 10(3):
+      # e0118114, Eqs 21-22): cold degree-days below Tav 22 degC, DVS 0.75-1.2.
+      cold_sterility:
+        tav_threshold_c: 22.0
+        dvs_start: 0.75
+        dvs_end: 1.2
       heat_damage_threshold_c: 38.0  # Adapted to heat
       waterlog_days_for_damage: 7    # Paddy rice tolerates flooding
       waterlog_lai_loss_fraction: 0.05

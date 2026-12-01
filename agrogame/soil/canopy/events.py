@@ -62,6 +62,18 @@ class FrostDamageApplied(BaseEvent):
 
 
 @dataclass(frozen=True)
+class ChillingSterilityApplied(BaseEvent):
+    """Cold-sterility window closed; grain number carries this fertility (#495).
+
+    Emitted once per crop cycle, on the first canopy day past the crop's
+    ``cold_sterility.dvs_end``. ORYZA2000 (van Oort et al. 2015, Eqs 21-22).
+    """
+
+    coldtt_c_days: float
+    fertility_fraction: float
+
+
+@dataclass(frozen=True)
 class HeatDamageApplied(BaseEvent):
     """Tmax above the crop's heat threshold on a flowering or grain-fill day."""
 
