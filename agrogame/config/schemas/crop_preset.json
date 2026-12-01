@@ -22,6 +22,8 @@
         "tissue_s_conc_kg_kg": { "type": "number", "minimum": 0 },
         "n_crit_a": { "type": "number", "exclusiveMinimum": 0 },
         "n_crit_b": { "type": "number", "exclusiveMinimum": 0 },
+        "n_crit_reference_biomass_t_ha": { "type": "number", "exclusiveMinimum": 0 },
+        "depletion_fraction_p": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
         "phenology": { "$ref": "#/definitions/phenologyParams" },
         "canopy": { "$ref": "#/definitions/canopyParams" },
         "roots": { "$ref": "#/definitions/rootParams" },
@@ -71,6 +73,7 @@
         "senescence_flowering_fraction": { "type": "number", "minimum": 0 },
         "senescence_grain_fill_max": { "type": "number", "minimum": 0 },
         "grain_fill_duration_gdd": { "type": "number", "minimum": 0 },
+        "green_leaf_dies_at_maturity": { "type": "boolean" },
         "stress_memory_days": { "type": "integer", "minimum": 1 },
         "wilt_stress_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
         "wilt_days_for_damage": { "type": "integer", "minimum": 1 },
@@ -89,7 +92,6 @@
         "frost_threshold_c": { "type": "number" },
         "frost_damage_fraction": { "type": "number", "minimum": 0, "maximum": 1 },
         "heat_damage_threshold_c": { "type": "number" },
-        "heat_grain_reduction_fraction": { "type": "number", "minimum": 0, "maximum": 1 },
         "waterlog_days_for_damage": { "type": "integer", "minimum": 1 },
         "waterlog_lai_loss_fraction": { "type": "number", "minimum": 0, "maximum": 1 }
       }

@@ -64,6 +64,25 @@ class CanopyParams:
     senescence_flowering_fraction: float = 0.5  # moderate senescence at flowering
     senescence_grain_fill_max: float = 2.0  # peak multiplier at end of grain fill
     grain_fill_duration_gdd: float = 900.0  # GDD span over which senescence ramps
+    # Green leaf ends at physiological maturity (#623, ADR-013 amendment
+    # 2026-11-25). True for monocarpic grain crops: the reference models end
+    # the crop at maturity by default, so nothing transpires after it (WOFOST
+    # ``crop_finish`` at DVSEND, PCSE ``phenology.py:473-476``,
+    # ``engine.py:330-333``, ``classic_waterbalance.py:421-422``; DSSAT-CSM
+    # default harvest at maturity, ``IHARI = 'M'``, ``AUTHAR.for:152-154``,
+    # ``IPSIM.for:155``). A crop left standing reaches the same state within
+    # days: CERES-Wheat senesces the last green leaf to zero at LSPHE 6.3,
+    # 60 °C·d after maturity (``CER_Growth.for:818-822``, ``WHCER048.ECO``/
+    # ``.SPE``), and the FAO-56 basal coefficient of field-dried grain maize,
+    # Kcb_end 0.15, is Kc_min for dry bare soil (Allen et al. 1998, Tables 12
+    # and 17, Eq. 76). False for grape, whose MATURITY is fruit ripeness on a
+    # vine that still transpires: the FAO-56 grape rows (table/raisin and
+    # wine) end the season at Kc_end 0.45 (Table 12) and Kcb_end 0.40
+    # (Table 17), above Kc_min 0.15-0.20 for dry bare soil (Eq. 76). By
+    # analogy only: Table 12 footnote 18, on the deciduous fruit- and nut-tree
+    # rows (almond, apple/cherry/pear, apricot/peach, walnut), not on grapes,
+    # gives those trees' Kc_end as the value prior to leaf drop.
+    green_leaf_dies_at_maturity: bool = True
     # Harvest index: fraction of daily biomass allocated to grain during grain fill
     # Typical: maize 0.50, wheat 0.45, rice 0.45, sorghum 0.35 (DSSAT/APSIM)
     # Only used by the legacy fixed-HI path (when grains_per_g_source == 0).
@@ -94,8 +113,9 @@ class CanopyParams:
     # Fischer 1985. grain_number >= grains_per_g_source *
     # grain_set_floor_frac * window-start biomass.
     grain_set_floor_frac: float = 0.02
-    # Potential final single-kernel weight (CERES G2). Total grain sink =
-    # grain_number x potential_kernel_weight. Typical: wheat ~40-45 mg,
+    # Potential final single-kernel weight (CERES: G3 x fill duration; G2 is
+    # kernels per plant). Total grain sink = grain_number x
+    # potential_kernel_weight. Typical: wheat ~40-45 mg,
     # maize ~250-300 mg, rice ~25 mg, sorghum ~28 mg (Hay & Porter 2006).
     potential_kernel_weight_mg: float = 40.0
     # Potential single-kernel daily fill rate from current assimilate. Caps
@@ -124,10 +144,9 @@ class CanopyParams:
     # DSSAT CERES: maize 0C, wheat -2C (Hatfield & Prueger 2015)
     frost_threshold_c: float = 0.0
     frost_damage_fraction: float = 0.3
-    # Heat: grain reduction when tmax > threshold during FLOWERING.
-    # DSSAT CERES heat stress on grain set (Hatfield & Prueger 2015)
+    # Heat: exposure threshold (HeatDamageApplied) during FLOWERING or
+    # GRAIN_FILL; no growth effect (#664). Hatfield & Prueger 2015.
     heat_damage_threshold_c: float = 35.0
-    heat_grain_reduction_fraction: float = 0.5
     # Waterlogging: LAI loss after consecutive saturated days.
     # Setter & Waters 2003: root oxygen stress after 2-3 days saturation.
     waterlog_days_for_damage: int = 3

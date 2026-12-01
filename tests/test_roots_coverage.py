@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from agrogame.events import EventBus
 from agrogame.plant.roots import RootModule, RootParams, RootState
+from agrogame.plant.roots.events import RootDepthChanged
 from agrogame.soil.loader import load_soil_presets
 from agrogame.soil.models import SoilProfile
 from agrogame.soil.phenology import PhenologyStage
@@ -28,7 +31,50 @@ def test_custom_stage_multipliers() -> None:
     assert roots._stage_multiplier(PhenologyStage.VEGETATIVE) == 0.8
     assert roots._stage_multiplier(PhenologyStage.FLOWERING) == 0.3
     # Stage not in dict falls to defaults
-    assert roots._stage_multiplier(PhenologyStage.MATURITY) == 0.3
+    assert roots._stage_multiplier(PhenologyStage.GRAIN_FILL) == 0.3
+    # MATURITY is a hard stop (#539), not the 0.3 fallback
+    assert roots._stage_multiplier(PhenologyStage.MATURITY) == 0.0
+
+
+def test_maturity_stops_root_front_even_when_overridden() -> None:
+    """#539 AC1: MATURITY gives 0.0 even if a crop override maps it positive."""
+    mults = {PhenologyStage.MATURITY: 0.8, PhenologyStage.GRAIN_FILL: 0.5}
+    roots = RootModule(RootParams(stage_multipliers=mults))
+    assert roots._stage_multiplier(PhenologyStage.MATURITY) == 0.0
+    # Overrides keep winning for every other stage.
+    assert roots._stage_multiplier(PhenologyStage.GRAIN_FILL) == 0.5
+    defaults = RootModule(RootParams())
+    expected = {
+        PhenologyStage.PLANTED: 0.3,
+        PhenologyStage.EMERGED: 1.0,
+        PhenologyStage.VEGETATIVE: 1.0,
+        PhenologyStage.FLOWERING: 0.6,
+        PhenologyStage.GRAIN_FILL: 0.3,
+        PhenologyStage.MATURITY: 0.0,
+    }
+    assert {st: defaults._stage_multiplier(st) for st in PhenologyStage} == expected
+
+
+def test_root_depth_frozen_at_maturity_turnover_continues() -> None:
+    """#539 AC1/AC3 at module level: no depth gain, biomass decays geometrically."""
+    bus = EventBus()
+    depth_events: list[RootDepthChanged] = []
+    bus.subscribe(RootDepthChanged, depth_events.append)
+    params = RootParams(stage_multipliers={PhenologyStage.MATURITY: 1.0})
+    roots = RootModule(params, event_bus=bus)
+    state = RootState(current_depth_cm=60.0, biomass_g_m2=200.0)
+    profile = _profile()
+    roots.daily_step(state, profile, PhenologyStage.MATURITY)
+    fracs = list(state.layer_fractions)
+    for _ in range(5):
+        before = state.biomass_g_m2
+        roots.daily_step(state, profile, PhenologyStage.MATURITY)
+        assert state.biomass_g_m2 == pytest.approx(
+            before * (1.0 - params.turnover_rate_per_day), rel=1e-9
+        )
+    assert state.current_depth_cm == 60.0
+    assert state.layer_fractions == fracs
+    assert depth_events == []
 
 
 # ---------------------------------------------------------------------------
@@ -160,3 +206,41 @@ def test_daily_step_uniform_distribution() -> None:
     fluxes = roots.daily_step(state, profile, PhenologyStage.VEGETATIVE)
     assert fluxes.depth_inc_cm >= 0.0
     assert state.layer_fractions is not None
+
+
+# ---------------------------------------------------------------------------
+# #651: the rooting front stops at the soil profile's bottom
+# ---------------------------------------------------------------------------
+
+
+def _grow(max_depth_cm: float, profile: SoilProfile | None) -> float:
+    """Depth after 20 VEGETATIVE days at 10 cm/day (200 cm of potential growth)."""
+    roots = RootModule(
+        RootParams(max_depth_cm=max_depth_cm, growth_rate_cm_per_day=10.0)
+    )
+    state = RootState()
+    for _ in range(20):
+        roots.daily_step(state, profile, PhenologyStage.VEGETATIVE)
+    return state.current_depth_cm
+
+
+def test_root_front_capped_at_profile_depth() -> None:
+    """#651 AC1: min(crop max, profile depth); the crop max alone without a profile."""
+    soils = load_soil_presets(Path("soils/presets.yaml")).soils
+    assert _grow(150.0, soils["loam_temperate"]) == 100.0
+    assert _grow(150.0, soils["clay_temperate"]) == 105.0
+    assert _grow(60.0, soils["loam_temperate"]) == 60.0
+    assert _grow(150.0, None) == 150.0
+
+
+def test_depth_beyond_profile_is_clamped_with_one_event() -> None:
+    """#651 AC5 at module level: a stale depth is clamped even at MATURITY."""
+    bus = EventBus()
+    depth_events: list[RootDepthChanged] = []
+    bus.subscribe(RootDepthChanged, depth_events.append)
+    roots = RootModule(RootParams(max_depth_cm=150.0), event_bus=bus)
+    state = RootState(current_depth_cm=118.8)
+    for _ in range(3):
+        roots.daily_step(state, _profile(), PhenologyStage.MATURITY)
+    assert state.current_depth_cm == 100.0
+    assert [(e.previous_cm, e.new_cm) for e in depth_events] == [(118.8, 100.0)]

@@ -8,6 +8,7 @@ from agrogame.soil.phenology import (
     CropPhenologyParams,
     GrowthStageThresholds,
     PhenologyModule,
+    PhenologyStage,
 )
 from agrogame.soil.canopy import CanopyModule, CanopyParams
 from agrogame.plant.roots import RootModule, RootParams, RootState
@@ -170,7 +171,7 @@ class SimulationOrchestrator:
         stage = self.phenology.state.stage
         _ = self.roots.daily_step(
             state=self.root_state,
-            profile=None,  # type: ignore[arg-type]
+            profile=None,
             stage=stage,
             daily_root_biomass_g_m2=max(0.0, fx.root_increment_g_m2),
             nutrient_signal=None,
@@ -366,6 +367,8 @@ def _plant_n_params(crop: CropPreset | None) -> PlantNitrogenParams:
         overrides["n_crit_a"] = crop.n_crit_a
     if crop.n_crit_b is not None:
         overrides["n_crit_b"] = crop.n_crit_b
+    if crop.n_crit_reference_biomass_t_ha is not None:
+        overrides["reference_biomass_t_ha"] = crop.n_crit_reference_biomass_t_ha
     return PlantNitrogenParams(**overrides)
 
 
@@ -408,7 +411,10 @@ class FullSimulationOrchestrator(RuntimeMemory):
 
     # Cross-day memory outside every *State container (#577); see
     # :meth:`runtime_memory_to_dict` for the runtimes' and cycles' memory.
+    # Yesterday's growth terms reset with the crop; the CO₂ buffer is the
+    # soil's own respiration and survives a crop change (#583).
     _MEMORY = ("_co2_buffer", "_last_biomass_inc_g_m2", "_pending_root_canopy_inc_g_m2")
+    _CROP_MEMORY = ("_last_biomass_inc_g_m2", "_pending_root_canopy_inc_g_m2")
 
     def __init__(
         self,
@@ -440,7 +446,8 @@ class FullSimulationOrchestrator(RuntimeMemory):
         # Soil profile plus crop/atmosphere config that survives a
         # ``reset_crop`` (the ET model is crop-independent and stateless
         # across seasons; the per-day CO₂ buffer is orchestrator-owned per
-        # ADR-010). Everything else is built through the shared factories.
+        # ADR-010 and soil-owned memory, #583). Everything else is built
+        # through the shared factories.
         self.profile = profile
         # ET model (emits transpiration/evaporation related events via water
         # model). Built once; reset_crop reuses it.
@@ -766,7 +773,10 @@ class FullSimulationOrchestrator(RuntimeMemory):
             # With no plant, the soil-side runtimes emit no plant-stress
             # diagnostic and take up no micronutrients (#542).
             lambda: MicronutrientRuntime(
-                self.event_bus, self.micro_cycle, plant_present=plant_present
+                self.event_bus,
+                self.micro_cycle,
+                plant_present=plant_present,
+                uptake_active_provider=self._takes_up_nutrients,
             ),
             lambda: PhosphorusRuntime(
                 self.event_bus, self.p_cycle, plant_present=plant_present
@@ -901,14 +911,18 @@ class FullSimulationOrchestrator(RuntimeMemory):
             holders[name] = obj
         return holders
 
-    def runtime_memory_to_dict(self) -> dict[str, dict[str, Any]]:
+    def runtime_memory_to_dict(
+        self, *, soil_only: bool = False
+    ) -> dict[str, dict[str, Any]]:
         """Cross-day memory outside every *State container, by owner class (#577).
 
         Part of the patch save (``Patch.to_dict``, key ``runtime_memory``). A
         fallow patch has no plant runtimes, so it saves no plant memory.
+        ``soil_only`` leaves out the crop-owned names, which is what
+        :meth:`reset_crop` carries across (#583).
         """
         return {
-            name: holder.memory_to_dict()
+            name: holder.memory_to_dict(soil_only=soil_only)
             for name, holder in self._memory_holders().items()
         }
 
@@ -942,6 +956,28 @@ class FullSimulationOrchestrator(RuntimeMemory):
     def is_fallow(self) -> bool:
         """True for a bare patch with no plant (#542); see ``reset_crop``."""
         return self._fallow
+
+    @property
+    def potential_canopy(self) -> CanopyModule | None:
+        """The potential-production shadow canopy (#660); None on a fallow patch.
+
+        Read-only: it belongs to the ``CanopyRuntime``, which a fallow patch
+        does not wire and a crop change rebuilds.
+        """
+        for rt in self._runtimes:
+            if isinstance(rt, CanopyRuntime):
+                return rt.potential
+        return None
+
+    @property
+    def soil_evaporation_memory(self) -> tuple[float, float]:
+        """Read-only (cumulative soil evaporation mm, residue cover) for the forecast.
+
+        The Ritchie (1972) stage clock and the residue cover held by the
+        ``ETRuntime`` (#689), which every patch wires, fallow or not.
+        """
+        et = next(rt for rt in self._runtimes if isinstance(rt, ETRuntime))
+        return et.cumulative_evap_mm, et.residue_cover_fraction
 
     @property
     def plant_n_nni(self) -> float:
@@ -1113,6 +1149,20 @@ class FullSimulationOrchestrator(RuntimeMemory):
         pools (water, N, P, chemistry, microbes, SOM, redox, aggregation and
         the pore chain) carry across the transition exactly as before.
 
+        Runtime memory (``_MEMORY``, #577) follows the soil/crop split (#583).
+        Soil-owned memory carries across: the Ritchie (1972) stage-2 clock,
+        unreleased elemental S and slow-release P, the aggregation cadence,
+        the wet-dry memory, the CO₂ buffer. Crop-owned memory
+        (``_CROP_MEMORY``: root fractions, canopy stress, yesterday's growth)
+        resets with the crop it mirrors. APSIM keeps soil water, N and surface
+        organic matter in simulation-level modules that sowing and harvest
+        never re-initialise (Keating et al. 2003, Eur. J. Agron. 18:267-288;
+        Holzworth et al. 2014, Environ. Model. Softw. 62:327-350), and DSSAT-CSM
+        separates soil from plant modules (Jones et al. 2003, Eur. J. Agron.
+        18:235-265), its ``SOILEV`` seasonal initialisation deriving the
+        Ritchie sums from the topsoil deficit instead of zeroing them. A no-op
+        crop change (fallow to fallow) therefore leaves the run unchanged.
+
         ``new_crop=None`` resets to the generic default plant
         (``_build_plant_modules(None)``), as ``__init__`` builds for
         ``crop=None``. ``new_crop=None, fallow=True`` leaves the patch bare
@@ -1125,13 +1175,12 @@ class FullSimulationOrchestrator(RuntimeMemory):
         self._day_counter = 0
         self._last_biomass_inc_g_m2 = 0.0
         self._pending_root_canopy_inc_g_m2 = 0.0
-        # Reset the per-day CO₂ buffer to its fresh-init state (#352). Without
-        # this, day 1 of the new season would read the prior season's buffered
-        # respiration into the gas-diffusion / SOM chain. Matches the __init__
-        # initialisation: one zeroed entry per soil layer.
-        self._co2_buffer = [0.0] * len(self.profile.layers)
-        # Capture soil state before tearing down subscriptions.
+        # The CO₂ buffer is not reset: yesterday's SOM respiration is real and
+        # the session date runs on, so gas diffusion reads it as on any other
+        # day (#583, reversing #352). Capture soil state and soil-owned memory
+        # before tearing down subscriptions.
         soil = self.snapshot_soil()
+        soil_memory = self.runtime_memory_to_dict(soil_only=True)
 
         # Clear all event subscriptions to avoid stale handlers.
         self.event_bus.clear()
@@ -1148,8 +1197,11 @@ class FullSimulationOrchestrator(RuntimeMemory):
         # preserved state objects.
         self.restore_soil(soil)
 
-        # Re-wire all runtime listeners (identical order to __init__).
+        # Re-wire all runtime listeners (identical order to __init__), then
+        # write the soil-owned memory into the rebuilt runtimes and cycles in
+        # place, as a load does (#577). Crop-owned memory keeps its fresh value.
         self._wire_runtimes()
+        self.restore_runtime_memory(soil_memory)
 
     def _on_biomass_accumulated(self, ev: Any) -> None:
         shoot_inc = float(ev.increment_g_m2)
@@ -1195,6 +1247,22 @@ class FullSimulationOrchestrator(RuntimeMemory):
         self._co2_buffer = [0.0] * n
         return out
 
+    def _takes_up_nutrients(self) -> bool:
+        """Whether the crop takes up N, P, S and micronutrients today (#539).
+
+        No nutrient uptake after physiological maturity. CERES-Maize runs
+        growth and uptake only for ISTAGE 1-6, with ``UNO3 = UNH4 = PUptake =
+        0`` otherwise, and ISTAGE 6 itself returns with no N or K uptake
+        (DSSAT-CSM ``MZ_CERES.for:665-740``, ``MZ_GROSUB.for:1621-1623``;
+        Jones et al. 2003, Eur. J. Agron. 18:235-265). WOFOST defines
+        ``DVS_NPK_STOP``, the development stage above which no crop N/P/K
+        uptake occurs (de Wit et al. 2019, Agric. Syst. 168:154-167). Water
+        uptake is not gated: transpiration follows green LAI through the late
+        season (FAO-56 Kc_end; Allen et al. 1998, Table 12). Stateless: reads
+        the saved phenology stage, so no runtime memory is added (#585).
+        """
+        return self.phenology.state.stage is not PhenologyStage.MATURITY
+
     def _compute_plant_p_demand(self) -> float:
         """Compute P demand from previous day's biomass increment.
 
@@ -1210,6 +1278,9 @@ class FullSimulationOrchestrator(RuntimeMemory):
         """
         crop = self._current_crop
         if crop is None:
+            return 0.0
+        # No uptake after maturity, ahead of the floor (#539).
+        if not self._takes_up_nutrients():
             return 0.0
         # 1 g/m² = 10 kg/ha (10,000 m² per ha)
         inc_kg_ha = self._last_biomass_inc_g_m2 * 10.0
@@ -1231,6 +1302,9 @@ class FullSimulationOrchestrator(RuntimeMemory):
         crop = self._current_crop
         if crop is None:
             return 0.0
+        # No uptake after maturity, ahead of the floor (#539).
+        if not self._takes_up_nutrients():
+            return 0.0
         inc_kg_ha = self._last_biomass_inc_g_m2 * 10.0
         soil_fraction = 0.5
         s_demand = inc_kg_ha * crop.tissue_s_conc_kg_kg * soil_fraction
@@ -1251,12 +1325,15 @@ class FullSimulationOrchestrator(RuntimeMemory):
         There is no demand floor (#578, ADR-013 amendment 2026-11-18): the
         demand is exactly the deficit to critical, which is 0 while shoot DM
         is at or below 1 kg/ha (before emergence) and 0 whenever the stock is
-        at or above critical.
+        at or above critical. It is 0 at MATURITY (#539).
         """
         if self._fallow:
             return 0.0
         if self._current_crop is None:
             return 0.1
+        # No N uptake after maturity (#539; ADR-013 amendment 2026-11-24).
+        if not self._takes_up_nutrients():
+            return 0.0
         # No soil N uptake before emergence and no minimum demand (#578).
         # CERES-Maize (DSSAT-CSM ``MZ_CERES.for``) calls growth and N uptake
         # only for ISTAGE 1-6, emergence to maturity (Jones et al. 2003,
@@ -1284,6 +1361,13 @@ class FullSimulationOrchestrator(RuntimeMemory):
         target_ph: float = 6.8,
         par_mj_m2: float | None = None,
     ) -> None:
+        """Advance the simulation by one day through the ``DayTick`` phases.
+
+        ``target_ph`` no longer drives soil pH: the daily relaxation toward it
+        was removed in #481 (ADR-020 (b)). It is passed on as
+        ``DayTick.target_ph``, which only ``MicrobesRuntime`` reads, and only
+        when no chemistry module is wired; this orchestrator always wires one.
+        """
         shortwave_mj_m2 = _resolve_shortwave_kwarg(shortwave_mj_m2, par_mj_m2)
         # Execute scheduled management events for this day
         for ev in self.management_plan.events_for_day(self._day_counter):
