@@ -6,6 +6,9 @@
 Accepted, 2026-12-01 (Edwin). Edwin ruled D1-D5 on #560 (2026-11-18) and
 accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.
 
+Amendment (f) Precipitation: **Proposed** (#575). Edwin ruled its D1-D4 on
+2026-11-18; the amendment text awaits his acceptance before #575 merges.
+
 ## Context
 
 `SyntheticWeatherGenerator._generate_base` drove temperature and shortwave for
@@ -80,6 +83,80 @@ monthly path, this ADR, the fidelity test and the docs. Gates as of
 - the NL leg (#587) waits for #578 and this leg;
 - the Kenya leg (#588) waits for #432 and #495.
 
+**(f) Precipitation** (amendment, Proposed; #575). Rain gets the same
+treatment as temperature: cited station normals, per preset, per leg.
+
+*Problem.* The legacy generator draws an exponential amount on every day whose
+monthly mean exceeds 0.01 mm. On #586's head (seeds 42-46, 1,096 days,
+extremes on) that gave 230 rain days a year in the Netherlands against 132 at
+De Bilt, 228 in Kenya against 93 at Nairobi, and 92 in the Sahel against 40.1
+at Niamey. The heavy-rain injector added 35-50 mm storms at a fixed daily
+rate whatever the month: 5× the observed rate in NL and Kenya, and storms in
+the Sahel dry season.
+
+*Model.*
+- Optional `monthly_precip_mm` and `monthly_wet_days` (days ≥ 1 mm, the WMO
+  threshold), 12 values each and given as a pair, plus
+  `precip_occurrence_persistence` (r) and `precip_amount_gamma_shape` (k).
+  Without them the generator is bit-identical to the legacy path.
+- Occurrence: two-state first-order Markov chain (Richardson 1981, *Water
+  Resour. Res.* 17:182-190). With π_m = wet days / days in the month,
+  P(W|D) = π_m(1 − r) and P(W|W) = π_m(1 − r) + r; the stationary wet
+  fraction is π_m. Default r = 0.25 reproduces Geng, Penning de Vries & Supit
+  (1986, *Agric. For. Meteorol.* 36:363-376), P(W|D) = 0.75 f, as in DSSAT
+  SIMMETEO (`Weather/WGEN.for`, SIMMIN).
+- Amount: 1 mm + Gamma(k, (μ_m − 1)/k), with μ_m the mean wet-day depth, so
+  the expected monthly total is the station total (WGEN; Richardson & Wright
+  1984, USDA-ARS ARS-8). Default k = 1 is Richardson's exponential.
+- A dedicated rain stream (`random.Random(f"precip:{seed}")`); the chain runs
+  continuously within one `generate()` call and starts from the stationary
+  distribution. No save field: the chain state never outlives a call.
+- `precip_mult` scales amounts only. Rain is not conditioned on temperature or
+  radiation (Richardson's wet/dry conditioning is follow-up F-b).
+
+*D3, gamma amounts with a fitted shape per preset.* The exponential matches the
+90th-95th percentiles but under-produces heavy days. Rate per year, observed /
+k = 1 / fitted k: De Bilt ≥ 35 mm 0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm
+3.3 / 2.0 / 2.65 (k 0.72); Nairobi JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68).
+k is the MLE gamma shape of (amount − 1 mm + 0.05 mm) on the daily records.
+
+*D4, heavy-rain injector off* (`heavy_rain_probability: 0.0`) on presets with
+rain normals: the fitted tail supplies heavy days near the observed rate, and
+the injector would add about 100 mm (NL) and 300 mm (Kenya) to totals that
+already match the station.
+
+*Data.* Access date 2026-11-18. Rejected: NASA POWER `PRECTOTCORR` (drizzle
+bias: 98 rain days a year at Niamey against 40) and GSOD Nyeri (double-counted
+synoptic sums).
+
+| preset | `monthly_precip_mm`, `monthly_wet_days` | r | k | r, k from | leg |
+|---|---|---|---|---|---|
+| `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.02 | 0.72 | GHCN-Daily NG000001052, 1961-1990 | #575 |
+| `netherlands_temperate` | KNMI De Bilt `etmgeg_260` RH, 1991-2020: 855 mm, 132.0 days | 0.31 | 0.88 | same record | issue 587 |
+| `kenya_highlands` | totals KMD Nyeri via WWIS (2949), counts Nairobi WWIS (251) (#560 D5 a): 964 mm, 93 days | 0.30 | 0.68 | GHCN-Daily KE000063740 (JKIA), 1961-1990 | issue 588 |
+| `kenya_coast_lowland` | not yet fitted (legacy rain) | — | — | — | issue 707 |
+
+*Per-leg rulings, preview.* Rain alone moves no realism bound for the Sahel
+(`test_realism.py` 57/57 on #575). Each other leg rules once on its own
+re-measurement; the values below were measured on the #575 refinement
+(seed 42, composed with the leg's temperatures, without → with rain) and are
+recommendations, not rulings:
+
+| # | test | old bound | measured without → with rain | recommended |
+|---|---|---|---|---|
+| N1 | `test_winter_wheat_netherlands_spring_start` | `1000 < AGB` | 1279 → 987 | 900, an uncited regression guard stated as such |
+| N2 | `test_net_mineralisation_settles_after_the_first_season` | `max/min < 1.5` | 1.37 → 1.70 | 1.75 as a judgement bound, citing #463 |
+| N3 | `test_seasonal_actual_crop_et_within_fao56_etc` (NL) | `350 < ET` | 390 → 336 | [300, 650] from FAO-56 Kc × De Bilt Makkink EV24 |
+| N4 | `test_pause_dynamics.py::test_a` | ≤ 4 interrupts | 1-2 → 3-5 | re-measure after #535 (merged); ADR-017 question if still over |
+| K1 | `test_seasonal_no3_leaching_contrast_and_band` | `120 < leach < 300`, gap > 50 | 156 → 63, gap 135 → 55 | keep the sign contrasts; re-anchor the band as a guard at issue 588 |
+| K2 | `test_grape_fruit_fraction_in_published_band` (Kenya) | `0.45 ≤ fruit/AGB ≤ 0.60` | 0.49 → 0.41 | run to maturity, keep the cited band |
+
+*#575's own test changes.* Two #660 Sahel premises written on legacy drizzle
+are re-premised, not loosened: the potential-canopy reset is checked by
+equality with a fresh run (a ratio after a July sowing follows the season's
+rain), and the Quick Status drought case sows on 1 November, when the Niamey
+normals have no wet days.
+
 ## Consequences
 
 - Weather now has a citable meaning per preset. A fidelity test holds every
@@ -87,7 +164,8 @@ monthly path, this ADR, the fidelity test and the docs. Gates as of
   crossing two year seams and 29 Feb, with extremes disabled.
 - The extremes injector is now biased: it adds heat on top of normals that
   already contain real heatwaves (#579, about +0.7 to +1.3 °C on Sahel monthly
-  Tav). Rain occurrence is unrealistic too (#575). Both were masked before.
+  Tav). Rain occurrence was unrealistic too; (f) fixes it per leg (#575). The
+  heatwave's rain-zeroing removes about 10% of the Sahel's chain rain (#579).
 - The corrected weather exposes latent model defects: vernalization rate
   (#576), cool-highland grain fill (#432) and pre-emergence N banking (#578).
   #578 gates the NL leg, and #432 and #495 gate the Kenya leg. A fourth,
@@ -121,7 +199,9 @@ monthly path, this ADR, the fidelity test and the docs. Gates as of
 ## References
 
 - Issues: #560 (refinement and rulings), #500 (monthly path), #586/#587/#588
-  (legs), #575-#580 (follow-ups), #531 (ADR-018, year seam), #432, #495,
+  (legs), #575 (rain, amendment (f)), issue 707 (coast rain leg), #575-#580 (follow-ups), #531 (ADR-018, year seam), #432, #495,
   #535 (uptake), #585 (exact save continuation, closes #577).
-- Allen et al. 1998 (FAO-56); Breman & de Wit 1983; Samejima et al. 2020,
+- Allen et al. 1998 (FAO-56); Breman & de Wit 1983; Richardson 1981;
+  Richardson & Wright 1984; Geng, Penning de Vries & Supit 1986; Wilks &
+  Wilby 1999, *Prog. Phys. Geogr.* 23:329-357 (first-order chain limits); Samejima et al. 2020,
   *Plant Prod. Sci.* 23:297-305 (central-Kenya cool season May-September).

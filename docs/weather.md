@@ -3,7 +3,10 @@ module: agrogame.weather
 doc_type: module
 references:
   - "FAO-56 (Allen et al. 1998) — reference ET drivers (tmin, tmax, rh, wind, rs)"
-  - "Richardson 1981 — stochastic weather generation"
+  - "Richardson 1981 — stochastic weather generation; Markov-chain rain occurrence"
+  - "Richardson & Wright 1984 (USDA-ARS ARS-8) — WGEN gamma rain amounts"
+  - "Geng, Penning de Vries & Supit 1986 — P(W|D) = 0.75 f"
+  - "WMO 1991-2020 climate normals — Niamey Aero 61052 rain totals and wet days"
   - "WMO World Weather Information Service — DMN Niamey station normals, 1961-1990"
   - "NASA POWER Climatology API v2.10.1 — ALLSKY_SFC_SW_DWN, 2001-2020"
 key_classes: [WeatherRecord, WeatherSeries, ClimatePreset, ClimateLibrary, SyntheticWeatherGenerator]
@@ -45,8 +48,8 @@ YAML presets in `data/climate/presets.yaml` define regional baselines:
 |--------|----------|-----------|--------|----------------|
 | `netherlands_temperate` | 52°N, 5.5°E | 14°C | 2.3 mm/d | legacy sinusoid (moves in #587) |
 | `kenya_highlands` | 0.4°S, 36.9°E | 24°C | 3.5 mm/d | legacy sinusoid (moves in #588) |
-| `sahel_arid` | 14°N, 2°E | 36.19°C | 1.2 mm/d | station monthly normals |
-| `kenya_coast_lowland` | 3.2°S, 40.1°E | 29.6°C | 2.9 mm/d | station monthly normals |
+| `sahel_arid` | 14°N, 2°E | 36.19°C | 1.52 mm/d (rain normals) | station monthly normals |
+| `kenya_coast_lowland` | 3.2°S, 40.1°E | 29.6°C | 2.9 mm/d (legacy rain; issue 707) | station monthly normals |
 
 Load with `load_climate_presets()`.
 
@@ -83,6 +86,48 @@ every month, and that each array's mean equals its `annual_mean_*` field within
 The extremes injector still runs on top of the normals and biases them warm
 (#579); the fidelity test in `tests/test_weather_generator.py` disables it.
 
+### Rain normals (ADR-019 (f), #575)
+
+Without rain normals the generator draws an exponential amount on every day
+whose monthly mean exceeds 0.01 mm, so it rains on nearly every day of a wet
+month (230 rain days a year in the Netherlands, against 132 at De Bilt). A
+preset may instead carry `monthly_precip_mm` and `monthly_wet_days` (days
+≥ 1 mm), 12 values each, plus a persistence r and a gamma shape k:
+
+- **Occurrence.** A two-state first-order Markov chain (Richardson 1981).
+  With π the month's wet-day fraction (`monthly_wet_days` / days in that
+  month), P(W|D) = π(1 − r) and P(W|W) = π(1 − r) + r. Its stationary wet
+  fraction is π, so the expected rain-day count is the station's. r defaults
+  to 0.25, the relation of Geng, Penning de Vries & Supit (1986) that DSSAT's
+  SIMMETEO uses.
+- **Amount.** On a wet day, 1 mm + Gamma(k, (μ − 1)/k), with μ the station's
+  mean wet-day depth, so the expected monthly total is the station's (WGEN,
+  Richardson & Wright 1984). k defaults to 1, Richardson's exponential.
+- **Streams and seams.** Rain draws come from a dedicated random stream, so a
+  preset's rain does not depend on its temperature, scenario or extremes
+  draws. The chain runs across month ends and New Year within one
+  `generate()` call and starts each call from the stationary distribution;
+  no chain state is saved. Scenario `precip_mult` scales the amount only.
+- **Heavy rain.** The heavy-rain injector fired at a fixed daily rate in
+  every month, including the Sahel dry season. Presets on rain normals set
+  `heavy_rain_probability: 0.0`; the fitted gamma tail supplies heavy days
+  near the observed rate.
+- **Not conditioned.** Rain is independent of temperature and radiation:
+  rain days are not cooler or darker. Richardson's wet/dry conditioning is a
+  follow-up (F-b).
+
+| preset | rain | source |
+|---|---|---|
+| `sahel_arid` | normals, r 0.02, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); r and k fitted on GHCN-Daily NG000001052, 1961-1990 |
+| `netherlands_temperate` | legacy exponential | moves with issue 587 (KNMI De Bilt) |
+| `kenya_highlands` | legacy exponential | moves with issue 588 |
+| `kenya_coast_lowland` | legacy exponential | moves with issue 707 |
+
+The legacy presets still rain on most days of a wet month until their leg
+lands. The Sahel's ≥ 10-day dry spells come out at 1.52 per June-September
+season (Niamey 1961-1990: 1.06), and a first-order chain under-produces the
+longest dry spell (Wilks & Wilby 1999).
+
 ## Derived Variables
 
 ### Photoperiod
@@ -117,7 +162,9 @@ The synthetic generator injects probabilistic extremes:
 - **Frost**: 1-3 days, tmin set to frost intensity
 - **Heavy rain**: single day, precipitation set to intensity, RH 95%
 
-Probabilities and intensities are configured per climate preset.
+Probabilities and intensities are configured per climate preset. The heatwave
+zeroes rain on its days, which removes about 10% of the Sahel's chain rain
+(#579). The heavy-rain injector is off on presets with rain normals.
 
 ## Caching
 
