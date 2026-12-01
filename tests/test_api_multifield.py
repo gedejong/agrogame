@@ -242,7 +242,8 @@ def test_forecast_unknown_field_is_404_without_side_effects(client) -> None:
                 "field_1",
                 "patch 0",
                 "'atlantis'",
-                "['kenya_highlands', 'netherlands_temperate', 'sahel_arid']",
+                "['kenya_coast_lowland', 'kenya_highlands', "
+                "'netherlands_temperate', 'sahel_arid']",
             ],
             id="unknown-climate",
         ),
