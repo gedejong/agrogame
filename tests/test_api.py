@@ -165,9 +165,19 @@ def test_get_game_reports_one_patch_layout(client) -> None:
         json={"fields": [{"field_id": "field_1", "patches": [patch]}]},
     )
     assert resp.status_code == 200
-    assert _layout(client, resp.json()["game_id"]) == [
+    layout = _layout(client, resp.json()["game_id"])
+    # The patch's soil rides along since #688; tests/test_game_layout_soil.py
+    # checks its values. The config part is still compared exactly.
+    soil_keys = {
+        "soil_state",
+        "soil_theta_surface",
+        "som_total_c_g_m2",
+        "root_depth_cm",
+    }
+    assert [{k: v for k, v in p.items() if k not in soil_keys} for p in layout] == [
         {"patch_idx": 0, "soil_name": "Sandy - Sub-Saharan Variant", **patch}
     ]
+    assert [set(p) & soil_keys for p in layout] == [soil_keys]
 
 
 def test_get_game_reports_three_patches_in_order(client) -> None:

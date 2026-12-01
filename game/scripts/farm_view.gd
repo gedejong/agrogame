@@ -241,6 +241,7 @@ func _on_game_loaded(success: bool, data: Dictionary) -> void:
 			status_label.text = "Game %s loaded" % _game_id
 		_load_failures = 0
 		_apply_layout(fields)
+		_take_soil(data.get("fields", {}))
 		_take_crops(data.get("fields", {}))  # tiles start bare; the scenario is sown (#685)
 		_show_balance(data.get("balance_credits", -1))
 		_set_buttons_disabled(false)
@@ -874,6 +875,22 @@ func _take_crops(fields: Dictionary) -> void:
 		_update_crop_visuals(i)
 	_update_harvest_button()
 	_refresh_cards()
+
+
+## Draw each patch's soil from a GET /games/{id} reply's `fields` (#688): the
+## tiles' SOM, theta and top, the slab's faces, and the Soil Analysis panel's
+## source until the first step replaces it. A reply without soil changes nothing.
+func _take_soil(fields: Dictionary) -> void:
+	for field_id: String in fields:
+		var patch_list: Array = fields[field_id]
+		for patch_idx in range(patch_list.size()):
+			var patch: Dictionary = patch_list[patch_idx]
+			if not patch.has("soil_state"):
+				continue
+			for i: int in FarmTiles.write_soil(patch, field_id, patch_idx, _tile_data):
+				_update_tile_shader(i)
+			_last_step_data = {"patches": fields}
+	_slab.update(fields)
 
 
 func _on_season_complete(success: bool, data: Dictionary) -> void:
