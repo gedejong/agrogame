@@ -101,32 +101,47 @@ preset may instead carry `monthly_precip_mm` and `monthly_wet_days` (days
   to 0.25, the relation of Geng, Penning de Vries & Supit (1986) that DSSAT's
   SIMMETEO uses.
 - **Amount.** On a wet day, 1 mm + Gamma(k, (μ − 1)/k), with μ the station's
-  mean wet-day depth, so the expected monthly total is the station's (WGEN,
-  Richardson & Wright 1984). k defaults to 1, Richardson's exponential.
-- **Streams and seams.** Rain draws come from a dedicated random stream, so a
-  preset's rain does not depend on its temperature, scenario or extremes
-  draws. The chain runs across month ends and New Year within one
+  mean wet-day depth, so the expected monthly total is the station's: the
+  WGEN gamma (Richardson & Wright 1984) applied to the excess over the 1 mm
+  WMO threshold. The 1 mm shift is this model's; DSSAT's WGEN draws an
+  unshifted gamma. k defaults to 1, Richardson's exponential.
+- **Streams and seams.** The chain draws from a dedicated random stream, so
+  which days are wet, and their base amounts, do not depend on the
+  temperature, radiation, scenario or extremes draws. Two things act on the
+  chain's output afterwards: the scenario's `precip_mult` scales each amount
+  (occurrence is unchanged), and the heatwave injector sets rain to zero on
+  its days. The chain runs across month ends and New Year within one
   `generate()` call and starts each call from the stationary distribution;
-  no chain state is saved. Scenario `precip_mult` scales the amount only.
+  no chain state is saved.
 - **Heavy rain.** The heavy-rain injector fired at a fixed daily rate in
   every month, including the Sahel dry season. Presets on rain normals set
   `heavy_rain_probability: 0.0`; the fitted gamma tail supplies heavy days
   near the observed rate.
-- **Not conditioned.** Rain is independent of temperature and radiation:
-  rain days are not cooler or darker. Richardson's wet/dry conditioning is a
-  follow-up (F-b).
+- **Not conditioned, but coupled by the heatwave.** The chain is not
+  conditioned on temperature or radiation; Richardson's wet/dry conditioning
+  is a follow-up (F-b). The shipped series are still coupled, because a
+  heatwave day is hot, bright and rain-free. On `sahel_arid` (seeds 42-46,
+  3,653 days from 2024-01-01), rain days are 1.70 °C cooler in Tmax and
+  0.86 MJ/m² darker than dry days in July, and 1.56 °C and 0.77 MJ/m² in
+  August. With the heatwave off the gaps are +0.06/−0.08 °C and
+  −0.07/−0.12 MJ/m². The coupling's size and sign come from the injector,
+  not from station data (#579).
 
 | preset | rain | source |
 |---|---|---|
-| `sahel_arid` | normals, r 0.02, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); r and k fitted on GHCN-Daily NG000001052, 1961-1990 |
+| `sahel_arid` | normals, r 0.02, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); k fitted on GHCN-Daily NG000001052, 1961-1990; r near zero on the same record (see the preset comment) |
 | `netherlands_temperate` | legacy exponential | moves with issue 587 (KNMI De Bilt) |
 | `kenya_highlands` | legacy exponential | moves with issue 588 |
 | `kenya_coast_lowland` | legacy exponential | moves with issue 707 |
 
 The legacy presets still rain on most days of a wet month until their leg
-lands. The Sahel's ≥ 10-day dry spells come out at 1.52 per June-September
-season (Niamey 1961-1990: 1.06), and a first-order chain under-produces the
-longest dry spell (Wilks & Wilby 1999).
+lands. Dry spells: the Sahel generator gives 1.52 dry spells of ≥ 10 days per
+June-September season against 1.06 observed (Niamey 1961-1990, a wetter
+period: 44 against 40 rain days a year), so moderate spells are, if anything,
+slightly too frequent. That sits alongside a known limit of first-order
+chains, which make the season's *longest* spell too short (Wilks & Wilby 1999;
+NL 15.4 against 20.4 days): the two concern different parts of the
+spell-length distribution.
 
 ## Derived Variables
 

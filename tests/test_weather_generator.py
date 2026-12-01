@@ -679,3 +679,91 @@ def test_wet_day_at_the_threshold_depth_draws_no_amount() -> None:
             for r in gen.generate(400, date(2024, 1, 1), scenario).records
         }
         assert amounts == {0.0, depth}, (scenario, amounts)
+
+
+def test_amount_shape_follows_k() -> None:
+    """#575 AC3/D3: the excess over 1 mm has CV = 1/sqrt(k), the gamma's own.
+
+    A fixture with k = 0.5 (CV 1.414) against k = 1 (the exponential, CV 1):
+    about 22,000 wet days each, so the sampling error of the CV is about 0.01.
+    """
+    for k in (0.5, 1.0):
+        preset = replace(_chain_preset([0.3] * 12), precip_amount_gamma_shape=k)
+        preset = replace(
+            preset,
+            monthly_precip_mm=[11.0 * w for w in preset.monthly_wet_days],
+            annual_mean_precip_mm_day=sum(11.0 * w for w in preset.monthly_wet_days)
+            / 365.25,
+        )
+        excess = [
+            (r.precip_mm or 0.0) - 1.0
+            for seed in range(20)
+            for r in SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(3653, date(2024, 1, 1))
+            .records
+            if _wet(r)
+        ]
+        mean = sum(excess) / len(excess)
+        sd = (sum((x - mean) ** 2 for x in excess) / (len(excess) - 1)) ** 0.5
+        assert abs(mean - 10.0) <= 0.3, (k, mean)
+        assert abs(sd / mean - k**-0.5) <= 0.05, (k, sd / mean)
+
+
+def test_sahel_heavy_rain_days_come_from_the_fitted_tail() -> None:
+    """#575 D3/D4: days >= 40 mm at about the observed rate, with no injector.
+
+    AC5 panel (extremes off, seeds 42-46 x 3,653 days): k = 0.72 gives 2.86
+    days/yr; the exponential (k = 1) would give 1.78. Observed 3.3 (GHCN-Daily
+    NG000001052, 1961-1990, the record k was fitted on). The band's lower edge
+    sits two sampling SDs (~0.24/yr over ~140 events) under 2.86, the upper
+    edge at the observed rate.
+    """
+    preset = _no_extremes(_shipped("sahel_arid"))
+    heavy = sum(
+        (r.precip_mm or 0.0) >= 40.0
+        for seed in range(42, 47)
+        for r in SyntheticWeatherGenerator(preset, seed=seed)
+        .generate(3653, date(2024, 1, 1))
+        .records
+    )
+    rate = heavy / (5 * 3653 / 365.25)
+    assert 2.4 <= rate <= 3.3, rate
+
+
+def test_rain_draws_leave_the_main_stream_untouched() -> None:
+    """#575 AC3 Stream: rain parameters never move the other weather.
+
+    All rain draws come from the dedicated precip stream, so changing r, k or
+    the wet-day counts must leave Tmin, Tmax, shortwave, RH and wind ``==``
+    (shipped Sahel, extremes on). Were rain drawn from the main stream, a
+    different k changes ``gammavariate``'s draw count and everything after it.
+    """
+    sahel = _shipped("sahel_arid")
+    variants = [
+        replace(sahel, precip_amount_gamma_shape=1.0),
+        replace(sahel, precip_occurrence_persistence=0.5),
+        replace(
+            sahel,
+            monthly_wet_days=[min(2.0 * w, 28.0) for w in sahel.monthly_wet_days],
+        ),
+    ]
+
+    def others(preset: ClimatePreset) -> list[tuple[object, ...]]:
+        recs = SyntheticWeatherGenerator(preset, seed=42).generate(
+            730, date(2024, 1, 1)
+        )
+        return [
+            (r.tmin_c, r.tmax_c, r.shortwave_mj_m2, r.relative_humidity_pct, r.wind_m_s)
+            for r in recs.records
+        ]
+
+    def rain(preset: ClimatePreset) -> list[float]:
+        recs = SyntheticWeatherGenerator(preset, seed=42).generate(
+            730, date(2024, 1, 1)
+        )
+        return [r.precip_mm or 0.0 for r in recs.records]
+
+    base = others(sahel)
+    for variant in variants:
+        assert rain(variant) != rain(sahel)
+        assert others(variant) == base
