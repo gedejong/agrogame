@@ -126,6 +126,17 @@ static func carbon_label() -> String:
 	return "gC/m²"
 
 
+## SOM carbon (API g C/m²) in the display unit, thousands separated: "7,345".
+static func som_text(som_g_m2: float) -> String:
+	var digits := str(roundi(UiTheme.to_display_mass_from_gm2(som_g_m2)))
+	var out := ""
+	for i in range(digits.length()):
+		if i > 0 and (digits.length() - i) % 3 == 0:
+			out += ","
+		out += digits[i]
+	return out
+
+
 static func format_mass(value_kg_ha: float, decimals: int = 2) -> String:
 	"""Format a kg/ha value in the active display unit with smart precision."""
 	var v: float = to_display_mass(value_kg_ha)

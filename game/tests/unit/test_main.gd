@@ -9,8 +9,10 @@ class CreateStub:
 	extends Node
 	var fields: Array = []
 	var ok: bool = true
+	var created: int = 0
 
 	func create_game(callback: Callable, fields_arg: Array = []) -> void:
+		created += 1
 		fields = fields_arg
 		callback.call(ok, {"game_id": "g-sahel"} if ok else {})
 
@@ -88,3 +90,21 @@ func test_failed_creation_stays_on_title() -> void:
 	assert_eq(changes, [], "no scene change")
 	assert_eq(GameState.game_id, "", "nothing handed over")
 	assert_string_contains(main.status_label.text, "could not reach backend")
+
+
+## #701: debug/load_game_id hands that game to the farm view, creating none,
+## even with skip_menu on (as project.godot ships it).
+func test_load_game_id_hands_that_game_over_without_creating_one() -> void:
+	var stub := CreateStub.new()
+	var changes: Array = []
+	var main := _ready_main(stub, changes)
+	var skip: bool = ProjectSettings.get_setting("agrogame/debug/skip_menu", false)
+	ProjectSettings.set_setting("agrogame/debug/skip_menu", true)
+	ProjectSettings.set_setting("agrogame/debug/load_game_id", "g-mid")
+	main._auto_start()
+	ProjectSettings.set_setting("agrogame/debug/load_game_id", "")
+	ProjectSettings.set_setting("agrogame/debug/skip_menu", skip)
+	assert_eq(stub.created, 0, "no game created")
+	assert_eq(GameState.game_id, "g-mid")
+	assert_eq(changes, [["res://scenes/farm_view.tscn", "g-mid"]])
+	GameState.game_id = ""
