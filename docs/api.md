@@ -116,6 +116,11 @@ external automation. In-memory game sessions are keyed by `game_id`.
   `DayWeatherResponse`, `null` before the first step of a season), and
   `current_day` is the number of days stepped this season (it read 0 after any
   `/step` before #701). The client applies the reply as it applies a step reply.
+  On every `/step` and `GET` reply `date` is the session date: the day the
+  next `/step` simulates, the day an `/action` lands on and the first
+  `/forecast` row. `weather` is the day before it, the last stepped day, and
+  carries that day's own `date`, which the HUD weather label shows as `MM-DD`
+  beside its temperatures and rain (#709).
   A new game reads `crop_stage` `planted`, `growth_vs_potential` `null` and
   `root_zone_water_fraction` 1.0 (the field-capacity start). **Caveat:** the
   event recorder is not saved, so after `/load` each patch's `events` is `[]`
