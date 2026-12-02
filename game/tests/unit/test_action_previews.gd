@@ -63,3 +63,45 @@ func test_a_held_bar_or_an_unaffordable_cost_disables_the_button() -> void:
 	api.affordable = false
 	previews.refresh("g", "field_1")
 	assert_true(previews.button_for("tillage").disabled, "unaffordable")
+
+
+## (#717) The bar's params are the server's BAR_QUOTE_PARAMS, which GET
+## /games/{id} prices as `action_costs`; the pytest
+## tests/test_game_load_action_costs.py::test_bar_parameters_are_pinned holds the
+## server to the same literals, so neither side can change them alone.
+func test_params_for_are_the_servers_bar_quote_params() -> void:
+	var api := Api.new()
+	add_child_autofree(api)
+	var previews := ActionPreviews.new(
+		api, _buttons(), func(_b: int) -> void: pass, func() -> bool: return false
+	)
+	var sent := {}
+	for spec: Dictionary in ActionPreviews.ACTIONS:
+		sent[spec["action"]] = previews.params_for(spec)
+	assert_eq(sent.keys(), ["irrigate", "fertilize", "tillage", "lime"])
+	assert_eq(sent["irrigate"], {"amount_mm": 20})
+	assert_eq(sent["fertilize"], {"type": "urea", "amount_kg_ha": 25.0})
+	assert_eq(sent["tillage"], {"intensity": 0.8})
+	assert_eq(sent["lime"], {"amount_kg_ha": 1000.0, "layer": 0})
+	assert_eq(typeof(sent["irrigate"]["amount_mm"]), TYPE_INT)
+	assert_eq(typeof(sent["fertilize"]["amount_kg_ha"]), TYPE_FLOAT)
+	assert_eq(typeof(sent["lime"]["amount_kg_ha"]), TYPE_FLOAT)
+	assert_eq(typeof(sent["lime"]["layer"]), TYPE_INT)
+
+
+## (#717) Quotes keyed by action land on their buttons as preview replies do;
+## a missing one is left alone.
+func test_apply_quotes_prices_each_present_action() -> void:
+	var api := Api.new()
+	add_child_autofree(api)
+	var balances: Array = []
+	var previews := ActionPreviews.new(
+		api, _buttons(), func(b: int) -> void: balances.append(b), func() -> bool: return false
+	)
+	var quote := {"cost_credits": 125, "balance_credits": 60, "affordable": false}
+	previews.apply_quotes({"lime": quote, "plant": quote})
+	assert_eq(previews.button_for("lime").text, "Lime (from 125cr)")
+	assert_true(previews.button_for("lime").disabled)
+	assert_eq(previews.button_for("irrigate").text, "", "no quote, untouched")
+	assert_eq(balances, [60])
+	assert_eq(api.calls, [], "no request")
