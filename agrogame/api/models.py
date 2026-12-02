@@ -380,6 +380,11 @@ class GameStatusResponse(BaseModel):
         description="The first field's outlook, as /forecast sends it; [] once"
         " the season's series is exhausted (#714)",
     )
+    action_costs: dict[str, ActionPreviewResponse] = Field(
+        default_factory=dict,
+        description="The action bar's /action/preview replies on the first field,"
+        " keyed irrigate, fertilize, tillage, lime (#717)",
+    )
 
 
 class GameCreatedResponse(BaseModel):
