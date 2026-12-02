@@ -193,6 +193,7 @@ func test_a_reply_without_an_outlook_leaves_the_panel_alone() -> void:
 func test_a_reconcile_ignores_the_outlook() -> void:
 	var view := _enter(_reply(ScenarioCatalog.DEFAULT_ID, NL_DAY92))
 	var before := _rows(view)
+	assert_eq(before.size(), 5, "the load filled the outlook")
 	var reread := _reply(ScenarioCatalog.DEFAULT_ID, [])
 	view._on_reconciled(true, reread, "Action timed out", view._releases)
 	assert_eq(_rows(view), before)

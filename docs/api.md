@@ -138,7 +138,7 @@ external automation. In-memory game sessions are keyed by `game_id`.
   helper, over `min(5, days left)` days; `[]` once the season's series is
   exhausted (day 200), and no refill. The client fills its 5-Day Outlook from
   it on load, so the load stays one request. Unlike `/forecast`, these reads
-  change nothing: before a season's first `/step` there is no series yet, so
+  change nothing: before the game's first `/step` there is no series yet, so
   the outlook previews the default-seed (42) series without storing it, and a
   later `/step?seed=N` still generates and plays seed N (its outlook then
   differs from the preview; the client always plays 42). `/forecast` still
