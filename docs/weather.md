@@ -121,21 +121,21 @@ preset may instead carry `monthly_precip_mm` and `monthly_wet_days` (days
   conditioned on temperature or radiation; Richardson's wet/dry conditioning
   is a follow-up (F-b). The shipped series are still coupled, because a
   heatwave day is hot, bright and rain-free. On `sahel_arid` (seeds 42-46,
-  3,653 days from 2024-01-01), rain days are 1.70 °C cooler in Tmax and
-  0.86 MJ/m² darker than dry days in July, and 1.56 °C and 0.77 MJ/m² in
-  August. With the heatwave off the gaps are +0.06/−0.08 °C and
-  −0.07/−0.12 MJ/m². The coupling's size and sign come from the injector,
+  3,653 days from 2024-01-01), rain days are 1.88 °C cooler in Tmax and
+  0.73 MJ/m² darker than dry days in July, and 1.38 °C and 0.75 MJ/m² in
+  August. With the heatwave off the gaps are −0.05/+0.08 °C and
+  −0.01/−0.08 MJ/m². The coupling's size and sign come from the injector,
   not from station data (#579).
 
 | preset | rain | source |
 |---|---|---|
-| `sahel_arid` | normals, r 0.02, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); k fitted on GHCN-Daily NG000001052, 1961-1990; r near zero on the same record (see the preset comment) |
+| `sahel_arid` | normals, r 0.028, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); k fitted on GHCN-Daily NG000001052, 1961-1990 (June-September), r on 1961-1981 (ADR-019 (f)) |
 | `netherlands_temperate` | legacy exponential | moves with issue 587 (KNMI De Bilt) |
 | `kenya_highlands` | legacy exponential | moves with issue 588 |
 | `kenya_coast_lowland` | legacy exponential | moves with issue 707 |
 
 The legacy presets still rain on most days of a wet month until their leg
-lands. Dry spells: the Sahel generator gives 1.52 dry spells of ≥ 10 days per
+lands. Dry spells: the Sahel generator gives 1.58 dry spells of ≥ 10 days per
 June-September season against 1.06 observed (Niamey 1961-1990, a wetter
 period: 44 against 40 rain days a year), so moderate spells are, if anything,
 slightly too frequent. That sits alongside a known limit of first-order

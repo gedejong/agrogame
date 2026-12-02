@@ -6,8 +6,8 @@
 Accepted, 2026-12-01 (Edwin). Edwin ruled D1-D5 on #560 (2026-11-18) and
 accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.
 
-Amendment (f) Precipitation: **Proposed** (#575). Edwin ruled its D1-D4 on
-2026-11-18; the amendment text awaits his acceptance before #575 merges.
+Amendment (f) Precipitation: Accepted, 2026-12-02 (Edwin), with Niamey
+r = 0.028 (#575). Edwin ruled its D1-D4 on 2026-11-18.
 
 ## Context
 
@@ -83,7 +83,7 @@ monthly path, this ADR, the fidelity test and the docs. Gates as of
 - the NL leg (#587) waits for #578 and this leg;
 - the Kenya leg (#588) waits for #432 and #495.
 
-**(f) Precipitation** (amendment, Proposed; #575). Rain gets the same
+**(f) Precipitation** (amendment, accepted 2026-12-02; #575). Rain gets the same
 treatment as temperature: cited station normals, per preset, per leg.
 
 *Problem.* The legacy generator draws an exponential amount on every day whose
@@ -121,8 +121,8 @@ the Sahel dry season.
 k = 1 / fitted k, as measured in the #575 refinement: De Bilt ≥ 35 mm
 0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm 3.3 / 2.0 / 2.65 (k 0.72); Nairobi
 JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68). On the shipped Sahel preset (seeds
-42-46 × 3,653 days from 2024-01-01) the fitted rate is 2.86 per year with
-extremes off and 2.64 with the heatwave's rain-zeroing. k is the MLE gamma
+42-46 × 3,653 days from 2024-01-01, r = 0.028) the fitted rate is 2.84 per
+year with extremes off and 2.62 with the heatwave's rain-zeroing. k is the MLE gamma
 shape of (amount − 1 mm + 0.05 mm) on the daily records.
 
 *D4, heavy-rain injector off* (`heavy_rain_probability: 0.0`) on presets with
@@ -136,21 +136,22 @@ synoptic sums).
 
 | preset | `monthly_precip_mm`, `monthly_wet_days` | r | k | r, k from | leg |
 |---|---|---|---|---|---|
-| `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.02 (see below) | 0.72 | GHCN-Daily NG000001052: k 1961-1990 June-September; r see below | #575 |
+| `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.028 | 0.72 | GHCN-Daily NG000001052: k 1961-1990 June-September; r 1961-1981 May-September (below) | #575 |
 | `netherlands_temperate` | KNMI De Bilt `etmgeg_260` RH, 1991-2020: 855 mm, 132.0 days | 0.31 | 0.88 | same record | issue 587 |
 | `kenya_highlands` | totals KMD Nyeri via WWIS (2949), counts Nairobi WWIS (251) (#560 D5 a): 964 mm, 93 days | 0.30 | 0.68 | GHCN-Daily KE000063740 (JKIA), 1961-1990 | issue 588 |
 | `kenya_coast_lowland` | not yet fitted (legacy rain) | — | — | — | issue 707 |
 
-*Sahel r provenance.* Niamey has almost no day-to-day rain persistence.
-Fitted as described in the YAML comment (transition-weighted monthly
-P(W|W) − P(W|D), months with ≥ 30 wet-day transitions, consecutive recorded
-days only), GHCN-Daily NG000001052 gives 0.028 over 1961-1981 (May-September;
-the near-complete span) and −0.007 over 1961-1990 (May-October; 1982-1990 is
-25-60% missing). GSOD 1991-2020 gives −0.05. The shipped 0.02 is the #575
-refinement's value. It reproduces only when missing days are counted as dry
-(0.019 and 0.023), but lies inside the clean fits' spread. The fitting script
-is posted on PR #708. Moving the value is a calibration ruling, not part of
-this amendment.
+*Sahel r* (Edwin, 2026-12-02). Niamey has almost no day-to-day rain
+persistence. r = 0.028 is the transition-weighted mean of the monthly
+P(W|W) − P(W|D) (wet ≥ 1.0 mm), over months with ≥ 30 transitions out of a
+wet day and counting only transitions between consecutive recorded days, on
+GHCN-Daily NG000001052 for **1961-1981** (May-September qualify), the
+near-complete part of the record. The same method over 1961-1990 gives
+−0.007 (May-October; 1982-1990 is 25-60% missing), which r ≥ 0 cannot carry,
+and GSOD 1991-2020 gives −0.05. The refinement's earlier 0.02 reproduced only
+with missing days counted as dry. The fitting script is posted on PR #708.
+Moving r from 0.02 to 0.028 leaves the Sahel rice median on seeds 42-51 at
+238 g/m² and every Sahel invariant holding at every seed.
 
 *Per-leg rulings, preview.* Rain alone moves no realism bound for the Sahel
 (`test_realism.py` 57/57 on #575). Each other leg rules once on its own

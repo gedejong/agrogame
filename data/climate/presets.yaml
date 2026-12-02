@@ -72,21 +72,20 @@ climates:
   #   the transition-weighted mean of the monthly P(W|W) - P(W|D) (wet =
   #   >= 1.0 mm) over months with >= 30 transitions out of a wet day, counting
   #   only transitions between two consecutive recorded days. That gives
-  #   0.028 over 1961-1981 (May-Sep; the near-complete part of the record)
-  #   and -0.007 over 1961-1990 (May-Oct; 1982-1990 is 25-60% missing). GSOD
-  #   1991-2020 (partial) gives -0.05. The value 0.02 is the #575 refinement's;
-  #   it reproduces only if missing days are counted as dry (0.019 for
-  #   1961-1981, 0.023 for 1961-1990). It lies inside the spread of the clean
-  #   fits, which the chain cannot tell apart at 50 seed-years (#575 AC6a,
-  #   tolerance 0.03). Fitting script: PR #708.
+  #   0.028 over 1961-1981 (May-Sep; the near-complete part of the record),
+  #   the value shipped (Edwin, 2026-12-02, ADR-019 (f)). Over 1961-1990 the
+  #   same method gives -0.007 (May-Oct; 1982-1990 is 25-60% missing), which
+  #   r >= 0 cannot carry; GSOD 1991-2020 (partial) gives -0.05. The #575
+  #   refinement's 0.02 reproduced only with missing days counted as dry.
+  #   Fitting script: PR #708.
   #   annual_mean_precip_mm_day = 554.2 / 365.25 (informational; loader check,
   #   tolerance 0.01). rainfall_monthly_weights is dropped: the arrays replace it.
   #   heavy_rain_probability is 0.0 (#575 D4): the old injector added 40 mm
   #   storms at a fixed daily rate in every month, including the dry season,
   #   while the fitted gamma tail already gives heavy days near the observed
-  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.86/yr with extremes off and
-  #   2.64/yr with the heatwave's rain-zeroing (seeds 42-46 x 3653 d from
-  #   2024-01-01; #575 re-refinement).
+  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.84/yr with extremes off and
+  #   2.62/yr with the heatwave's rain-zeroing (seeds 42-46 x 3653 d from
+  #   2024-01-01; #575, re-measured at r = 0.028).
   sahel_arid:
     name: "Sahel - Semi-Arid"
     latitude_deg: 14.0
@@ -105,7 +104,7 @@ climates:
     # Jan  Feb  Mar  Apr  May   Jun   Jul    Aug    Sep   Oct   Nov  Dec
     monthly_precip_mm: [0.0, 0.3, 0.2, 9.8, 25.3, 78.6, 145.6, 192.6, 85.1, 16.7, 0.0, 0.0]
     monthly_wet_days: [0.0, 0.0, 0.1, 1.0, 2.7, 6.0, 9.7, 12.1, 6.8, 1.7, 0.0, 0.0]
-    precip_occurrence_persistence: 0.02
+    precip_occurrence_persistence: 0.028
     precip_amount_gamma_shape: 0.72
     heatwave_probability: 0.02
     frost_probability: 0.0
