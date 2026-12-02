@@ -107,6 +107,20 @@ external automation. In-memory game sessions are keyed by `game_id`.
   `root_depth_cm` (cm). They hold the day-0 state on a new game and the live
   state on a stepped or loaded one, so the client draws the slab faces, the
   tiles' soil and the status line on load, before the next step.
+  Since #701 each patch carries every `/step` patch member under the same name,
+  built by the same code: also `crop_stage`, `dev_stage`, `lai`, `grain_g_m2`,
+  `water_stress`, `growth_vs_potential`, `root_zone_water_fraction`,
+  `depletion_fraction_p` and `events`. Right after a `/step` these equal that
+  reply's patch exactly. The reply also carries `date` (the session date, ISO,
+  as `/step`'s `date`) and `weather` (the last stepped day's
+  `DayWeatherResponse`, `null` before the first step of a season), and
+  `current_day` is the number of days stepped this season (it read 0 after any
+  `/step` before #701). The client applies the reply as it applies a step reply.
+  A new game reads `crop_stage` `planted`, `growth_vs_potential` `null` and
+  `root_zone_water_fraction` 1.0 (the field-capacity start). **Caveat:** the
+  event recorder is not saved, so after `/load` each patch's `events` is `[]`
+  until the next step; the Water and Nutrients gauges and the stress icons,
+  which read `events`, show no stress until then (issue 530 owns saving it).
   `fields` lists every field in creation order, and the client lays out every
   field from it (#600): fields as row bands of the 6x6 map in this order, each
   field's patches as column bands, and day results, Plant and Harvest mapped by
