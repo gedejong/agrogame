@@ -143,6 +143,17 @@ external automation. In-memory game sessions are keyed by `game_id`.
   later `/step?seed=N` still generates and plays seed N (its outlook then
   differs from the preview; the client always plays 42). `/forecast` still
   stores the series it generates, which pins that season's seed.
+  Both also carry `action_costs` (#717): the action bar's four
+  `/action/preview` replies on the first field (creation order), keyed
+  `irrigate`, `fertilize`, `tillage` and `lime`, each an
+  `ActionPreviewResponse` built by the same helper as `/action/preview`, with
+  the params the client previews: `{"amount_mm": 20}`,
+  `{"type": "urea", "amount_kg_ha": 25.0}` (the cheapest Fertilize tier),
+  `{"intensity": 0.8}` and `{"amount_kg_ha": 1000.0, "layer": 0}` (the
+  cheapest Lime tier). These prices read only the price table, so they do not
+  vary by field or day today; `balance_credits` and `affordable` follow the
+  ledger. The client prices and gates the bar from them on load, so the load
+  stays one request. A read: it prices and changes nothing.
 - `GET /api/v1/games/{game_id}/forecast?field_id=<id>` — short-range forecast:
   weather plus a projected water-stress and mineral-N trajectory for decision
   support, anchored on patch 0 of `field_id` (#547). Without `field_id` it
