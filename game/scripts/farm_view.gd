@@ -251,6 +251,8 @@ func _on_game_loaded(success: bool, data: Dictionary) -> void:
 		if data.has("forecast"):  # the first field's outlook, sent since #714; [] applies too
 			forecast_panel.update_forecast(data["forecast"])
 		_set_buttons_disabled(false)
+		# The bar's prices, sent since #717; after the blanket enable, so they gate.
+		_previews.apply_quotes(data.get("action_costs", {}))
 
 
 ## Apply a GET /games/{id} reply as the /step reply of its day (#701): its
