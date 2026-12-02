@@ -273,16 +273,32 @@ func test_day0_load_gauges_and_hud() -> void:
 		assert_false(view.harvest_btn.disabled, "a standing crop")
 
 
-## (6) A fallow patch on the new server ("" stage) still takes the day path.
+## (6) A fallow patch on the new server ("" stage) still takes the day path. The
+## branch reads field 1's patch 0, so that is the fallow one (a per-patch harvest
+## leaves it so): a truthiness test would send this load down the old path.
 func test_fallow_patch_takes_the_day_path() -> void:
 	var option := ScenarioCatalog.option_count() - 1
 	var day := _kenya_day60()
-	var bare: Dictionary = day["field_2"][0]
+	var bare: Dictionary = day["field_1"][0]
 	bare.merge({"crop_key": "", "crop_stage": "", "lai": 0.0, "events": []}, true)
 	var view := _enter(_game(_layout(day, option), 60, "2024-05-31", null))
 	assert_eq(view.date_label.text, "Day 60 | 2024-05-31")
-	assert_eq(_texts(view)[1], "Field 2 · bare\nOK")
+	assert_eq(_texts(view)[0], "Field 1 · bare\nOK")
+	assert_eq(_texts(view)[1], "Field 2 · spring wheat\nvegetative · Nutrients 51")
 	assert_eq(view.weather_label.text, "", "a null weather draws nothing")
+
+
+## (6) The day path sets the Soil Analysis source as #688 does: the panel opens on
+## the loaded soil instead of asking for a step.
+func test_soil_panel_opens_after_a_day_load() -> void:
+	var weather := {"date": "2024-05-30", "tmin_c": 13.1, "tmax_c": 25.1, "rain_mm": 1.2}
+	var reply := _game(_layout(_nl_day60(), ScenarioCatalog.DEFAULT_ID), 60, "2024-05-31", weather)
+	var view := _enter(reply)
+	_select(view, "field_1", 0)
+	view._on_soil_view()
+	assert_true(view._soil_panel.is_open(), view.status_label.text)
+	assert_ne(view.status_label.text, "Step at least 1 day to see soil data")
+	view._soil_panel.hide_nutrient_panel()
 
 
 ## (10) History after a load holds the loaded day per patch; a step adds one.
