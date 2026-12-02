@@ -291,11 +291,11 @@ func _assert_chain_shown(view: Node3D, chain: int) -> void:
 		var spec: Dictionary = ActionPreviews.ACTIONS[i]
 		var btn: Button = view._previews.button_for(spec["action"])
 		var code: int = 10 * chain + i + 1
-		var label := ActionCost.format_button_label(
-			spec["label"], code, spec.get("variable_cost", false)
-		)
+		var variable: bool = spec.get("variable_cost", false)
+		var label := ActionCost.format_bar_label(spec["label"], code, variable)
 		assert_eq(btn.text, label, "chain %d's price" % chain)
-		assert_eq(btn.tooltip_text, ActionCost.tooltip_text(spec["action"], code, 1000 + code))
+		var tip := ActionCost.tooltip_text(spec["action"], code, 1000 + code, variable)
+		assert_eq(btn.tooltip_text, tip)
 		assert_false(btn.disabled, "%s enabled by chain %d's reply" % [spec["label"], chain])
 	assert_eq(view._balance_credits, 1000 + 10 * chain + 4, "balance from the last reply")
 

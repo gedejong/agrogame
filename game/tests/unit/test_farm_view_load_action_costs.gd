@@ -109,9 +109,7 @@ func test_a_load_prices_the_bar_with_one_request() -> void:
 	var api: ApiClientTest.StubClient = pair[1]
 	api.reply_ok("game", _reply(9799, _quotes(9799)))
 	var texts: Array = _bar(view).map(func(b: Button) -> String: return b.text)
-	var priced := [
-		"Irrigate (40cr)", "Fertilize (from 86cr)", "Tillage (50cr)", "Lime (from 125cr)"
-	]
+	var priced := ["Irrigate 40cr", "Fertilize 86cr+", "Tillage 50cr", "Lime 125cr+"]
 	assert_eq(texts, priced)
 	assert_eq(view.irrigate_btn.tooltip_text, "Irrigate costs 40 credits (balance: 9799).")
 	for btn: Button in _bar(view):
@@ -125,7 +123,7 @@ func test_load_equals_the_step_path() -> void:
 	stepped._previews.refresh("g", "field_1")
 	var loaded := _enter(_reply(9799, _quotes(9799)))
 	assert_eq(_read(loaded), _read(stepped))
-	var fertilize := ["Fertilize (from 86cr)", "Fertilize costs 86 credits (balance: 9799).", false]
+	var fertilize := ["Fertilize 86cr+", "Fertilize costs from 86 credits (balance: 9799).", false]
 	assert_eq(_read(loaded)[1], fertilize)
 	var api: ActiveTest.Stub = loaded._api_client
 	assert_eq(api.calls, [["get_game", "g"]], "one get_game: no previews")
@@ -137,16 +135,16 @@ func test_a_low_balance_load_gates_fertilize_and_lime() -> void:
 	assert_eq(
 		_read(view),
 		[
-			["Irrigate (40cr)", "Irrigate costs 40 credits (balance: 60).", false],
+			["Irrigate 40cr", "Irrigate costs 40 credits (balance: 60).", false],
 			[
-				"Fertilize (from 86cr)",
-				"Fertilize costs 86 credits — you only have 60 (short 26). Not enough credits.",
+				"Fertilize 86cr+",
+				"Fertilize costs from 86 credits — you only have 60 (short 26). Not enough credits.",
 				true
 			],
-			["Tillage (50cr)", "Tillage costs 50 credits (balance: 60).", false],
+			["Tillage 50cr", "Tillage costs 50 credits (balance: 60).", false],
 			[
-				"Lime (from 125cr)",
-				"Lime costs 125 credits — you only have 60 (short 65). Not enough credits.",
+				"Lime 125cr+",
+				"Lime costs from 125 credits — you only have 60 (short 65). Not enough credits.",
 				true
 			],
 		]
@@ -163,7 +161,7 @@ func test_the_config_only_path_applies_the_quotes() -> void:
 	reply["balance_credits"] = 60
 	reply["action_costs"] = _quotes(60)
 	var view := _enter(reply)
-	assert_eq(_read(view)[3][0], "Lime (from 125cr)")
+	assert_eq(_read(view)[3][0], "Lime 125cr+")
 	assert_true(view.lime_btn.disabled, "unaffordable after the blanket enable")
 	assert_false(view.tillage_btn.disabled)
 
@@ -173,7 +171,7 @@ func test_a_partial_reply_prices_only_its_actions() -> void:
 	var quotes := _quotes(9799)
 	quotes.erase("lime")
 	var view := _enter(_reply(9799, quotes))
-	assert_eq(view.tillage_btn.text, "Tillage (50cr)")
+	assert_eq(view.tillage_btn.text, "Tillage 50cr")
 	assert_eq(view.lime_btn.text, "Lime")
 	assert_eq(view.lime_btn.tooltip_text, "")
 
