@@ -126,7 +126,7 @@ external automation. In-memory game sessions are keyed by `game_id`.
   field's patches as column bands, and day results, Plant and Harvest mapped by
   (field, patch). Irrigate, Fertilize, Tillage and Lime still name `field_1`
   until the client's active field (#601). `GET /status` carries the same
-  member. An unknown `game_id` is a 404.
+  `fields`, and also the same `current_day`, `date` and `weather` (#701). An unknown `game_id` is a 404.
 - `GET /api/v1/games/{game_id}/forecast?field_id=<id>` — short-range forecast:
   weather plus a projected water-stress and mineral-N trajectory for decision
   support, anchored on patch 0 of `field_id` (#547). Without `field_id` it
