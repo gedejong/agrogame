@@ -248,6 +248,8 @@ func _on_game_loaded(success: bool, data: Dictionary) -> void:
 			_take_soil(data.get("fields", {}))
 			_take_crops(data.get("fields", {}))  # tiles start bare; the scenario is sown (#685)
 			_show_balance(data.get("balance_credits", -1))
+		if data.has("forecast"):  # the first field's outlook, sent since #714; [] applies too
+			forecast_panel.update_forecast(data["forecast"])
 		_set_buttons_disabled(false)
 
 
