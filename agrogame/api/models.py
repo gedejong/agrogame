@@ -375,6 +375,11 @@ class GameStatusResponse(BaseModel):
         default_factory=dict,
         description="Each field's patches in patch order, with current config (#516)",
     )
+    forecast: list[ForecastDayResponse] = Field(
+        default_factory=list,
+        description="The first field's outlook, as /forecast sends it; [] once"
+        " the season's series is exhausted (#714)",
+    )
 
 
 class GameCreatedResponse(BaseModel):
