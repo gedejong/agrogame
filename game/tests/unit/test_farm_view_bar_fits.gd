@@ -132,3 +132,15 @@ func test_holding_the_bar_disables_the_time_controls() -> void:
 	view._set_buttons_disabled(false)
 	for btn: Button in [view.next_day_btn, view.ff7_btn, view.ff_all_btn]:
 		assert_false(btn.disabled, btn.name)
+
+
+## (A1, A2) Time controls on the info row; the bar is field actions | crop | views.
+func test_the_bar_is_grouped() -> void:
+	var view := _enter()
+	for btn: Button in [view.next_day_btn, view.ff7_btn, view.ff_all_btn]:
+		assert_eq(btn.get_parent().name, "TopBar", btn.name)
+	var bar: Node = view.irrigate_btn.get_parent()
+	var names: Array = bar.get_children().map(func(n: Node) -> String: return n.name)
+	var groups := ["ActiveFieldLabel", "IrrigateButton", "FertilizeButton", "TillageButton"]
+	groups.append_array(["LimeButton", "Sep2", "PlantButton", "HarvestButton", "Sep3"])
+	assert_eq(names, groups + ["SoilViewButton"])
