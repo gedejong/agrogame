@@ -116,6 +116,7 @@ def test_shadow_is_read_only_over_two_seasons(seed: int) -> None:
 def test_potential_bounds_actual_and_follows_its_stage(seed: int) -> None:
     fm = _manager()
     ratios: dict[int, float] = {}
+    season2: dict[int, tuple[dict[str, Any], PhenologyStage]] = {}
     for day in range(2 * SEASON):
         if day == SEASON:
             old = _patch(fm).orch.potential_canopy
@@ -132,11 +133,24 @@ def test_potential_bounds_actual_and_follows_its_stage(seed: int) -> None:
         assert orch.canopy.state.biomass_g_m2 <= pot.state.biomass_g_m2, f"day {day}"
         if pot.state.biomass_g_m2 > 0.0:
             ratios[day] = orch.canopy.state.biomass_g_m2 / pot.state.biomass_g_m2
-    # Season 1 is a drought (#660 B8): far below potential by day 45. Season 2,
-    # sown into the rains, starts again from its own potential: a shadow that
-    # carried season 1's biomass would read far below 0.9.
+        if day >= SEASON:
+            season2[day] = (pot.state.to_dict(), pot._current_stage)
+    # Season 1 is a drought (#660 B8): far below potential by day 45.
     assert ratios[44] < 0.40
-    assert ratios[SEASON + 20] > 0.90
+    # Season 2 starts afresh. The potential runs with water and nutrients
+    # unlimited (van Ittersum & Rabbinge 1997), so it depends only on
+    # temperature, radiation and stage: the replanted shadow must equal a fresh
+    # run's shadow every day. A ratio is the wrong observable for the reset,
+    # because after a July sowing it follows the season's rain (station rain
+    # normals, #575: 0.09-1.00 on day 20 over seeds 42-51).
+    fresh_fm = _manager()
+    for day in range(SEASON, 2 * SEASON):
+        _step(fresh_fm, _weather(seed)[day])
+        want = _patch(fresh_fm).orch.potential_canopy
+        assert want is not None
+        assert season2[day][0] == want.state.to_dict(), f"day {day}"
+        assert season2[day][1] == want._current_stage, f"day {day}"
+    assert season2[SEASON + 20][0]["biomass_g_m2"] > 0.0
     # Maturity freezes both canopies, so the ratio freezes too.
     assert _patch(fm).orch.phenology.state.stage == PhenologyStage.MATURITY
     assert ratios[2 * SEASON - 1] == ratios[2 * SEASON - 2]
