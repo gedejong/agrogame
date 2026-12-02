@@ -163,7 +163,7 @@ def test_sahel_rain_normals_loaded() -> None:
     ]
     assert round(sum(sahel.monthly_precip_mm), 1) == 554.2
     assert round(sum(sahel.monthly_wet_days), 1) == 40.1
-    assert sahel.precip_occurrence_persistence == 0.02
+    assert sahel.precip_occurrence_persistence == 0.028
     assert sahel.precip_amount_gamma_shape == 0.72
     assert sahel.heavy_rain_probability == 0.0
     assert sahel.rainfall_monthly_weights == []

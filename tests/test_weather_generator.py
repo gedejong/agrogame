@@ -479,8 +479,9 @@ def test_rain_normals_fidelity(key: str) -> None:
     """#575 AC5: totals and rain-day counts track the station over 50 years.
 
     Extremes off (the heatwave zeroes rain, #579); seeds 42-46 pooled over
-    3,653 days, so 50 samples per calendar month. Sahel measured: annual
-    -0.2%, rain days +1.5%, worst month total -6%, worst month count 0.6 d.
+    3,653 days, so 50 samples per calendar month. Sahel measured (r = 0.028):
+    annual -0.5%, rain days +1.4%, worst month total -3.4% (July), worst
+    month count +0.62 d (June).
     """
     preset = _no_extremes(_shipped(key))
     month_mm: dict[int, float] = defaultdict(float)
@@ -518,11 +519,11 @@ def test_rain_normals_fidelity(key: str) -> None:
 
 
 def test_sahel_persistence_matches_fitted_r() -> None:
-    """#575 AC6a: the generated lag-1 persistence is the preset's r (0.02).
+    """#575 AC6a: the generated lag-1 persistence is the preset's r (0.028).
 
     Transitions are counted into the calendar month of the second day; months
     with >= 300 transitions out of a wet day are weighted by that count
-    (measured 0.0228 over June-September: 307/459/622/353).
+    (measured 0.0266 over June-September: 325/465/607/341).
     """
     preset = _no_extremes(_shipped("sahel_arid"))
     counts: dict[int, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
@@ -712,10 +713,10 @@ def test_amount_shape_follows_k() -> None:
 def test_sahel_heavy_rain_days_come_from_the_fitted_tail() -> None:
     """#575 D3/D4: days >= 40 mm at about the observed rate, with no injector.
 
-    AC5 panel (extremes off, seeds 42-46 x 3,653 days): k = 0.72 gives 2.86
+    AC5 panel (extremes off, seeds 42-46 x 3,653 days): k = 0.72 gives 2.84
     days/yr; the exponential (k = 1) would give 1.78. Observed 3.3 (GHCN-Daily
     NG000001052, 1961-1990, the record k was fitted on). The band's lower edge
-    sits two sampling SDs (~0.24/yr over ~140 events) under 2.86, the upper
+    sits two sampling SDs (~0.24/yr over ~140 events) under 2.84, the upper
     edge at the observed rate.
     """
     preset = _no_extremes(_shipped("sahel_arid"))
@@ -747,6 +748,13 @@ def test_rain_draws_leave_the_main_stream_untouched() -> None:
             monthly_wet_days=[min(2.0 * w, 28.0) for w in sahel.monthly_wet_days],
         ),
     ]
+    # A dry month gains a wet day: the only variant that changes how many
+    # occurrence draws are made, so it catches occurrence alone drawn from the
+    # main stream (round-two review). January 0 -> 1 wet day of 2 mm moves the
+    # annual mean by 0.005 mm/d, inside the loader's 0.01.
+    wet, mm = list(sahel.monthly_wet_days), list(sahel.monthly_precip_mm)
+    wet[0], mm[0] = 1.0, 2.0
+    variants.append(replace(sahel, monthly_wet_days=wet, monthly_precip_mm=mm))
 
     def others(preset: ClimatePreset) -> list[tuple[object, ...]]:
         recs = SyntheticWeatherGenerator(preset, seed=42).generate(
