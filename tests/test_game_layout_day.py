@@ -189,3 +189,74 @@ def test_saved_game_load_carries_its_day(
     body = status.json()
     for key in ("current_day", "date", "weather", "fields"):
         assert body[key] == after[key], key
+
+
+# "Sahel sorghum (drought)" in game/scripts/scenario_catalog.gd
+_SAHEL = [
+    {
+        "field_id": "field_1",
+        "patches": [_patch("sandy_subsaharan", "sorghum", "sahel_arid")],
+    }
+]
+
+
+def _record(rec: Any) -> dict[str, Any]:
+    """A WeatherRecord as ``/step`` and ``/forecast`` round it."""
+    return {
+        "date": rec.day.isoformat(),
+        "tmin_c": round(rec.tmin_c, 1),
+        "tmax_c": round(rec.tmax_c, 1),
+        "rain_mm": round(rec.precip_mm or 0.0, 1),
+    }
+
+
+def _assert_weather_is_yesterday(client, game_id: str, reply: dict) -> None:
+    """``weather`` is the day before the session ``date`` on the reply and on
+    ``GET /games`` and ``/status``; a non-empty outlook starts at ``date``."""
+    from datetime import date, timedelta
+
+    for body in (
+        reply,
+        _get(client, game_id),
+        client.get(f"/api/v1/games/{game_id}/status").json(),
+    ):
+        yesterday = date.fromisoformat(body["date"]) - timedelta(days=1)
+        assert body["weather"]["date"] == yesterday.isoformat(), body["date"]
+    rows = client.get(f"/api/v1/games/{game_id}/forecast").json()["forecast"]
+    if rows:
+        assert rows[0]["date"] == reply["date"]
+
+
+def test_weather_is_the_day_before_the_session_date(
+    client, tmp_path, monkeypatch
+) -> None:
+    """(#709, 8) The HUD weather label names ``weather.date``, the last stepped
+    day, beside the session ``date``: the contract it reads, through a 1-, 7-
+    and long step, the end of the weather window, the roll-over and a load."""
+    from agrogame.api import routes
+    from agrogame.api.state import games
+
+    monkeypatch.setattr(routes, "_SAVE_DIR", tmp_path)
+    game_id = _create(client, _SAHEL)
+    for days in (1, 7, 84):
+        reply = _step(client, game_id, days)
+        _assert_weather_is_yesterday(client, game_id, reply)
+    # Day 92: the weather shown is s.weather[91], the outlook's first row s.weather[92]
+    s = games[game_id]
+    assert (reply["day_number"], reply["date"]) == (92, "2024-07-02")
+    assert reply["weather"] == _record(s.weather[91])
+    rows = client.get(f"/api/v1/games/{game_id}/forecast").json()["forecast"]
+    assert {k: rows[0][k] for k in _record(s.weather[92])} == _record(s.weather[92])
+    # The end of the weather window (season_complete is already true from day 92)
+    end = len(s.weather)
+    reply = _step(client, game_id, end - reply["day_number"])
+    assert (reply["day_number"], reply["date"]) == (end, "2024-10-18")
+    _assert_weather_is_yesterday(client, game_id, reply)
+    reply = _step(client, game_id, 1)  # the roll-over into the next season
+    assert (reply["day_number"], reply["date"]) == (1, "2024-10-19")
+    assert reply["weather"]["date"] == "2024-10-18"
+    _assert_weather_is_yesterday(client, game_id, reply)
+    assert client.post(f"/api/v1/games/{game_id}/save").status_code == 200
+    games.clear()
+    assert client.post(f"/api/v1/games/{game_id}/load").status_code == 200
+    _assert_weather_is_yesterday(client, game_id, _get(client, game_id))
