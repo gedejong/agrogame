@@ -155,8 +155,7 @@ def test_load_quotes_equal_the_previews(client, scenario: str, day: int) -> None
             "balance_credits": balance,
             "affordable": True,
         }
-    if day == 0:  # nothing spent since the seed charge
-        assert balance == _BALANCE[scenario]
+    assert balance == _BALANCE[scenario]  # nothing spent since the seed charge
 
 
 def test_low_balance_gates_fertilize_and_lime(client) -> None:
