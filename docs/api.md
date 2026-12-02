@@ -132,6 +132,17 @@ external automation. In-memory game sessions are keyed by `game_id`.
   (field, patch). Irrigate, Fertilize, Tillage and Lime still name `field_1`
   until the client's active field (#601). `GET /status` carries the same
   `fields`, and also the same `current_day`, `date` and `weather` (#701). An unknown `game_id` is a 404.
+  Both also carry `forecast` (#714): the first field's outlook (creation
+  order, the field `/forecast` projects without `field_id`), the same
+  `ForecastDayResponse` rows `/forecast` returns for it, built by the same
+  helper, over `min(5, days left)` days; `[]` once the season's series is
+  exhausted (day 200), and no refill. The client fills its 5-Day Outlook from
+  it on load, so the load stays one request. Unlike `/forecast`, these reads
+  change nothing: before a season's first `/step` there is no series yet, so
+  the outlook previews the default-seed (42) series without storing it, and a
+  later `/step?seed=N` still generates and plays seed N (its outlook then
+  differs from the preview; the client always plays 42). `/forecast` still
+  stores the series it generates, which pins that season's seed.
 - `GET /api/v1/games/{game_id}/forecast?field_id=<id>` — short-range forecast:
   weather plus a projected water-stress and mineral-N trajectory for decision
   support, anchored on patch 0 of `field_id` (#547). Without `field_id` it
