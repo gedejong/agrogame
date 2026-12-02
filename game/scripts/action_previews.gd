@@ -83,3 +83,13 @@ func _apply(i: int, data: Dictionary) -> void:
 	btn.text = ActionCost.format_button_label(spec["label"], cost, variable_cost)
 	btn.tooltip_text = ActionCost.tooltip_text(spec["action"], cost, balance)
 	btn.disabled = not affordable or _bar_held.call()
+
+
+## Apply quotes keyed by action as each /action/preview reply would land, as GET
+## /games/{id} sends them in `action_costs` since #717, so a load prices and
+## gates the bar without a request. An action missing from `quotes` is left alone.
+func apply_quotes(quotes: Dictionary) -> void:
+	for i in ACTIONS.size():
+		var quote: Variant = quotes.get(ACTIONS[i]["action"])
+		if quote is Dictionary:
+			_apply(i, quote)

@@ -95,9 +95,7 @@ func _bar(view: Node3D) -> Array:
 
 ## Each priced button as [text, tooltip, disabled].
 func _read(view: Node3D) -> Array:
-	return _bar(view).map(
-		func(b: Button) -> Array: return [b.text, b.tooltip_text, b.disabled]
-	)
+	return _bar(view).map(func(b: Button) -> Array: return [b.text, b.tooltip_text, b.disabled])
 
 
 func _endpoints(api: ApiClientTest.StubClient) -> Array:
@@ -111,7 +109,10 @@ func test_a_load_prices_the_bar_with_one_request() -> void:
 	var api: ApiClientTest.StubClient = pair[1]
 	api.reply_ok("game", _reply(9799, _quotes(9799)))
 	var texts: Array = _bar(view).map(func(b: Button) -> String: return b.text)
-	assert_eq(texts, ["Irrigate (40cr)", "Fertilize (from 86cr)", "Tillage (50cr)", "Lime (from 125cr)"])
+	var priced := [
+		"Irrigate (40cr)", "Fertilize (from 86cr)", "Tillage (50cr)", "Lime (from 125cr)"
+	]
+	assert_eq(texts, priced)
 	assert_eq(view.irrigate_btn.tooltip_text, "Irrigate costs 40 credits (balance: 9799).")
 	for btn: Button in _bar(view):
 		assert_false(btn.disabled, btn.text)
@@ -124,7 +125,8 @@ func test_load_equals_the_step_path() -> void:
 	stepped._previews.refresh("g", "field_1")
 	var loaded := _enter(_reply(9799, _quotes(9799)))
 	assert_eq(_read(loaded), _read(stepped))
-	assert_eq(_read(loaded)[1], ["Fertilize (from 86cr)", "Fertilize costs 86 credits (balance: 9799).", false])
+	var fertilize := ["Fertilize (from 86cr)", "Fertilize costs 86 credits (balance: 9799).", false]
+	assert_eq(_read(loaded)[1], fertilize)
 	var api: ActiveTest.Stub = loaded._api_client
 	assert_eq(api.calls, [["get_game", "g"]], "one get_game: no previews")
 
