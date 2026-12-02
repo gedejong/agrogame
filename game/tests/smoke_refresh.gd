@@ -10,7 +10,7 @@ extends Node
 ## never lands fails the smoke.
 
 const PANEL_NAME := "SoilAnalysisPanel"
-const NEXT_DAY_BUTTON := "UILayer/BottomBar/BottomVBox/ActionBar/NextDayButton"
+const NEXT_DAY_BUTTON := "UILayer/BottomBar/BottomVBox/TopBar/NextDayButton"
 ## Seconds after the first build, so its first frames have run as in play.
 const PRESS_DELAY := 1.0
 
