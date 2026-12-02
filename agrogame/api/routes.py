@@ -558,6 +558,7 @@ def get_game(game_id: str) -> GameStatusResponse:
         pause_events=_pause_event_responses(s.pause_events),
         fields=_field_layouts(s),
         forecast=_first_field_outlook(s),
+        action_costs=_bar_quotes(s),
     )
 
 
@@ -688,6 +689,7 @@ def get_status(game_id: str) -> GameStatusResponse:
         season_result=season_result,
         fields=_field_layouts(s),
         forecast=_first_field_outlook(s),
+        action_costs=_bar_quotes(s),
     )
 
 
@@ -1669,14 +1671,55 @@ def preview_action(game_id: str, req: ActionRequest) -> ActionPreviewResponse:
     if req.action == "lime":
         _validate_lime_params(field, req.params)
 
-    prices = PriceTable.load()
-    cost = _action_cost_or_400(req.action, req.params, prices, targets)
+    return _preview(s, req.action, req.params, targets, PriceTable.load())
+
+
+def _preview(
+    s: GameSession,
+    action: str,
+    params: dict,
+    targets: Sequence[Patch],
+    prices: PriceTable,
+) -> ActionPreviewResponse:
+    """The cost of a validated action on ``targets`` against the balance.
+
+    The one builder behind ``/action/preview`` and the load replies' bar
+    quotes (#717), so a load prices the bar exactly as a step's previews do.
+    """
+    cost = _action_cost_or_400(action, params, prices, targets)
     return ActionPreviewResponse(
-        action=req.action,
+        action=action,
         cost_credits=cost,
         balance_credits=s.ledger.balance_credits,
         affordable=s.ledger.balance_credits >= cost,
     )
+
+
+# The action bar's priced buttons and the exact params the client previews them
+# with (game/scripts/action_previews.gd: ACTIONS and params_for, which take the
+# cheapest FertilizerPicker and LimePicker tiers). Pinned on both sides by
+# tests/test_game_load_action_costs.py and game/tests/unit/test_action_previews.gd
+# (#717).
+BAR_QUOTE_PARAMS: dict[str, dict] = {
+    "irrigate": {"amount_mm": 20},
+    "fertilize": {"type": "urea", "amount_kg_ha": 25.0},
+    "tillage": {"intensity": 0.8},
+    "lime": {"amount_kg_ha": 1000.0, "layer": 0},
+}
+
+
+def _bar_quotes(s: GameSession) -> dict[str, ActionPreviewResponse]:
+    """The bar's four ``/action/preview`` replies on the first field (#717).
+
+    The first field in creation order is the one the client makes active on
+    load. A read: it prices and changes nothing.
+    """
+    field = next(iter(s.field_manager.fields.values()))
+    prices = PriceTable.load()
+    return {
+        action: _preview(s, action, params, field.patches, prices)
+        for action, params in BAR_QUOTE_PARAMS.items()
+    }
 
 
 @dataclass(frozen=True)
