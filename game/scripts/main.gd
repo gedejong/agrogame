@@ -31,7 +31,8 @@ func _ready() -> void:
 func _auto_start() -> void:
 	var load_id: String = ProjectSettings.get_setting("agrogame/debug/load_game_id", "")
 	if not load_id.is_empty():
-		_on_game_created(true, {"game_id": load_id})
+		# Deferred: a scene change inside _ready finds the root busy adding us.
+		_on_game_created.call_deferred(true, {"game_id": load_id})
 	elif ProjectSettings.get_setting("agrogame/debug/skip_menu", false):
 		_on_new_game_pressed()
 
