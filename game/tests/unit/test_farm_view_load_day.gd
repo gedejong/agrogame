@@ -177,6 +177,14 @@ func _gauge(view: Node3D, key: String) -> String:
 	return text
 
 
+## Each stress icon's tile and stress keys, as the step or the load drew them.
+func _icons(view: Node3D) -> Dictionary:
+	var out := {}
+	for key: String in view._stress_icons._icons:
+		out[key] = (view._stress_icons._icons[key] as Node3D).get_meta("stress_keys", [])
+	return out
+
+
 func _card_texts(view: Node3D) -> Array:
 	var labels: Array = view._quick_status.find_children("*", "Label", true, false)
 	return labels.map(func(l: Label) -> String: return l.text)
@@ -236,6 +244,8 @@ func test_load_equals_the_step_it_mirrors() -> void:
 		for key: String in TILE_KEYS:
 			assert_eq(loaded._tile_data[i][key], stepped._tile_data[i][key], "%d %s" % [i, key])
 	assert_eq(_texts(loaded), _texts(stepped))
+	assert_eq(_icons(loaded), _icons(stepped), "the same stress icons")
+	assert_false(_icons(loaded).is_empty(), "the N-limited tiles carry icons")
 	for view: Node3D in [stepped, loaded]:
 		_select(view, "field_2", 0)
 	assert_eq(_card_texts(loaded), _card_texts(stepped))
