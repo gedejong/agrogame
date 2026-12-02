@@ -1090,10 +1090,10 @@ def _generated_weather(s: GameSession, seed: int = 42) -> list[WeatherRecord]:
     """The season series ``_ensure_weather`` stores, without storing it (#714).
 
     Pure: it reads the session and returns a new list, so a read-only route can
-    preview the season before the first ``/step`` without pinning its seed. The
-    generator owns its ``random.Random`` instances, so no global RNG stream is
-    consumed. The debug stress injection is left to ``_ensure_weather``: it
-    starts at day 10, beyond a day-0 preview's five days.
+    preview the season before the game's first ``/step`` without pinning its
+    seed. The generator owns its ``random.Random`` instances, so no global RNG
+    stream is consumed. The debug stress injection is left to
+    ``_ensure_weather``: it starts at day 10, beyond a day-0 preview's 5 days.
     """
     first_field = next(iter(s.field_manager.fields.values()))
     climate_key = first_field.patches[0].config.climate_key
@@ -1874,7 +1874,7 @@ def _outlook(
 def _first_field_outlook(s: GameSession) -> list[ForecastDayResponse]:
     """The first field's outlook for a read-only reply (#714).
 
-    Before the season's first ``/step`` there is no series yet, so one is
+    Before the game's first ``/step`` there is no series yet, so one is
     generated with the default seed and not stored: the reply previews what the
     client (which always plays seed 42) will see, and a later ``/step?seed=N``
     still generates its own series.
