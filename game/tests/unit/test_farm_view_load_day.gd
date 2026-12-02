@@ -197,7 +197,7 @@ func test_nl_day60_load_reads_the_day() -> void:
 	var reply := _game(_layout(_nl_day60(), ScenarioCatalog.DEFAULT_ID), 60, "2024-05-31", weather)
 	var view := _enter(reply)
 	assert_eq(view.date_label.text, "Day 60 | 2024-05-31")
-	assert_eq(view.weather_label.text, "13–25°C  1.2mm")
+	assert_eq(view.weather_label.text, "05-30  13–25°C  1.2mm", "the weather's own day (#709)")
 	assert_eq(view.weather_icon.texture.resource_path, "res://assets/icons/icon_cloud.svg")
 	assert_eq(view.credits_label.text, "9650")
 	assert_eq(_texts(view), ["Field 1 · maize\nvegetative · Nutrients 39"])
@@ -240,6 +240,8 @@ func test_load_equals_the_step_it_mirrors() -> void:
 	var loaded := _enter(_game(_layout(_kenya_day60(), option), 60, "2024-05-31", weather))
 	for label: String in ["date_label", "weather_label", "credits_label"]:
 		assert_eq(loaded.get(label).text, stepped.get(label).text, label)
+	assert_eq(loaded.weather_label.tooltip_text, stepped.weather_label.tooltip_text)
+	assert_eq(loaded.weather_label.text, "05-30  12–28°C  4.1mm")
 	for i in range(stepped._tile_data.size()):
 		for key: String in TILE_KEYS:
 			assert_eq(loaded._tile_data[i][key], stepped._tile_data[i][key], "%d %s" % [i, key])
@@ -259,6 +261,7 @@ func test_day0_load_gauges_and_hud() -> void:
 		var view := _enter(_game(_layout(_day0(option), option), 0, "2024-04-01", null))
 		assert_eq(view.date_label.text, "Day 0 | 2024-04-01")
 		assert_eq(view.weather_label.text, "", "no 0–0°C")
+		assert_eq(view.weather_label.tooltip_text, "")
 		for text: String in _texts(view):
 			assert_string_ends_with(text, "planted · OK")
 		_select(view, "field_1", 0)
@@ -286,6 +289,7 @@ func test_fallow_patch_takes_the_day_path() -> void:
 	assert_eq(_texts(view)[0], "Field 1 · bare\nOK")
 	assert_eq(_texts(view)[1], "Field 2 · spring wheat\nvegetative · Nutrients 51")
 	assert_eq(view.weather_label.text, "", "a null weather draws nothing")
+	assert_eq(view.weather_label.tooltip_text, "")
 
 
 ## (6) The day path sets the Soil Analysis source as #688 does: the panel opens on
@@ -315,3 +319,31 @@ func test_history_after_load_then_step() -> void:
 	for idx in range(3):
 		var key := FarmLayout.patch_key("field_1", idx)
 		assert_eq((view._daily_history.get(key, []) as Array).size(), 2, key)
+
+
+## (#709, 1-3) Sahel day 92 as a step reply and as a GET reply: the date label
+## keeps the session date, the weather label and tooltip name 2024-07-01, the
+## day whose 21.4 mm the icon and the rain show (the refinement's measurement).
+func test_sahel_day92_weather_names_its_day() -> void:
+	var option := ScenarioCatalog.option_count() - 1
+	var weather := {"date": "2024-07-01", "tmin_c": 26.2, "tmax_c": 34.2, "rain_mm": 21.4}
+	var stepped := _enter(_config(option))
+	var step := {"day_number": 92, "date": "2024-07-02", "weather": weather}
+	step["patches"] = _kenya_day60()
+	stepped._on_step_complete(true, step)
+	var loaded := _enter(_game(_layout(_kenya_day60(), option), 92, "2024-07-02", weather))
+	var tip := "Weather on 2024-07-01, the last simulated day. Click for the 5-day outlook."
+	for view: Node3D in [stepped, loaded]:
+		assert_eq(view.date_label.text, "Day 92 | 2024-07-02")
+		assert_eq(view.weather_label.text, "07-01  26–34°C  21.4mm")
+		assert_eq(view.weather_label.tooltip_text, tip)
+		assert_eq(view.weather_icon.texture.resource_path, "res://assets/icons/icon_rain.svg")
+
+
+## (#709, 6) A weather without `date` keeps the old text: no prefix, no tooltip.
+func test_dateless_weather_has_no_prefix() -> void:
+	var weather := {"tmin_c": 13.1, "tmax_c": 25.1, "rain_mm": 1.2}
+	var reply := _game(_layout(_nl_day60(), ScenarioCatalog.DEFAULT_ID), 60, "2024-05-31", weather)
+	var view := _enter(reply)
+	assert_eq(view.weather_label.text, "13–25°C  1.2mm")
+	assert_eq(view.weather_label.tooltip_text, "")

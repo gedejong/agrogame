@@ -595,14 +595,8 @@ func _apply_day_result(data: Dictionary) -> void:
 ## The day's weather: label, icon, rain, wind and lighting.
 func _show_weather(w: Dictionary, day_num: int) -> void:
 	var rain_mm: float = w.get("rain_mm", 0.0)
-	weather_label.text = (
-		"%.0f–%.0f°C  %.1fmm"
-		% [
-			w.get("tmin_c", 0.0),
-			w.get("tmax_c", 0.0),
-			rain_mm,
-		]
-	)
+	weather_label.text = WeatherText.label(w)  # the shown day, not the session date (#709)
+	weather_label.tooltip_text = WeatherText.tooltip(w)
 	var icon_path := "res://assets/icons/icon_sun.svg"
 	if rain_mm > 5.0:
 		icon_path = "res://assets/icons/icon_rain.svg"
