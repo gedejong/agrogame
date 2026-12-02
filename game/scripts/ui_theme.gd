@@ -38,6 +38,10 @@ const BTN_DISABLED_BG := Color(1.0, 1.0, 1.0, 0.03)
 const BTN_BORDER := Color(1.0, 1.0, 1.0, 0.10)
 const BTN_HOVER_BORDER := Color(1.0, 1.0, 1.0, 0.25)
 const BTN_CORNER_RADIUS := 6
+## Vertical content margin of a button in the bottom bar's 28 px info row
+## (#667): 2 px keeps the row, and so the bar, at its 87 px height (measured in
+## the #667 refinement; 6 px makes it 94), which #646's slab clearance assumes.
+const COMPACT_BUTTON_MARGIN_Y := 2
 
 # --- Functional accent colors ---
 const ACCENT_GREEN := Color(0.290, 0.871, 0.502)  # #4ADE80
@@ -221,7 +225,7 @@ static func create_inner_card_style() -> StyleBoxFlat:
 	return s
 
 
-static func create_button_style(state: String) -> StyleBoxFlat:
+static func create_button_style(state: String, margin_y: int = 6) -> StyleBoxFlat:
 	"""Button StyleBoxFlat for normal/hover/pressed/disabled."""
 	var s := StyleBoxFlat.new()
 	s.corner_radius_top_left = BTN_CORNER_RADIUS
@@ -230,8 +234,8 @@ static func create_button_style(state: String) -> StyleBoxFlat:
 	s.corner_radius_bottom_right = BTN_CORNER_RADIUS
 	s.content_margin_left = 8
 	s.content_margin_right = 8
-	s.content_margin_top = 6
-	s.content_margin_bottom = 6
+	s.content_margin_top = margin_y
+	s.content_margin_bottom = margin_y
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
@@ -252,12 +256,14 @@ static func create_button_style(state: String) -> StyleBoxFlat:
 	return s
 
 
-static func style_button(btn: Button) -> void:
-	"""Apply full glassmorphism theme to a Button (all 4 states + text)."""
-	btn.add_theme_stylebox_override("normal", create_button_style("normal"))
-	btn.add_theme_stylebox_override("hover", create_button_style("hover"))
-	btn.add_theme_stylebox_override("pressed", create_button_style("pressed"))
-	btn.add_theme_stylebox_override("disabled", create_button_style("disabled"))
+static func style_button(btn: Button, margin_y: int = 6) -> void:
+	"""Apply full glassmorphism theme to a Button (all 4 states + text).
+
+	margin_y is the vertical content margin; COMPACT_BUTTON_MARGIN_Y fits the
+	button in the bottom bar's 28 px info row (#667).
+	"""
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		btn.add_theme_stylebox_override(state, create_button_style(state, margin_y))
 	btn.add_theme_color_override("font_color", TEXT_SECONDARY)
 	btn.add_theme_color_override("font_hover_color", TEXT_PRIMARY)
 	btn.add_theme_color_override("font_pressed_color", TEXT_PRIMARY)

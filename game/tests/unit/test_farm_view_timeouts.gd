@@ -152,7 +152,7 @@ func _answer_chain(view: Node3D, api: ApiClientTest.StubClient, first: int, base
 	for i in range(first, specs.size()):
 		var spec: Dictionary = specs[i]
 		var variable: bool = spec.get("variable_cost", false)
-		var label := ActionCost.format_button_label(spec["label"], base + i, variable)
+		var label := ActionCost.format_bar_label(spec["label"], base + i, variable)
 		assert_eq(
 			view._previews.button_for(spec["action"]).text, label, "%s priced" % spec["label"]
 		)

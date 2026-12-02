@@ -43,8 +43,8 @@ func test_refresh_previews_every_action_on_the_field_in_order() -> void:
 	assert_eq(sent, ["field_2/irrigate", "field_2/fertilize", "field_2/tillage", "field_2/lime"])
 	assert_eq(api.calls[0][2], {"amount_mm": 20}, "the fixed params the handler sends")
 	assert_eq(balances, [500, 500, 500, 500])
-	assert_eq(previews.button_for("irrigate").text, "Irrigate (7cr)")
-	assert_eq(previews.button_for("lime").text, "Lime (from 7cr)")
+	assert_eq(previews.button_for("irrigate").text, "Irrigate 7cr")
+	assert_eq(previews.button_for("lime").text, "Lime 7cr+")
 	assert_null(previews.button_for("plant"), "no cost on an unpriced action")
 
 
@@ -100,7 +100,7 @@ func test_apply_quotes_prices_each_present_action() -> void:
 	)
 	var quote := {"cost_credits": 125, "balance_credits": 60, "affordable": false}
 	previews.apply_quotes({"lime": quote, "plant": quote})
-	assert_eq(previews.button_for("lime").text, "Lime (from 125cr)")
+	assert_eq(previews.button_for("lime").text, "Lime 125cr+")
 	assert_true(previews.button_for("lime").disabled)
 	assert_eq(previews.button_for("irrigate").text, "", "no quote, untouched")
 	assert_eq(balances, [60])
