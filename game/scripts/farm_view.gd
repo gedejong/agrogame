@@ -89,9 +89,9 @@ var _load_retry_s: float = 1.0  # the first layout-load retry's delay; doubles p
 @onready var credits_label: Label = $UILayer/BottomBar/BottomVBox/TopBar/CreditsLabel
 @onready var weather_label: Label = $UILayer/BottomBar/BottomVBox/TopBar/WeatherLabel
 @onready var weather_icon: TextureRect = $UILayer/BottomBar/BottomVBox/TopBar/WeatherIcon
-@onready var next_day_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/NextDayButton
-@onready var ff7_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FastForward7
-@onready var ff_all_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FastForwardAll
+@onready var next_day_btn: Button = $UILayer/BottomBar/BottomVBox/TopBar/NextDayButton
+@onready var ff7_btn: Button = $UILayer/BottomBar/BottomVBox/TopBar/FastForward7
+@onready var ff_all_btn: Button = $UILayer/BottomBar/BottomVBox/TopBar/FastForwardAll
 @onready var active_field_label: Label = $UILayer/BottomBar/BottomVBox/ActionBar/ActiveFieldLabel
 @onready var irrigate_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/IrrigateButton
 @onready var fertilize_btn: Button = $UILayer/BottomBar/BottomVBox/ActionBar/FertilizeButton
@@ -172,10 +172,14 @@ func _apply_ui_theme() -> void:
 	for icon_name: String in ["DateIcon", "CreditsIcon", "WeatherIcon"]:
 		info_bar.get_node(icon_name).modulate = UiTheme.ICON_TINT
 	UiTheme.replace_spacers(info_bar, ["Spacer1", "Spacer2"])
+	for btn: Button in [next_day_btn, ff7_btn, ff_all_btn]:
+		UiTheme.style_button(btn, UiTheme.COMPACT_BUTTON_MARGIN_Y)
 	weather_icon.mouse_filter = Control.MOUSE_FILTER_STOP
 	weather_icon.gui_input.connect(_on_weather_clicked)
 	weather_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	weather_label.gui_input.connect(_on_weather_clicked)
+	# The bar fits 1280 px in groups (#667): time controls on the info row, then
+	# the active field and its actions | crop | views, prices in short form.
 	var action_bar: HBoxContainer = $UILayer/BottomBar/BottomVBox/ActionBar
 	for child: Node in action_bar.get_children():
 		if child is Button:

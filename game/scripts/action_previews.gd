@@ -80,8 +80,8 @@ func _apply(i: int, data: Dictionary) -> void:
 	var affordable: bool = data.get("affordable", true)
 	_on_balance.call(balance)
 	var variable_cost: bool = spec.get("variable_cost", false)
-	btn.text = ActionCost.format_button_label(spec["label"], cost, variable_cost)
-	btn.tooltip_text = ActionCost.tooltip_text(spec["action"], cost, balance)
+	btn.text = ActionCost.format_bar_label(spec["label"], cost, variable_cost)
+	btn.tooltip_text = ActionCost.tooltip_text(spec["action"], cost, balance, variable_cost)
 	btn.disabled = not affordable or _bar_held.call()
 
 

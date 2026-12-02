@@ -114,21 +114,22 @@ stretch_mode = 5
 text = ""
 theme_override_font_sizes/font_size = 12
 
-[node name="ActionBar" type="HBoxContainer" parent="UILayer/BottomBar/BottomVBox"]
-custom_minimum_size = Vector2(0, 30)
-theme_override_constants/separation = 4
+[node name="TimeSpacer" type="Control" parent="UILayer/BottomBar/BottomVBox/TopBar"]
+size_flags_horizontal = 3
 
-[node name="NextDayButton" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
+[node name="NextDayButton" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
 text = "Next Day"
 icon = ExtResource("5")
 
-[node name="FastForward7" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
+[node name="FastForward7" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
 text = "FF 7 Days"
 
-[node name="FastForwardAll" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
+[node name="FastForwardAll" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
 text = "Run Season"
 
-[node name="Sep1" type="VSeparator" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
+[node name="ActionBar" type="HBoxContainer" parent="UILayer/BottomBar/BottomVBox"]
+custom_minimum_size = Vector2(0, 30)
+theme_override_constants/separation = 4
 
 [node name="ActiveFieldLabel" type="Label" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 text = "Field 1"
@@ -158,6 +159,8 @@ disabled = true
 tooltip_text = "Select a patch with a standing crop to harvest"
 text = "Harvest"
 icon = ExtResource("10")
+
+[node name="Sep3" type="VSeparator" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 
 [node name="SoilViewButton" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 text = "View Soil"

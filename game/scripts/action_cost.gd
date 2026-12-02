@@ -24,13 +24,27 @@ static func format_button_label(base_label: String, cost: int, from_price: bool 
 	return "%s (%dcr)" % [base_label, cost]
 
 
-static func tooltip_text(action: String, cost: int, balance: int) -> String:
-	"""Explanatory tooltip: cost when affordable, block reason when not."""
+static func format_bar_label(base_label: String, cost: int, from_price: bool = false) -> String:
+	"""The action bar's short form, e.g. 'Irrigate 40cr', or 'Fertilize 86cr+'
+	for a from-price, so the bar fits 1280 px (#667). The tooltip spells the
+	'from' out; the crop popup keeps format_button_label's long form.
+	"""
+	return "%s %dcr%s" % [base_label, cost, "+" if from_price else ""]
+
+
+static func tooltip_text(
+	action: String, cost: int, balance: int, from_price: bool = false
+) -> String:
+	"""Explanatory tooltip: cost when affordable, block reason when not.
+
+	from_price marks the cost as a lower bound: 'costs from 86 credits' (#667).
+	"""
 	var pretty: String = action.capitalize()
+	var price: String = ("from %d" if from_price else "%d") % cost
 	if is_affordable(cost, balance):
-		return "%s costs %d credits (balance: %d)." % [pretty, cost, balance]
+		return "%s costs %s credits (balance: %d)." % [pretty, price, balance]
 	var short: int = cost - balance
 	return (
-		"%s costs %d credits — you only have %d (short %d). Not enough credits."
-		% [pretty, cost, balance, short]
+		"%s costs %s credits — you only have %d (short %d). Not enough credits."
+		% [pretty, price, balance, short]
 	)
