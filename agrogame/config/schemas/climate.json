@@ -65,7 +65,25 @@
           "items": { "type": "number", "minimum": 0 },
           "minItems": 12,
           "maxItems": 12
-        }
+        },
+        "monthly_precip_mm": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0 },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "monthly_wet_days": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0 },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "precip_occurrence_persistence": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "precip_amount_gamma_shape": { "type": "number", "exclusiveMinimum": 0 }
       }
     }
   }

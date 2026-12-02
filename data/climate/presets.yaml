@@ -41,9 +41,9 @@ climates:
     frost_intensity_c: -2.0
     heavy_rain_intensity_mm: 50.0
 
-  # Station monthly normals (ADR-019, #560/#586). Coordinates, rainfall, RH,
-  # wind and the extremes fields are unchanged; the station (13.48 N, 2.17 E)
-  # lies about 60 km from the preset point.
+  # Station monthly normals (ADR-019, #560/#586). Coordinates, RH, wind and the
+  # heatwave/frost fields are unchanged; the station (13.48 N, 2.17 E) lies
+  # about 60 km from the preset point.
   # Tmin/Tmax: Direction de la Meteorologie Nationale du Niger (DMN), Niamey,
   #   via WMO World Weather Information Service (cityId 327), 1961-1990,
   #   accessed 2026-11-18.
@@ -58,6 +58,34 @@ climates:
   # annual_mean_* are the means of the arrays (loader check, tolerance 0.05);
   # annual_temp_amplitude_c is half the range of monthly Tav and is
   # informational only once the arrays are present.
+  # Rain (ADR-019 (f), #575): WGEN Markov chain with gamma amounts.
+  #   monthly_precip_mm and monthly_wet_days (days >= 1.0 mm): WMO 1991-2020
+  #   climate normals, Niamey Aero (WMO 61052), NOAA NCEI accession 0253808,
+  #   Niamey_Aero_61052.csv, parameters 1 and 2; accessed 2026-11-18. Sum
+  #   554.2 mm and 40.1 days.
+  #   precip_occurrence_persistence (r) and precip_amount_gamma_shape (k):
+  #   GHCN-Daily NG000001052 (Niamey Aero), accessed 2026-11-18.
+  #   k is the maximum-likelihood gamma shape of (amount - 1 mm + 0.05 mm),
+  #   June-September 1961-1990, n = 1,020 wet days (0.718; reproduced in the
+  #   #575 review).
+  #   r: the squall-line regime has almost no day-to-day persistence. r is
+  #   the transition-weighted mean of the monthly P(W|W) - P(W|D) (wet =
+  #   >= 1.0 mm) over months with >= 30 transitions out of a wet day, counting
+  #   only transitions between two consecutive recorded days. That gives
+  #   0.028 over 1961-1981 (May-Sep; the near-complete part of the record),
+  #   the value shipped (Edwin, 2026-12-02, ADR-019 (f)). Over 1961-1990 the
+  #   same method gives -0.007 (May-Oct; 1982-1990 is 25-60% missing), which
+  #   r >= 0 cannot carry; GSOD 1991-2020 (partial) gives -0.05. The #575
+  #   refinement's 0.02 reproduced only with missing days counted as dry.
+  #   Fitting script: PR #708.
+  #   annual_mean_precip_mm_day = 554.2 / 365.25 (informational; loader check,
+  #   tolerance 0.01). rainfall_monthly_weights is dropped: the arrays replace it.
+  #   heavy_rain_probability is 0.0 (#575 D4): the old injector added 40 mm
+  #   storms at a fixed daily rate in every month, including the dry season,
+  #   while the fitted gamma tail already gives heavy days near the observed
+  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.84/yr with extremes off and
+  #   2.62/yr with the heatwave's rain-zeroing (seeds 42-46 x 3653 d from
+  #   2024-01-01; #575, re-measured at r = 0.028).
   sahel_arid:
     name: "Sahel - Semi-Arid"
     latitude_deg: 14.0
@@ -65,7 +93,7 @@ climates:
     annual_mean_tmin_c: 22.43
     annual_mean_tmax_c: 36.19
     annual_temp_amplitude_c: 4.83
-    annual_mean_precip_mm_day: 1.2
+    annual_mean_precip_mm_day: 1.52
     annual_mean_rh_pct: 30.0
     annual_mean_wind_m_s: 3.0
     annual_mean_shortwave_mj_m2: 21.85
@@ -73,12 +101,14 @@ climates:
     monthly_mean_tmin_c: [16.1, 19.0, 22.9, 26.5, 27.7, 25.7, 24.1, 23.2, 23.6, 24.2, 19.5, 16.7]
     monthly_mean_tmax_c: [32.5, 35.7, 39.1, 40.9, 40.2, 37.2, 34.0, 33.0, 34.4, 37.8, 36.2, 33.3]
     monthly_mean_shortwave_mj_m2: [20.47, 22.34, 23.52, 23.73, 23.25, 22.17, 21.28, 20.42, 21.85, 21.99, 21.15, 20.08]
-    # Single rainy season Jun-Sep, dry rest of year (Niamey data)
-    # Jan  Feb  Mar  Apr  May  Jun  Jul  Aug  Sep  Oct  Nov  Dec
-    rainfall_monthly_weights: [0.0, 0.0, 0.1, 0.2, 0.5, 1.5, 3.0, 3.5, 2.0, 0.5, 0.1, 0.0]
+    # Jan  Feb  Mar  Apr  May   Jun   Jul    Aug    Sep   Oct   Nov  Dec
+    monthly_precip_mm: [0.0, 0.3, 0.2, 9.8, 25.3, 78.6, 145.6, 192.6, 85.1, 16.7, 0.0, 0.0]
+    monthly_wet_days: [0.0, 0.0, 0.1, 1.0, 2.7, 6.0, 9.7, 12.1, 6.8, 1.7, 0.0, 0.0]
+    precip_occurrence_persistence: 0.028
+    precip_amount_gamma_shape: 0.72
     heatwave_probability: 0.02
     frost_probability: 0.0
-    heavy_rain_probability: 0.005
+    heavy_rain_probability: 0.0
     heatwave_intensity_c: 10.0
     frost_intensity_c: -3.0
     heavy_rain_intensity_mm: 40.0

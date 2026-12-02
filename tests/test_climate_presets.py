@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -149,3 +150,124 @@ def test_direct_construction_checks_array_length() -> None:
             annual_mean_shortwave_mj_m2=20.0,
             monthly_mean_shortwave_mj_m2=[20.0] * 11,
         )
+
+
+# --- Optional rain normals: loader checks (#575 AC2) -------------------------
+
+
+def test_sahel_rain_normals_loaded() -> None:
+    """The shipped Sahel rain normals load, with the fitted r and k (#575 AC4)."""
+    _load_climate_presets_cached.cache_clear()
+    sahel = load_climate_presets(Path("data/climate/presets.yaml")).climates[
+        "sahel_arid"
+    ]
+    assert round(sum(sahel.monthly_precip_mm), 1) == 554.2
+    assert round(sum(sahel.monthly_wet_days), 1) == 40.1
+    assert sahel.precip_occurrence_persistence == 0.028
+    assert sahel.precip_amount_gamma_shape == 0.72
+    assert sahel.heavy_rain_probability == 0.0
+    assert sahel.rainfall_monthly_weights == []
+
+
+def test_rain_defaults_keep_the_legacy_path() -> None:
+    """Without rain normals, r and k take their cited defaults (#575 AC1)."""
+    _load_climate_presets_cached.cache_clear()
+    nl = load_climate_presets(Path("data/climate/presets.yaml")).climates[
+        "netherlands_temperate"
+    ]
+    assert nl.monthly_precip_mm == [] and nl.monthly_wet_days == []
+    assert nl.precip_occurrence_persistence == 0.25
+    assert nl.precip_amount_gamma_shape == 1.0
+
+
+def test_only_one_rain_array_raises(tmp_path: Path) -> None:
+    """AC2 (i)."""
+    raw = _sahel_raw()
+    del raw["monthly_wet_days"]
+    with pytest.raises(ValueError, match="monthly_wet_days must be given together"):
+        _load_single(tmp_path, raw)
+
+
+def test_rain_array_length_raises() -> None:
+    """AC2 (ii), on direct construction (the schema rejects it from YAML)."""
+    with pytest.raises(ValueError, match="monthly_precip_mm needs 12 values"):
+        replace(_rain_preset(), monthly_precip_mm=[10.0] * 11)
+
+
+def test_wet_days_beyond_month_length_raises(tmp_path: Path) -> None:
+    """AC2 (iii): February allows at most 28 wet days."""
+    raw = _sahel_raw()
+    raw["monthly_wet_days"][1] = 29.0
+    raw["monthly_precip_mm"][1] = 30.0
+    raw["annual_mean_precip_mm_day"] = round(sum(raw["monthly_precip_mm"]) / 365.25, 2)
+    with pytest.raises(ValueError, match="monthly_wet_days month 2 is 29"):
+        _load_single(tmp_path, raw)
+
+
+def test_month_length_is_checked_before_depth(tmp_path: Path) -> None:
+    """AC2 order: (iii) in February fires before (iv) in January."""
+    raw = _sahel_raw()
+    raw["monthly_wet_days"][0] = 5.0  # January: 0.0 mm on 5 days, a (iv) case
+    raw["monthly_wet_days"][1] = 29.0
+    raw["monthly_precip_mm"][1] = 30.0
+    raw["annual_mean_precip_mm_day"] = round(sum(raw["monthly_precip_mm"]) / 365.25, 2)
+    with pytest.raises(ValueError, match="monthly_wet_days month 2 is 29"):
+        _load_single(tmp_path, raw)
+
+
+def test_less_than_1mm_per_wet_day_raises(tmp_path: Path) -> None:
+    """AC2 (iv): June 5.0 mm on 6.0 wet days cannot meet the 1 mm threshold."""
+    raw = _sahel_raw()
+    raw["monthly_precip_mm"][5] = 5.0
+    raw["annual_mean_precip_mm_day"] = round(sum(raw["monthly_precip_mm"]) / 365.25, 2)
+    with pytest.raises(ValueError, match="monthly_precip_mm month 6 is 5.0 mm"):
+        _load_single(tmp_path, raw)
+
+
+def test_annual_precip_off_the_array_sum_raises(tmp_path: Path) -> None:
+    """AC2 (v): the informational annual mean must match sum / 365.25 (0.01)."""
+    raw = _sahel_raw()
+    raw["annual_mean_precip_mm_day"] = 1.2
+    with pytest.raises(ValueError, match="annual_mean_precip_mm_day 1.2 differs"):
+        _load_single(tmp_path, raw)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("precip_occurrence_persistence", 1.0),
+        ("precip_occurrence_persistence", -0.1),
+        ("precip_amount_gamma_shape", 0.0),
+    ],
+)
+def test_persistence_and_shape_out_of_range_raise(
+    field_name: str, value: float
+) -> None:
+    """AC2 (vi): 0 <= r < 1 and k > 0, checked on the dataclass itself."""
+    changes: dict[str, Any] = {field_name: value}
+    with pytest.raises(ValueError, match=field_name):
+        replace(_rain_preset(), **changes)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("precip_occurrence_persistence", 1.0),
+        ("precip_amount_gamma_shape", 0.0),
+        ("monthly_wet_days", [1.0] * 11),
+    ],
+)
+def test_schema_rejects_bad_rain_fields(
+    tmp_path: Path, field_name: str, value: Any
+) -> None:
+    raw = _sahel_raw()
+    raw[field_name] = value
+    with pytest.raises(ValidationError, match=field_name):
+        _load_single(tmp_path, raw)
+
+
+def _rain_preset() -> ClimatePreset:
+    _load_climate_presets_cached.cache_clear()
+    return load_climate_presets(Path("data/climate/presets.yaml")).climates[
+        "sahel_arid"
+    ]
