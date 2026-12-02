@@ -557,6 +557,7 @@ def get_game(game_id: str) -> GameStatusResponse:
         balance_credits=s.ledger.balance_credits,
         pause_events=_pause_event_responses(s.pause_events),
         fields=_field_layouts(s),
+        forecast=_first_field_outlook(s),
     )
 
 
@@ -686,6 +687,7 @@ def get_status(game_id: str) -> GameStatusResponse:
         pause_events=_pause_event_responses(s.pause_events),
         season_result=season_result,
         fields=_field_layouts(s),
+        forecast=_first_field_outlook(s),
     )
 
 
@@ -1079,16 +1081,27 @@ def _ensure_weather(s: GameSession, seed: int = 42) -> None:
     """
     if s.weather:
         return
+    s.weather = _generated_weather(s, seed)
+    s.season_active = True
+    _maybe_inject_stress_weather(s)
+
+
+def _generated_weather(s: GameSession, seed: int = 42) -> list[WeatherRecord]:
+    """The season series ``_ensure_weather`` stores, without storing it (#714).
+
+    Pure: it reads the session and returns a new list, so a read-only route can
+    preview the season before the game's first ``/step`` without pinning its
+    seed. The generator owns its ``random.Random`` instances, so no global RNG
+    stream is consumed. The debug stress injection is left to
+    ``_ensure_weather``: it starts at day 10, beyond a day-0 preview's 5 days.
+    """
     first_field = next(iter(s.field_manager.fields.values()))
     climate_key = first_field.patches[0].config.climate_key
     climates = load_climate_presets(Path("data/climate/presets.yaml"))
     climate = climates.climates[climate_key]
     effective_seed = seed + s.run_count
     gen = SyntheticWeatherGenerator(climate, seed=effective_seed)
-    series = gen.generate(s.season_days, s.current_date)
-    s.weather = series.records
-    s.season_active = True
-    _maybe_inject_stress_weather(s)
+    return gen.generate(s.season_days, s.current_date).records
 
 
 def _maybe_force_saturation(s: GameSession, rec: WeatherRecord) -> None:
@@ -1823,9 +1836,23 @@ def get_forecast(
     else:
         raise HTTPException(404, f"Field {field_id} not found")
     _ensure_weather(s, seed)
+    return ForecastResponse(
+        current_day=s.day_index, forecast=_outlook(s, field, s.weather, days)
+    )
 
-    end = min(s.day_index + days, len(s.weather))
-    window = s.weather[s.day_index : end]
+
+def _outlook(
+    s: GameSession, field: Field, weather: Sequence[WeatherRecord], days: int = 5
+) -> list[ForecastDayResponse]:
+    """The outlook of ``field`` over ``weather``'s next ``days`` days (#318, #714).
+
+    The one builder behind ``/forecast``, ``GET /games/{id}`` and ``/status``,
+    so a load shows what a step shows. It reads ``weather`` rather than
+    ``s.weather`` and changes nothing, so a read-only caller may pass a series
+    it did not store. An exhausted series gives ``[]``.
+    """
+    end = min(s.day_index + days, len(weather))
+    window = weather[s.day_index : end]
 
     projection = _project_patch(s, field.patches[0], window)
 
@@ -1841,7 +1868,19 @@ def get_forecast(
                 mineral_n_kg_ha=point.mineral_n_kg_ha,
             )
         )
-    return ForecastResponse(current_day=s.day_index, forecast=forecast)
+    return forecast
+
+
+def _first_field_outlook(s: GameSession) -> list[ForecastDayResponse]:
+    """The first field's outlook for a read-only reply (#714).
+
+    Before the game's first ``/step`` there is no series yet, so one is
+    generated with the default seed and not stored: the reply previews what the
+    client (which always plays seed 42) will see, and a later ``/step?seed=N``
+    still generates its own series.
+    """
+    field = next(iter(s.field_manager.fields.values()))
+    return _outlook(s, field, s.weather or _generated_weather(s))
 
 
 # ---------------------------------------------------------------------------
