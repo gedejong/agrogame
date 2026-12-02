@@ -241,10 +241,28 @@ func _on_game_loaded(success: bool, data: Dictionary) -> void:
 			status_label.text = "Game %s loaded" % _game_id
 		_load_failures = 0
 		_apply_layout(fields)
-		_take_soil(data.get("fields", {}))
-		_take_crops(data.get("fields", {}))  # tiles start bare; the scenario is sown (#685)
-		_show_balance(data.get("balance_credits", -1))
+		var first: Array = fields[0]["patches"]
+		if not first.is_empty() and (first[0] as Dictionary).has("crop_stage"):
+			_take_day(data)  # a server since #701 sends the day a step sends
+		else:
+			_take_soil(data.get("fields", {}))
+			_take_crops(data.get("fields", {}))  # tiles start bare; the scenario is sown (#685)
+			_show_balance(data.get("balance_credits", -1))
 		_set_buttons_disabled(false)
+
+
+## Apply a GET /games/{id} reply as the /step reply of its day (#701): its
+## patches carry every /step patch member, so the date, weather, crops, gauges,
+## strip, stress icons, history and the Soil Analysis source come from it.
+func _take_day(data: Dictionary) -> void:
+	_last_step_data = {
+		"day_number": data.get("current_day", 0),
+		"date": data.get("date", ""),
+		"weather": data.get("weather"),
+		"patches": data.get("fields", {}),
+		"balance_credits": data.get("balance_credits", 0),
+	}
+	_apply_day_result(_last_step_data)
 
 
 ## The loaded game's balance, in place of the scene's "—" (#582); -1 when unknown.
@@ -302,7 +320,7 @@ func _select_tile(col: int, row: int) -> void:
 			row,
 			FarmLayout.soil_label(data),
 			crop_info,
-			_som_text(data.get("som_total_c_g_m2", 0.0)),
+			UiTheme.som_text(data.get("som_total_c_g_m2", 0.0)),
 			UiTheme.carbon_label(),
 			data.get("theta_surface", 0.0),
 		]
@@ -330,17 +348,6 @@ func _on_field_card(field_id: String) -> void:
 	if _selected_tile.x >= 0 and _selected_field() != field_id:
 		_deselect()
 	_activate(field_id)
-
-
-## SOM carbon (API g C/m²) in the display unit, thousands separated: "7,345".
-static func _som_text(som_g_m2: float) -> String:
-	var digits := str(roundi(UiTheme.to_display_mass_from_gm2(som_g_m2)))
-	var out := ""
-	for i in range(digits.length()):
-		if i > 0 and (digits.length() - i) % 3 == 0:
-			out += ","
-		out += digits[i]
-	return out
 
 
 ## Clear the selection and its panels; a new one keeps Soil Analysis open (#647).
@@ -565,12 +572,28 @@ func _on_forecast_received(success: bool, data: Dictionary) -> void:
 func _apply_day_result(data: Dictionary) -> void:
 	var day_num: int = data.get("day_number", 0)
 	var cur_date: String = data.get("date", "")
-	var w: Dictionary = data.get("weather", {})
 	var balance: int = data.get("balance_credits", 0)
 
 	date_label.text = "Day %d | %s" % [day_num, cur_date]
 	credits_label.text = "%d" % balance
 	_balance_credits = balance
+	var w: Variant = data.get("weather")
+	if w is Dictionary:  # null on a loaded game no day of whose season has run (#701)
+		_show_weather(w, day_num)
+
+	var snapshots: Array = data.get("daily_snapshots", [])
+	FarmViewHistory.append_snapshots(snapshots, _daily_history, _layout)
+	CropStatus.tally_step(snapshots, _tile_data)
+
+	var patches: Dictionary = data.get("patches", {})
+	if ProjectSettings.get_setting("agrogame/debug/stress_events", false):
+		FarmViewDebug.inject_debug_stress_events(patches)
+	FarmTiles.latch_step_damage(snapshots, patches)
+	_apply_patch_data(patches, not snapshots.is_empty())
+
+
+## The day's weather: label, icon, rain, wind and lighting.
+func _show_weather(w: Dictionary, day_num: int) -> void:
 	var rain_mm: float = w.get("rain_mm", 0.0)
 	weather_label.text = (
 		"%.0f–%.0f°C  %.1fmm"
@@ -599,16 +622,6 @@ func _apply_day_result(data: Dictionary) -> void:
 	FarmViewDebug.update_weather_lighting(w, sun, env, fog_clouds)
 	# Update all crop plants with current wind
 	FarmViewDebug.apply_wind_to_all_crops(_crop_sprites, _wind_strength, _wind_dir)
-
-	var snapshots: Array = data.get("daily_snapshots", [])
-	FarmViewHistory.append_snapshots(snapshots, _daily_history, _layout)
-	CropStatus.tally_step(snapshots, _tile_data)
-
-	var patches: Dictionary = data.get("patches", {})
-	if ProjectSettings.get_setting("agrogame/debug/stress_events", false):
-		FarmViewDebug.inject_debug_stress_events(patches)
-	FarmTiles.latch_step_damage(snapshots, patches)
-	_apply_patch_data(patches, not snapshots.is_empty())
 
 
 func _apply_patch_data(patches: Dictionary, skip_history: bool = false) -> void:
