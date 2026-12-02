@@ -166,18 +166,16 @@ def test_get_game_reports_one_patch_layout(client) -> None:
     )
     assert resp.status_code == 200
     layout = _layout(client, resp.json()["game_id"])
-    # The patch's soil rides along since #688; tests/test_game_layout_soil.py
-    # checks its values. The config part is still compared exactly.
-    soil_keys = {
-        "soil_state",
-        "soil_theta_surface",
-        "som_total_c_g_m2",
-        "root_depth_cm",
-    }
-    assert [{k: v for k, v in p.items() if k not in soil_keys} for p in layout] == [
+    # The patch's soil (#688) and the rest of a /step patch (#701) ride along;
+    # tests/test_game_layout_soil.py and tests/test_game_layout_day.py check
+    # their values. The config part is still compared exactly.
+    from agrogame.api.models import PatchDayResponse
+
+    day_keys = set(PatchDayResponse.model_fields) - {"patch_idx", "crop_key"}
+    assert [{k: v for k, v in p.items() if k not in day_keys} for p in layout] == [
         {"patch_idx": 0, "soil_name": "Sandy - Sub-Saharan Variant", **patch}
     ]
-    assert [set(p) & soil_keys for p in layout] == [soil_keys]
+    assert [set(p) & day_keys for p in layout] == [day_keys]
 
 
 def test_get_game_reports_three_patches_in_order(client) -> None:

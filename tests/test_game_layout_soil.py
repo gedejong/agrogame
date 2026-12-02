@@ -185,7 +185,12 @@ def test_saved_game_load_carries_its_soil(client, tmp_path, monkeypatch) -> None
     games.clear()
     assert client.post(f"/api/v1/games/{game_id}/load").status_code == 200
     after = _layout(client, game_id)
-    assert after == before
+    # The event recorder is not saved, so events are empty until the next step
+    # (#701 criterion 4; issue 530 owns saving it). Everything else round-trips.
+    for fid in before:
+        for got, want in zip(after[fid], before[fid], strict=True):
+            assert got["events"] == []
+            assert {**got, "events": None} == {**want, "events": None}
     for fid in ("field_1", "field_2"):
         assert after[fid][0]["root_depth_cm"] > 5.0, "the saved, grown roots"
         assert len(after[fid][0]["soil_state"]["water_theta"]) == 3

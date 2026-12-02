@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, HTTPException
 
@@ -398,24 +398,17 @@ def _field_layouts(s: GameSession) -> dict[str, list[PatchLayoutResponse]]:
 
 
 def _patch_layout(i: int, p: Patch, soil_name: str) -> PatchLayoutResponse:
-    """One patch's config plus its current soil, rounded as ``/step`` rounds it.
+    """One patch's config plus everything a ``/step`` patch carries (#688, #701).
 
-    The soil fields let the client draw the slab faces and the status line on
-    load, at day 0 or mid-season, before the next step (#688).
+    Built by ``_patch_day_fields``, as the ``/step`` patch is, so the client can
+    draw a loaded day, at day 0 or mid-season, as it draws a step.
     """
-    soil = _build_soil_state(p)
     return PatchLayoutResponse(
-        patch_idx=i,
+        **_patch_day_fields(i, p),
         soil_profile_key=p.config.soil_profile_key,
         soil_name=soil_name,
-        crop_key=p.config.crop_key,
         climate_key=p.config.climate_key,
         area_fraction=p.config.area_fraction,
-        soil_state=soil,
-        soil_theta_surface=soil.theta_surface,
-        # From the raw pools, as /step does, not re-rounding the 2-dp value
-        som_total_c_g_m2=round(_som_total_g_m2(p.orch.snapshot_soil()), 1),
-        root_depth_cm=round(p.orch.root_state.current_depth_cm, 1),
     )
 
 
@@ -553,14 +546,14 @@ def get_game(game_id: str) -> GameStatusResponse:
     """Get current game state."""
     s = _get_session(game_id)
     phase = "planning"
-    current_day = 0
     if s.turn_manager:
         phase = s.turn_manager.phase.value
-        current_day = s.turn_manager.current_day
     return GameStatusResponse(
         game_id=game_id,
         phase=phase,
-        current_day=current_day,
+        current_day=s.day_index,
+        date=s.current_date.isoformat(),
+        weather=_last_weather(s),
         balance_credits=s.ledger.balance_credits,
         pause_events=_pause_event_responses(s.pause_events),
         fields=_field_layouts(s),
@@ -650,12 +643,10 @@ def get_status(game_id: str) -> GameStatusResponse:
     """Get current phase, pause events, or season result."""
     s = _get_session(game_id)
     phase = "planning"
-    current_day = 0
     season_result = None
 
     if s.turn_manager:
         phase = s.turn_manager.phase.value
-        current_day = s.turn_manager.current_day
         if s.turn_manager.result:
             r = s.turn_manager.result
             field_results: dict[str, list[PatchResultResponse]] = {}
@@ -688,7 +679,9 @@ def get_status(game_id: str) -> GameStatusResponse:
     return GameStatusResponse(
         game_id=game_id,
         phase=phase,
-        current_day=current_day,
+        current_day=s.day_index,
+        date=s.current_date.isoformat(),
+        weather=_last_weather(s),
         balance_credits=s.ledger.balance_credits,
         pause_events=_pause_event_responses(s.pause_events),
         season_result=season_result,
@@ -1190,46 +1183,60 @@ def _depletion_fraction_p(p: Patch) -> float | None:
     return preset.depletion_fraction_p
 
 
-def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
-    """Build the per-day response with weather, crop, and soil state."""
-
-    weather = DayWeatherResponse(
+def _day_weather(s: GameSession, rec: WeatherRecord) -> DayWeatherResponse:
+    """A stepped day's weather as ``/step`` and ``GET /games`` report it."""
+    return DayWeatherResponse(
         date=rec.day.isoformat() if rec.day else s.current_date.isoformat(),
         tmin_c=round(rec.tmin_c, 1),
         tmax_c=round(rec.tmax_c, 1),
         rain_mm=round(rec.precip_mm or 0.0, 1),
     )
-    patches: dict[str, list[PatchDayResponse]] = {}
-    for fid, fld in s.field_manager.fields.items():
-        patches[fid] = []
-        for i, p in enumerate(fld.patches):
-            snap = p.orch.snapshot_soil()
-            som_total = _som_total_g_m2(snap)
-            theta_top = snap.water_theta[0] if snap.water_theta else 0.0
-            # Growth water factor (running-mean Ta/Tp x VPD RUE factor), not Ks
-            w_stress = p.orch.canopy.state.last_water_stress
-            crop_stage, dev_stage = _reported_stage(p)
-            patches[fid].append(
-                PatchDayResponse(
-                    patch_idx=i,
-                    crop_key=p.config.crop_key,
-                    crop_stage=crop_stage,
-                    dev_stage=dev_stage,
-                    grain_g_m2=round(p.orch.canopy.state.grain_biomass_g_m2, 1),
-                    root_depth_cm=round(p.orch.root_state.current_depth_cm, 1),
-                    lai=round(p.orch.canopy.state.lai, 2),
-                    soil_theta_surface=round(theta_top, 4),
-                    som_total_c_g_m2=round(som_total, 1),
-                    water_stress=round(w_stress, 2),
-                    growth_vs_potential=_growth_vs_potential(p),
-                    root_zone_water_fraction=_root_zone_water_fraction(
-                        p, list(snap.water_theta)
-                    ),
-                    depletion_fraction_p=_depletion_fraction_p(p),
-                    soil_state=_build_soil_state(p),
-                    events=_serialize_events(p),
-                )
-            )
+
+
+def _last_weather(s: GameSession) -> DayWeatherResponse | None:
+    """The last stepped day's weather; None before a season's first step (#701)."""
+    if 0 < s.day_index <= len(s.weather):
+        return _day_weather(s, s.weather[s.day_index - 1])
+    return None
+
+
+def _patch_day_fields(i: int, p: Patch) -> dict[str, Any]:
+    """One patch's ``PatchDayResponse`` members, for ``/step`` and the layout (#701)."""
+    snap = p.orch.snapshot_soil()
+    theta_top = snap.water_theta[0] if snap.water_theta else 0.0
+    crop_stage, dev_stage = _reported_stage(p)
+    return {
+        "patch_idx": i,
+        "crop_key": p.config.crop_key,
+        "crop_stage": crop_stage,
+        "dev_stage": dev_stage,
+        "grain_g_m2": round(p.orch.canopy.state.grain_biomass_g_m2, 1),
+        "root_depth_cm": round(p.orch.root_state.current_depth_cm, 1),
+        "lai": round(p.orch.canopy.state.lai, 2),
+        "soil_theta_surface": round(theta_top, 4),
+        "som_total_c_g_m2": round(_som_total_g_m2(snap), 1),
+        # Growth water factor (running-mean Ta/Tp x VPD RUE factor), not Ks
+        "water_stress": round(p.orch.canopy.state.last_water_stress, 2),
+        "growth_vs_potential": _growth_vs_potential(p),
+        "root_zone_water_fraction": _root_zone_water_fraction(
+            p, list(snap.water_theta)
+        ),
+        "depletion_fraction_p": _depletion_fraction_p(p),
+        "soil_state": _build_soil_state(p),
+        "events": _serialize_events(p),
+    }
+
+
+def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
+    """Build the per-day response with weather, crop, and soil state."""
+
+    patches = {
+        fid: [
+            PatchDayResponse(**_patch_day_fields(i, p))
+            for i, p in enumerate(fld.patches)
+        ]
+        for fid, fld in s.field_manager.fields.items()
+    }
     # Check if crop reached maturity
     first_field = next(iter(s.field_manager.fields.values()))
     from agrogame.soil.phenology.types import PhenologyStage
@@ -1242,7 +1249,7 @@ def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
     return DayResultResponse(
         day_number=s.day_index,
         date=s.current_date.isoformat(),
-        weather=weather,
+        weather=_day_weather(s, rec),
         patches=patches,
         season_complete=season_done,
         balance_credits=s.ledger.balance_credits,
