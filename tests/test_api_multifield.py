@@ -547,8 +547,18 @@ def test_ledger_reconciles_across_fields(flow: dict[str, Any]) -> None:
 
 
 def test_save_load_round_trips_fields_and_balance(flow: dict[str, Any]) -> None:
-    """AC5: ``fields`` and ``balance_credits`` survive ``games.clear()``."""
-    assert flow["loaded"]["fields"] == flow["saved"]["fields"]
+    """AC5: ``fields`` and ``balance_credits`` survive ``games.clear()``.
+
+    Since #701 each patch also carries the last stepped day's ``events``; the
+    event recorder is not saved, so they are empty after ``/load`` until the
+    next step (#701 criterion 4; issue 530 owns saving it).
+    """
+    loaded, saved = flow["loaded"]["fields"], flow["saved"]["fields"]
+    assert loaded.keys() == saved.keys()
+    for fid, patches in saved.items():
+        for got, want in zip(loaded[fid], patches, strict=True):
+            assert got["events"] == []
+            assert {**got, "events": None} == {**want, "events": None}
     assert flow["loaded"]["balance_credits"] == flow["saved"]["balance_credits"]
 
 
