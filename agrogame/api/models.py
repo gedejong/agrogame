@@ -271,49 +271,6 @@ class PauseEventResponse(BaseModel):
     )
 
 
-class PatchLayoutResponse(BaseModel):
-    """One patch's current configuration, so a client can lay out the field (#516)."""
-
-    patch_idx: int
-    soil_profile_key: str
-    soil_name: str = Field(
-        description="The soil preset's display name, e.g. 'Loam - Temperate' (#629)"
-    )
-    crop_key: str = Field(description="Current crop; empty after a per-patch harvest")
-    climate_key: str
-    area_fraction: float
-    # #688: the same soil fields and names as PatchDayResponse, so the client
-    # can draw the slab faces and the status line on load, before any step.
-    soil_state: SoilStateResponse = Field(
-        description="The patch's current soil state, as in a /step patch (#688)"
-    )
-    soil_theta_surface: float = Field(description="Top-layer volumetric water content")
-    som_total_c_g_m2: float = Field(
-        description="Total SOM carbon, all layers (g C/m²; the kg C/ha pools ÷10)"
-    )
-    root_depth_cm: float = Field(description="Current root penetration depth (cm)")
-
-
-class GameStatusResponse(BaseModel):
-    game_id: str
-    phase: str
-    current_day: int
-    balance_credits: int
-    pause_events: list[PauseEventResponse] = Field(default_factory=list)
-    season_result: SeasonResultResponse | None = None
-    fields: dict[str, list[PatchLayoutResponse]] = Field(
-        default_factory=dict,
-        description="Each field's patches in patch order, with current config (#516)",
-    )
-
-
-class GameCreatedResponse(BaseModel):
-    game_id: str
-    phase: str
-    balance_credits: int
-    field_count: int
-
-
 # ---------------------------------------------------------------------------
 # Day-by-day game loop (#125)
 # ---------------------------------------------------------------------------
@@ -378,6 +335,49 @@ class PatchDayResponse(BaseModel):
         description="Simulation events emitted during this day step"
         " (see docs/api-events.md for schema)",
     )
+
+
+class PatchLayoutResponse(BaseModel):
+    """One patch's current configuration, so a client can lay out the field (#516)."""
+
+    patch_idx: int
+    soil_profile_key: str
+    soil_name: str = Field(
+        description="The soil preset's display name, e.g. 'Loam - Temperate' (#629)"
+    )
+    crop_key: str = Field(description="Current crop; empty after a per-patch harvest")
+    climate_key: str
+    area_fraction: float
+    # #688: the same soil fields and names as PatchDayResponse, so the client
+    # can draw the slab faces and the status line on load, before any step.
+    soil_state: SoilStateResponse = Field(
+        description="The patch's current soil state, as in a /step patch (#688)"
+    )
+    soil_theta_surface: float = Field(description="Top-layer volumetric water content")
+    som_total_c_g_m2: float = Field(
+        description="Total SOM carbon, all layers (g C/m²; the kg C/ha pools ÷10)"
+    )
+    root_depth_cm: float = Field(description="Current root penetration depth (cm)")
+
+
+class GameStatusResponse(BaseModel):
+    game_id: str
+    phase: str
+    current_day: int
+    balance_credits: int
+    pause_events: list[PauseEventResponse] = Field(default_factory=list)
+    season_result: SeasonResultResponse | None = None
+    fields: dict[str, list[PatchLayoutResponse]] = Field(
+        default_factory=dict,
+        description="Each field's patches in patch order, with current config (#516)",
+    )
+
+
+class GameCreatedResponse(BaseModel):
+    game_id: str
+    phase: str
+    balance_credits: int
+    field_count: int
 
 
 class DailySnapshot(BaseModel):
