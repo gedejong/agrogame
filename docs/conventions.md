@@ -173,6 +173,16 @@ go in `tests/unit/` directly.
 Realism tests in `tests/integration/test_realism.py` must:
 - Cite a literature range or source in a comment.
 - Assert a numeric range, not just `> 0`.
+- Run on the seed panel and declare a tier ([ADR-024](adr/ADR-024-realism-seed-panel.md)):
+  - **Tier 1** (`_each_seed`) for invariants no weather year may break: no
+    negative pools, mass balance, a stage reached, the sign of a response.
+    They hold at every panel seed.
+  - **Tier 2** (`_median_in`) for magnitudes: literature bands and
+    climatological comparisons, judged on the panel median.
+- Take `seed` as a keyword-only helper argument with no default; never pin
+  `seed=42`.
+- A failing assertion owned by another open issue gets a strict,
+  issue-linked `xfail`; never skip it or widen its bound.
 
 Use `tests/conftest.py` fixtures for anything cross-cutting. Local helpers
 (like `_loam_profile()`) duplicated across test modules should be promoted —
