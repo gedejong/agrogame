@@ -89,7 +89,11 @@ jobs:
       - name: Install dependencies
         run: poetry install --no-interaction --with dev -E api
       - name: Run tests with coverage
-        run: poetry run pytest
+        # The realism module runs in the next step on the ADR-024 seed panel.
+        run: poetry run pytest --ignore=tests/integration/test_realism.py
+      - name: Realism suite on the seed panel (ADR-024)
+        # Every failure is reported (no --maxfail); coverage is gated above.
+        run: poetry run pytest tests/integration/test_realism.py -n 4 --no-cov -o addopts=""
       - name: Check formatting (Black)
         run: poetry run black --check .
       - name: Lint (Flake8)
@@ -132,7 +136,11 @@ jobs:
       - name: Install dependencies
         run: poetry install --no-interaction --with dev -E api
       - name: Run tests with coverage
-        run: poetry run pytest
+        # The realism module runs in the next step on the ADR-024 seed panel.
+        run: poetry run pytest --ignore=tests/integration/test_realism.py
+      - name: Realism suite on the seed panel (ADR-024)
+        # Every failure is reported (no --maxfail); coverage is gated above.
+        run: poetry run pytest tests/integration/test_realism.py -n 4 --no-cov -o addopts=""
       - name: Check formatting (Black)
         run: poetry run black --check .
       - name: Lint (Flake8)
