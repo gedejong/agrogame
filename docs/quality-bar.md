@@ -17,7 +17,7 @@ should fail CI on a PR. Updated as part of #297 (Phase 4 of #293).
 | Cyclomatic complexity | `xenon` | B/B/C (`--max-average B --max-modules B --max-absolute C`) | CI + pre-commit (manual) |
 | Import contracts | `import-linter` | `.importlinter` — all 11 contracts (see [Import-linter contracts](#import-linter-contracts)) | CI + pre-commit (manual) |
 | Test suite | `pytest --cov` | Coverage floor 92% (`pyproject.toml` `[tool.pytest.ini_options]`) | CI + pre-commit (manual) |
-| Realism (literature) | `pytest tests/integration/test_realism.py` | Literature-cited ranges per assertion | CI |
+| Realism (literature) | `pytest tests/integration/test_realism.py -n 4 --no-cov -o addopts=""` | Literature-cited ranges per assertion, on the seed panel 42-51 ([ADR-024](adr/ADR-024-realism-seed-panel.md)) | CI (second step of the `test` job) |
 | Dead code | `vulture` (#297) | `--min-confidence 80` against `vulture-whitelist.py` | CI + pre-commit (manual) |
 | Dependency hygiene | `deptry` | `[tool.deptry]` allowlist | CI |
 | KB ↔ package binding | `scripts/check_docs_coverage.py` | Allowlist in script + `docs/knowledge-base-schema.json` | CI + pre-commit (manual) |
