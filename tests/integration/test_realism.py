@@ -1310,7 +1310,8 @@ def test_default_root_zone_mineral_n_in_plausible_band() -> None:
     a fertiliser dressing produces. The stock is the balance between the SOM
     supply and crop uptake; with pools initialised at their kinetic steady
     state (ADR-015) the peaks are ≈63 (maize) and ≈52 (winter wheat) kg/ha for
-    seed 42 and the stock is depleted towards maturity.
+    seed 42 (panel medians @948173a: 42.2 and 52.2 kg/ha) and the stock is
+    depleted towards maturity.
 
     The band is pinned on both sides so the test cannot be satisfied by a run
     that crashed mineral N toward zero (a broken SOM source) or by one held
@@ -1773,10 +1774,10 @@ def test_no_negative_pools_and_soil_mass_balance_full_season() -> None:
     )
 
     # RothC-style turnover: annual SOM-C change is small (a few %); the model
-    # loses ≈2 % over 280 d. Bound the change to |Δ| < 15% of initial stock —
-    # tight enough to catch a broken C balance, loose enough for real
-    # decomposition (Coleman & Jenkinson 1996; Smith et al. 1997). Tier 1: a
-    # mass-balance invariant.
+    # loses ≈2 % over 280 d (panel median @948173a: 1.59 %). Bound the change
+    # to |Δ| < 15% of initial stock — tight enough to catch a broken C balance,
+    # loose enough for real decomposition (Coleman & Jenkinson 1996; Smith et
+    # al. 1997). Tier 1: a mass-balance invariant.
     _each_seed(
         "relative SOM-C change over one season",
         _per_seed(
@@ -2199,6 +2200,7 @@ def test_emergent_hi_bounded_under_n_excess() -> None:
     # seed=42 ~0.35). The recalibrated emergent HI for heavily-N'd, well-watered
     # NL winter wheat settles ~0.35 (low-HI recalibration finding, follow-up
     # filed); the hi_max cap (0.55) still binds and grain never runs away.
+    # Panel median @948173a: 0.55, at the cap at every seed.
     _median_in(
         "N-excess final HI",
         _per_seed(runs, lambda r: r["final_hi"]),
