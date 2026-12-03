@@ -59,7 +59,6 @@ Key design choices are recorded in `docs/adr/`:
 - [ADR-021](docs/adr/ADR-021-root-elongation-aggregate-coupling.md) — Root elongation does not read aggregate structure (calibration-preserving constant; tillage no longer slows rooting; soil-strength path via #535 then BD physics)
 - [ADR-022](docs/adr/ADR-022-diorama-presentation.md) — Diorama presentation: simulated soil on the slab's cut faces (true scale, decorative extension below), pit cutaway retired, realistic downloaded CC0 assets, surroundings with relief, 3 ms GPU budget
 - [ADR-023](docs/adr/ADR-023-root-zone-water-uptake.md) — Root water uptake from FAO-56 root-zone water stress (Eq. 82-84, Table 22 p adjusted for ETc) with compensatory extraction between rooted layers; no roots, no transpiration
-- [ADR-024](docs/adr/ADR-024-realism-seed-panel.md) — Realism assertions are judged on a fixed seed panel (42-51): invariants at every seed, magnitudes on the panel median; strict issue-linked xfails only
 
 Read relevant ADRs before working on related code. Propose a new ADR for significant architectural changes.
 
@@ -141,7 +140,7 @@ scripts/           # Utility scripts (plots, analysis)
 - Equations from literature (DSSAT, APSIM, WOFOST, FAO-56); cite source in comments
 - Parameters in frozen `*Params` dataclasses; mutable state in `*State` dataclasses
 - Crop/climate presets in `data/` YAML files, loaded via `CropLibrary.get_preset(crop_key, climate_key)`
-- Realism tests in `tests/integration/test_realism.py` — check against literature ranges, on the ADR-024 seed panel (Tier 1 every seed, Tier 2 panel median)
+- Realism tests in `tests/integration/test_realism.py` — check against literature ranges
 
 ## API
 
