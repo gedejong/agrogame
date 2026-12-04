@@ -663,10 +663,17 @@ def test_rice_sahel_limited() -> None:
         date(2024, 6, 1),
         fertilizer_kg_ha=200.0,
     )
-    # Upland/rainfed rice under Sahel water stress: severely limited,
-    # ~2-8 t/ha AGB (IRRI upland rice; FAO). Model ~620 g/m². Two-sided
+    # Rainfed rice in a ~550 mm Sahel climate: severely water-limited. Two-sided
     # bound: must still produce something, but far below well-watered rice.
-    # Panel median @948173a: 238.4 g/m² (#615 section 3: thin; issue 579).
+    # Ceiling context only: water-limited yield potential of rainfed upland
+    # rice in West Africa is ca. 4 Mg/ha grain, where upland rice is grown
+    # (Yuan et al. 2024, Nat. Commun. 15:835).
+    # The 200 g/m² floor is an UNCITED regression guard (Edwin, E2 on issue
+    # 579, 2026-12-03): no source found supports a production floor at
+    # Niamey's rainfall; it bites a collapse of the panel median. Under #579's
+    # AR(1) temperature anomalies, seeds 42-91: median 246 g/m² (P25 162,
+    # P75 387; 15/50 seeds <= 200), against 184 on main 948173a. Panel median
+    # @ff94b474 (#579): 263.8 g/m².
     _median_in(
         "Sahel rice AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),

@@ -51,10 +51,11 @@ _SAHEL = [
     }
 ]
 _SCENARIOS = {"nl": _NL, "sahel": _SAHEL}
-# Row 0 spot checks from the refinement (criterion 2); the soil members to 0.05
+# Row 0 spot checks from the refinement (criterion 2); the soil members to 0.05.
+# Sahel re-pinned by #579 (AR(1) temperature anomalies): was 26.3, 40.6.
 _ROW0 = {
     ("nl", 92): ("2024-07-02", 15.8, 25.3, 3.9, 0.714, 8.2),
-    ("sahel", 0): ("2024-04-01", 26.3, 40.6, 0.0, 1.0, 1.1),
+    ("sahel", 0): ("2024-04-01", 26.0, 40.5, 0.0, 1.0, 1.1),
 }
 
 

@@ -83,8 +83,47 @@ Shipped presets move onto cited station normals, one per PR (ADR-019):
 The loader checks that Tmin and Tmax arrays come together, that Tmin < Tmax in
 every month, and that each array's mean equals its `annual_mean_*` field within
 0.05. `annual_temp_amplitude_c` is informational once the arrays are present.
-The extremes injector still runs on top of the normals and biases them warm
-(#579); the fidelity test in `tests/test_weather_generator.py` disables it.
+On `sahel_arid` the heat and frost injectors are retired (below), so the
+fidelity test in `tests/test_weather_generator.py` runs the shipped presets
+over seeds 42-141. The injector biased the Sahel's monthly means by about
++1 °C (#579).
+
+### Daily temperature anomalies (ADR-019 (g), #579)
+
+Without anomaly statistics, daily Tmin and Tmax are the base plus iid noise of
+SD 1.5 °C, so a hot spell can only come from the heatwave injector. A preset
+on monthly normals may instead carry `monthly_sd_tmax_c`, `monthly_sd_tmin_c`,
+`monthly_tmax_tmin_correlation` (12 values each) and
+`tmax_lag1_autocorrelation`, `tmin_lag1_autocorrelation` (scalars), all five
+together. The anomalies then follow a bivariate AR(1), the WGEN residual model
+(Matalas 1967; Richardson 1981; DSSAT-CSM `Weather/WGEN.for`, `WGENGN`):
+
+- x_t = ρ_x·x_{t−1} + √(1 − ρ_x²)·g_x and
+  n_t = ρ_n·n_{t−1} + √(1 − ρ_n²)·e_n, in SD units;
+  Tmax = Tmax_m + offset + σ_x,m·x_t, and likewise Tmin.
+- The lag-1 matrix is diagonal; the same-day correlation r_m is set per month
+  through the innovation e_n = c_m·g_x + √(1 − c_m²)·g_n, with
+  c_m = r_m(1 − ρ_xρ_n)/√((1 − ρ_x²)(1 − ρ_n²)).
+- g_x and g_n are the two main-stream draws the iid path already makes, in
+  the same order, so no draw is added on either stream: rain, RH, wind and
+  shortwave are unchanged draw for draw.
+- The state lives for one `generate()` call, which starts from the stationary
+  distribution. The API generates each weather series (200 days) with one
+  call, so anomalies persist within a series and restart at the next; crop
+  maturity does not end a series (ADR-018). No save field.
+- The loader rejects a preset that carries the fields with a non-zero
+  `heatwave_probability` or `frost_probability`: hot and cold spells now
+  emerge from persistent anomalies, with no injection.
+
+`sahel_arid` carries values from GHCN-Daily NG000001052 (Niamey Aero,
+1961-1981, values with a blank quality flag): monthly SDs 1.6-3.0 °C, lag-1
+0.62 (Tmax) and 0.52 (Tmin). Over seeds 42-141 the generator gives 117 days a
+year above 38 °C and 60 above 40 °C (Niamey 112.7 and 58.7), 3.45 heat spells
+a year (3.83), and an annual maximum of 45.9 °C on average (43.8). The
+Gaussian tail still overshoots above 44 °C: 5.5 days a year against 0.7, with
+a 100-seed maximum of 50.0 °C against the station's 46.0 °C. The other presets
+have no anomaly statistics yet and keep the iid noise (and, on the legacy
+presets, the injectors).
 
 ### Rain normals (ADR-019 (f), #575)
 
@@ -107,25 +146,29 @@ preset may instead carry `monthly_precip_mm` and `monthly_wet_days` (days
   unshifted gamma. k defaults to 1, Richardson's exponential.
 - **Streams and seams.** The chain draws from a dedicated random stream, so
   which days are wet, and their base amounts, do not depend on the
-  temperature, radiation, scenario or extremes draws. Two things act on the
-  chain's output afterwards: the scenario's `precip_mult` scales each amount
-  (occurrence is unchanged), and the heatwave injector sets rain to zero on
-  its days. The chain runs across month ends and New Year within one
+  temperature, radiation, scenario or extremes draws. The scenario's
+  `precip_mult` scales each amount afterwards (occurrence is unchanged). The
+  heatwave injector, which set rain to zero on its days and so removed about
+  12% of the Sahel's chain rain, is retired on presets with temperature
+  anomaly statistics (#579); `sahel_arid`'s rain is the chain's alone. The
+  AR(1) temperature anomalies use only main-stream draws, so they leave the
+  rain stream untouched. The chain runs across month ends and New Year within one
   `generate()` call and starts each call from the stationary distribution;
   no chain state is saved.
 - **Heavy rain.** The heavy-rain injector fired at a fixed daily rate in
   every month, including the Sahel dry season. Presets on rain normals set
   `heavy_rain_probability: 0.0`; the fitted gamma tail supplies heavy days
   near the observed rate.
-- **Not conditioned, but coupled by the heatwave.** The chain is not
-  conditioned on temperature or radiation; Richardson's wet/dry conditioning
-  is a follow-up (F-b). The shipped series are still coupled, because a
-  heatwave day is hot, bright and rain-free. On `sahel_arid` (seeds 42-46,
-  3,653 days from 2024-01-01), rain days are 1.88 °C cooler in Tmax and
-  0.73 MJ/m² darker than dry days in July, and 1.38 °C and 0.75 MJ/m² in
-  August. With the heatwave off the gaps are −0.05/+0.08 °C and
-  −0.01/−0.08 MJ/m². The coupling's size and sign come from the injector,
-  not from station data (#579).
+- **Not conditioned.** The chain is not conditioned on temperature or
+  radiation, and since #579 the Sahel series are not coupled either. The
+  retired heatwave coupled them by accident, because a heatwave day was hot,
+  bright and rain-free: Sahel rain days ran 1.88 °C cooler in Tmax than dry
+  days in July and 1.38 °C in August. With the anomalies the gaps are
+  0.03 and −0.10 °C (seeds 42-46, 3,653 days from 2024-01-01). Niamey's own
+  wet days (≥ 1 mm) run 1.15-1.55 °C cooler in June-September (GHCN-Daily,
+  1961-1981), so the injector's coupling had roughly the observed size by
+  accident. Restoring it on purpose is Richardson's wet/dry conditioning of
+  the temperature means, follow-up F-b, which builds on the anomaly model.
 
 | preset | rain | source |
 |---|---|---|
@@ -172,14 +215,19 @@ Derived from shortwave when missing: $R_n = R_s (1 - \alpha)$.
 
 ## Extreme Weather Events
 
-The synthetic generator injects probabilistic extremes:
-- **Heatwave**: 3-7 day burst, temperature + intensity, no rain
-- **Frost**: 1-3 days, tmin set to frost intensity
+On presets with temperature anomaly statistics (`sahel_arid`), temperature
+extremes emerge from the persistent AR(1) anomalies: there is no heat or frost
+injection, and the loader rejects a non-zero `heatwave_probability` or
+`frost_probability` there (#579). Heavy rain on presets with rain normals
+comes from the chain's fitted gamma tail (#575). The legacy presets keep the
+probabilistic injectors:
+- **Heatwave**: 3-7 day burst, temperature + intensity, RH −15%, shortwave
+  +20%, no rain
+- **Frost**: 1-3 days, tmin shifted by the frost intensity
 - **Heavy rain**: single day, precipitation set to intensity, RH 95%
 
-Probabilities and intensities are configured per climate preset. The heatwave
-zeroes rain on its days, which removes about 10% of the Sahel's chain rain
-(#579). The heavy-rain injector is off on presets with rain normals.
+Probabilities and intensities are configured per climate preset. The
+heavy-rain injector is off on presets with rain normals.
 
 ## Caching
 

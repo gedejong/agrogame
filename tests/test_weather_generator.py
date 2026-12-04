@@ -376,22 +376,19 @@ def test_sahel_ships_on_station_normals() -> None:
 def test_monthly_normals_fidelity_across_years(key: str) -> None:
     """Every (year, month) mean tracks the station normals over three years.
 
-    Extremes disabled (the heatwave injector biases the means, #579); seeds
-    42-46 pooled; 1,096 days from 2024-01-01 cross 29 Feb 2024 and two
-    31 Dec -> 1 Jan seams (#531). Tolerances: 0.4 C for tmin and tmax, and
-    max(3%, 0.3 MJ/m2) for shortwave, where the max(0, .) clip on the daily
-    noise lifts a low-radiation month. Prototype worst: 0.33 C, SW 1.6%.
+    The shipped preset, extremes as shipped (#579 AC5, D3): on the Sahel the
+    AR(1) anomalies replace the injectors, which biased the means warm.
+    Seeds 42-141 pooled, since persistent anomalies need more seeds than iid
+    noise for the same sampling error; 1,096 days from 2024-01-01 cross
+    29 Feb 2024 and two 31 Dec -> 1 Jan seams (#531). Tolerances: 0.4 C for
+    tmin and tmax, and max(3%, 0.3 MJ/m2) for shortwave, where the max(0, .)
+    clip on the daily noise lifts a low-radiation month. #579 prototype,
+    Sahel: worst 0.24 C, shortwave 0.10 of its tolerance.
     """
     _load_climate_presets_cached.cache_clear()
-    shipped = load_climate_presets(_PRESETS_YAML).climates[key]
-    preset = replace(
-        shipped,
-        heatwave_probability=0.0,
-        frost_probability=0.0,
-        heavy_rain_probability=0.0,
-    )
+    preset = load_climate_presets(_PRESETS_YAML).climates[key]
     sums: dict[tuple[int, int], list[float]] = defaultdict(lambda: [0.0] * 4)
-    for seed in range(42, 47):
+    for seed in range(42, 142):
         series = SyntheticWeatherGenerator(preset, seed=seed).generate(
             1096, date(2024, 1, 1)
         )
@@ -478,7 +475,8 @@ def test_sahel_ships_on_rain_normals() -> None:
 def test_rain_normals_fidelity(key: str) -> None:
     """#575 AC5: totals and rain-day counts track the station over 50 years.
 
-    Extremes off (the heatwave zeroes rain, #579); seeds 42-46 pooled over
+    Extremes off (a no-op on the Sahel, whose heatwave and its rain-zeroing
+    retired with #579); seeds 42-46 pooled over
     3,653 days, so 50 samples per calendar month. Sahel measured (r = 0.028):
     annual -0.5%, rain days +1.4%, worst month total -3.4% (July), worst
     month count +0.62 d (June).
@@ -736,7 +734,7 @@ def test_rain_draws_leave_the_main_stream_untouched() -> None:
 
     All rain draws come from the dedicated precip stream, so changing r, k or
     the wet-day counts must leave Tmin, Tmax, shortwave, RH and wind ``==``
-    (shipped Sahel, extremes on). Were rain drawn from the main stream, a
+    (shipped Sahel, as shipped). Were rain drawn from the main stream, a
     different k changes ``gammavariate``'s draw count and everything after it.
     """
     sahel = _shipped("sahel_arid")
@@ -775,3 +773,213 @@ def test_rain_draws_leave_the_main_stream_untouched() -> None:
     for variant in variants:
         assert rain(variant) != rain(sahel)
         assert others(variant) == base
+
+
+# --- Daily temperature anomalies: bivariate AR(1) (#579, ADR-019 (g)) --------
+
+
+def _shipped_presets_with_anomalies() -> list[str]:
+    _load_climate_presets_cached.cache_clear()
+    lib = load_climate_presets(_PRESETS_YAML)
+    return sorted(k for k, p in lib.climates.items() if p.monthly_sd_tmax_c)
+
+
+def _without_anomalies(preset: ClimatePreset) -> ClimatePreset:
+    return replace(
+        preset,
+        monthly_sd_tmax_c=[],
+        monthly_sd_tmin_c=[],
+        monthly_tmax_tmin_correlation=[],
+        tmax_lag1_autocorrelation=None,
+        tmin_lag1_autocorrelation=None,
+    )
+
+
+def _fields(r: WeatherRecord) -> tuple[float | None, ...]:
+    return (
+        r.tmin_c,
+        r.tmax_c,
+        r.relative_humidity_pct,
+        r.wind_m_s,
+        r.shortwave_mj_m2,
+        r.precip_mm,
+    )
+
+
+def test_sahel_ships_with_anomalies() -> None:
+    """AC6 and AC7 are parametrised over this list; it must never run empty."""
+    assert "sahel_arid" in _shipped_presets_with_anomalies()
+
+
+def test_kenya_coast_lowland_is_unchanged() -> None:
+    """#579 AC4: a station-normal preset without the fields keeps main's series.
+
+    ``kenya_coast_lowland``, seeds 40-49, ``generate(400, 2024-03-01)``: the
+    SHA-256 of every field of every record, rounded to 1e-6 (so a libm's last
+    ulp cannot flip it), equals the digest taken on main 5483886 before #579.
+    The PR also compared the unrounded records ``==`` against main's module.
+    """
+    import hashlib
+
+    preset = _shipped("kenya_coast_lowland")
+    digest = hashlib.sha256()
+    for seed in range(40, 50):
+        for r in (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(400, date(2024, 3, 1))
+            .records
+        ):
+            values = tuple(round(v or 0.0, 6) for v in _fields(r))
+            digest.update(repr(values).encode())
+    assert digest.hexdigest() == (
+        "cf34d3785681ce7a41a018a9471e221dd713c7688a15365e85e0252518fe2e1d"
+    )
+
+
+def test_anomalies_add_no_draw() -> None:
+    """#579 AC4: the AR(1) reuses the two temperature draws and adds none.
+
+    Shipped Sahel against the same preset with the five fields stripped (and
+    its injectors already 0), seeds 40-49: precipitation, RH, wind and
+    shortwave are ``==`` on every record, and Tmax differs.
+    """
+    sahel = _shipped("sahel_arid")
+    iid = _without_anomalies(sahel)
+    for seed in range(40, 50):
+        a, b = (
+            SyntheticWeatherGenerator(p, seed=seed).generate(400, date(2024, 3, 1))
+            for p in (sahel, iid)
+        )
+        assert [_fields(r)[2:] for r in a.records] == [
+            _fields(r)[2:] for r in b.records
+        ]
+        assert [r.tmax_c for r in a.records] != [r.tmax_c for r in b.records]
+
+
+def test_anomaly_state_does_not_outlive_a_call() -> None:
+    """Two series from one generator: the second starts afresh (AC2 State).
+
+    The API generates each weather series with one ``generate`` call. A second call
+    on the same generator must equal a fresh generator handed the same RNG
+    states, so no AR(1) state carries across the season seam.
+    """
+    sahel = _shipped("sahel_arid")
+    gen = SyntheticWeatherGenerator(sahel, seed=42)
+    gen.generate(200, date(2024, 4, 1))
+    states = (gen._rng.getstate(), gen._precip_rng.getstate())
+    second = gen.generate(200, date(2024, 10, 18)).records
+    fresh = SyntheticWeatherGenerator(sahel, seed=7)
+    fresh._rng.setstate(states[0])
+    fresh._precip_rng.setstate(states[1])
+    assert second == fresh.generate(200, date(2024, 10, 18)).records
+
+
+def _pearson(a: list[float], b: list[float]) -> float:
+    ma, mb = sum(a) / len(a), sum(b) / len(b)
+    sab = sum((x - ma) * (y - mb) for x, y in zip(a, b, strict=True))
+    saa = sum((x - ma) ** 2 for x in a)
+    sbb = sum((y - mb) ** 2 for y in b)
+    return sab / (saa * sbb) ** 0.5
+
+
+@pytest.mark.parametrize("key", _shipped_presets_with_anomalies())
+def test_anomaly_statistics_match_the_station(key: str) -> None:
+    """#579 AC6: the generated anomalies carry the preset's statistics.
+
+    Seeds 42-141 x 1,096 days from 2024-01-01, as shipped. Anomalies are taken
+    about the preset's monthly normals and pooled over seeds (anomalies about
+    each 3-year series' own means strip a persistent process's low-frequency
+    variance). Per month: RMS anomaly within 10% of the SD array and the
+    Tmax-Tmin correlation within 0.10 of its array; lag-1 of anomaly / SD on
+    consecutive days within 0.05 of the scalar. Prototype: SDs -1.3% to
+    +2.5%, lag-1 0.622 / 0.522, correlations within 0.023.
+    """
+    p = _shipped(key)
+    by_month: dict[int, tuple[list[float], list[float]]] = defaultdict(lambda: ([], []))
+    lag: dict[str, tuple[list[float], list[float]]] = {"x": ([], []), "n": ([], [])}
+    for seed in range(42, 142):
+        recs = SyntheticWeatherGenerator(p, seed=seed).generate(1096, date(2024, 1, 1))
+        z_prev: tuple[float, float] | None = None
+        for r in recs.records:
+            i = r.day.month - 1
+            ax = r.tmax_c - p.monthly_mean_tmax_c[i]
+            an = r.tmin_c - p.monthly_mean_tmin_c[i]
+            by_month[i][0].append(ax)
+            by_month[i][1].append(an)
+            z = (ax / p.monthly_sd_tmax_c[i], an / p.monthly_sd_tmin_c[i])
+            if z_prev is not None:
+                for k, prev, cur in (("x", z_prev[0], z[0]), ("n", z_prev[1], z[1])):
+                    lag[k][0].append(prev)
+                    lag[k][1].append(cur)
+            z_prev = z
+    for i, (ax_all, an_all) in sorted(by_month.items()):
+        for name, values, sd in (
+            ("tmax", ax_all, p.monthly_sd_tmax_c[i]),
+            ("tmin", an_all, p.monthly_sd_tmin_c[i]),
+        ):
+            rms = (sum(v * v for v in values) / len(values)) ** 0.5
+            assert abs(rms / sd - 1.0) <= 0.10, (key, name, i + 1, rms, sd)
+        corr = _pearson(ax_all, an_all)
+        ref = p.monthly_tmax_tmin_correlation[i]
+        assert abs(corr - ref) <= 0.10, (key, i + 1, corr, ref)
+    for k, rho in (
+        ("x", p.tmax_lag1_autocorrelation),
+        ("n", p.tmin_lag1_autocorrelation),
+    ):
+        assert rho is not None
+        got = _pearson(*lag[k])
+        assert abs(got - rho) <= 0.05, (key, k, got, rho)
+
+
+def _heat_spells(records: list[WeatherRecord]) -> int:
+    """Runs of >= 3 days with the Tmax anomaly above its month's P90.
+
+    Anomaly and percentile are taken within the series (its own calendar-month
+    means and 90th percentiles), as for the station (Barbier et al. 2018,
+    J. Climate 31:61-80, percentile family).
+    """
+    import statistics
+
+    by_month: dict[int, list[float]] = defaultdict(list)
+    for r in records:
+        by_month[r.day.month].append(r.tmax_c)
+    mean = {m: statistics.fmean(v) for m, v in by_month.items()}
+    p90 = {
+        m: statistics.quantiles([t - mean[m] for t in v], n=10, method="inclusive")[8]
+        for m, v in by_month.items()
+    }
+    spells = run = 0
+    for r in records:
+        if r.tmax_c - mean[r.day.month] > p90[r.day.month]:
+            run += 1
+            continue
+        spells += run >= 3
+        run = 0
+    return spells + (run >= 3)
+
+
+def test_sahel_extremes_match_niamey() -> None:
+    """#579 AC7: hot days and heat spells at Niamey's rates, per series-year.
+
+    Shipped ``sahel_arid``, seeds 42-141, 1,096 days from 2024-01-01. Niamey
+    (GHCN-Daily NG000001052, 1961-1981, QFLAG blank, per valid-day year):
+    112.7 days a year above 38 C and 58.7 above 40 C (bands +/-15%), and 3.83
+    heat spells a year (band 2.7-4.9). Prototype 117.3, 60.3 and 3.45; the
+    retired injector gave 132.8, 79.0 and 4.76.
+    """
+    preset = _shipped("sahel_arid")
+    rates: dict[str, list[float]] = defaultdict(list)
+    for seed in range(42, 142):
+        recs = (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(1096, date(2024, 1, 1))
+            .records
+        )
+        years = len(recs) / 365.25
+        rates["38"].append(sum(r.tmax_c > 38.0 for r in recs) / years)
+        rates["40"].append(sum(r.tmax_c > 40.0 for r in recs) / years)
+        rates["spells"].append(_heat_spells(recs) / years)
+    mean = {k: sum(v) / len(v) for k, v in rates.items()}
+    assert abs(mean["38"] / 112.7 - 1.0) <= 0.15, mean
+    assert abs(mean["40"] / 58.7 - 1.0) <= 0.15, mean
+    assert 2.7 <= mean["spells"] <= 4.9, mean
