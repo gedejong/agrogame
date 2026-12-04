@@ -41,12 +41,12 @@ def test_photoperiod_sensitivity() -> None:
 
 
 # ---------------------------------------------------------------------------
-# PhenologyModule — vernalization gating (lines 53-57)
+# PhenologyModule — WOFOST vernalization (#576)
 # ---------------------------------------------------------------------------
 
 
 def test_vernalization_accumulation() -> None:
-    """Cover lines 53-57: vernalization units accumulate in cool range."""
+    """Vernalization units accumulate in the cool range (VERNRTB 1 at 5 degC)."""
     params = CropPhenologyParams(
         base_temperature_c=0.0,
         max_temperature_c=35.0,
@@ -62,8 +62,12 @@ def test_vernalization_accumulation() -> None:
     assert state.vernalization_units >= 30.0
 
 
-def test_vernalization_blocks_flowering() -> None:
-    """Cover lines 84-87: vernalization gates flowering."""
+def test_unvernalized_warm_crop_gains_no_development() -> None:
+    """Replaces the flowering-gate test (#576): VERNFAC 0 holds development.
+
+    With VERN below VERNBASE the WOFOST factor is 0, so a warm crop gains no
+    development thermal time after emergence and stays VEGETATIVE.
+    """
     params = CropPhenologyParams(
         base_temperature_c=0.0,
         max_temperature_c=35.0,
@@ -71,17 +75,17 @@ def test_vernalization_blocks_flowering() -> None:
             emergence_gdd=10.0, flowering_gdd=100.0, maturity_gdd=300.0
         ),
         vernalization_required_units=1000,  # very high requirement
+        vernalization_base_units=9.0,
     )
     pheno = PhenologyModule(params)
-    # Warm temps: lots of GDD but no vernalization
+    # Warm temps (mean 25 degC): no vernalization, so no development.
+    state = pheno.daily_step(tmin_c=20.0, tmax_c=30.0)
+    emerged_gdd = state.accumulated_gdd
     for _ in range(50):
         state = pheno.daily_step(tmin_c=20.0, tmax_c=30.0)
-    # Should be vegetative but not flowering due to vernalization requirement
-    assert state.accumulated_gdd > 100.0
-    assert state.stage in (
-        PhenologyStage.EMERGED,
-        PhenologyStage.VEGETATIVE,
-    )
+    assert state.accumulated_gdd == emerged_gdd
+    assert state.stage == PhenologyStage.VEGETATIVE
+    assert state.vernalization_units == 0.0
 
 
 # ---------------------------------------------------------------------------
