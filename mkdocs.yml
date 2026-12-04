@@ -69,6 +69,7 @@ nav:
       - Root Elongation and Aggregate Structure: adr/ADR-021-root-elongation-aggregate-coupling.md
       - Diorama Presentation: adr/ADR-022-diorama-presentation.md
       - Root-zone Water Uptake: adr/ADR-023-root-zone-water-uptake.md
+      - Realism Seed Panel: adr/ADR-024-realism-seed-panel.md
   - Validation: validation.md
   - Research: research-correctness.md
   - Configuration: configuration.md
