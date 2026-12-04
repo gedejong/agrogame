@@ -290,8 +290,8 @@ synthesise a `weather.json` series. A file is
 | `annual_mean_wind_m_s` | number | m/s | ≥ 0 (guidance: 0–10) | *(required)* | Annual mean wind speed. |
 | `annual_mean_shortwave_mj_m2` | number | MJ/m²/day | ≥ 0 (guidance: 5–30) | *(required)* | Annual mean shortwave radiation. |
 | `rainfall_monthly_weights` | array[number] | relative weight | exactly 12 items, each ≥ 0 | *(none → uniform)* | Monthly rainfall distribution weights (Jan→Dec), legacy path only; ignored when the rain normals are present. |
-| `heatwave_probability` | number | probability | 0–1 | 0.0 | Daily probability of a heatwave onset. |
-| `frost_probability` | number | probability | 0–1 | 0.0 | Daily probability of a frost event. |
+| `heatwave_probability` | number | probability | 0–1; must be 0 when the temperature anomaly fields are present | 0.0 | Daily probability of a heatwave onset. |
+| `frost_probability` | number | probability | 0–1; must be 0 when the temperature anomaly fields are present | 0.0 | Daily probability of a frost event. |
 | `heavy_rain_probability` | number | probability | 0–1 | 0.0 | Daily probability of a heavy-rain event. |
 | `heatwave_intensity_c` | number | °C | ≥ 0 | 8.0 | Temperature anomaly added during a heatwave. |
 | `frost_intensity_c` | number | °C | guidance: −15–0 | −5.0 | Temperature applied during a frost event. |
@@ -303,6 +303,11 @@ synthesise a `weather.json` series. A file is
 | `monthly_wet_days` | array[number] | days | exactly 12 items, each ≥ 0 and ≤ the month's length (February 28); only with `monthly_precip_mm` | *(none → legacy exponential)* | Station mean count of days with ≥ 1 mm. Sets each month's wet-day fraction π. |
 | `precip_occurrence_persistence` | number | — | 0 ≤ r < 1 | 0.25 | r = P(W\|W) − P(W\|D) of the rain chain. The default reproduces Geng et al. (1986), as DSSAT SIMMETEO uses. |
 | `precip_amount_gamma_shape` | number | — | > 0 | 1.0 | Gamma shape k of the wet-day amount above 1 mm (WGEN). 1.0 is Richardson's (1981) exponential. |
+| `monthly_sd_tmax_c` | array[number] | °C | exactly 12 items (Jan→Dec), each > 0; only with the other four anomaly fields and the monthly temperature normals | *(none → iid noise)* | Station SD of daily Tmax about its calendar-month mean. With the other anomaly fields, Tmax and Tmin anomalies follow a bivariate AR(1) (WGEN; ADR-019 (g), #579) instead of iid noise of SD 1.5 °C. |
+| `monthly_sd_tmin_c` | array[number] | °C | exactly 12 items, each > 0; as `monthly_sd_tmax_c` | *(none → iid noise)* | Station SD of daily Tmin about its calendar-month mean. |
+| `monthly_tmax_tmin_correlation` | array[number] | — | exactly 12 items, each in (−1, 1); as `monthly_sd_tmax_c` | *(none → iid noise)* | Same-day correlation of Tmax and Tmin, per month. |
+| `tmax_lag1_autocorrelation` | number | — | 0 ≤ ρ < 1; as `monthly_sd_tmax_c` | *(none → iid noise)* | Day-to-day autocorrelation of the standardised Tmax anomaly. |
+| `tmin_lag1_autocorrelation` | number | — | 0 ≤ ρ < 1; as `monthly_sd_tmax_c` | *(none → iid noise)* | Day-to-day autocorrelation of the standardised Tmin anomaly. |
 
 ---
 

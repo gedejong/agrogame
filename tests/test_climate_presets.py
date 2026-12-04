@@ -271,3 +271,132 @@ def _rain_preset() -> ClimatePreset:
     return load_climate_presets(Path("data/climate/presets.yaml")).climates[
         "sahel_arid"
     ]
+
+
+# --- Optional temperature anomaly statistics: loader checks (#579 AC1) -------
+
+_ANOMALY_FIELDS = (
+    "monthly_sd_tmax_c",
+    "monthly_sd_tmin_c",
+    "monthly_tmax_tmin_correlation",
+    "tmax_lag1_autocorrelation",
+    "tmin_lag1_autocorrelation",
+)
+
+
+def test_sahel_anomaly_statistics_loaded() -> None:
+    """AC3: the GHCN-Daily Niamey values load, and the injectors are off."""
+    sahel = _rain_preset()
+    assert sahel.monthly_sd_tmax_c[3:5] == [2.17, 2.36]
+    assert sahel.monthly_sd_tmin_c[0] == 2.29
+    assert sahel.monthly_tmax_tmin_correlation[3:5] == [0.20, 0.61]
+    assert sahel.tmax_lag1_autocorrelation == 0.62
+    assert sahel.tmin_lag1_autocorrelation == 0.52
+    assert sahel.heatwave_probability == 0.0
+    assert sahel.frost_probability == 0.0
+
+
+def test_anomaly_defaults_are_empty() -> None:
+    """Presets without the fields (legacy and coast) keep the iid noise path."""
+    _load_climate_presets_cached.cache_clear()
+    lib = load_climate_presets(Path("data/climate/presets.yaml"))
+    for key in ("netherlands_temperate", "kenya_highlands", "kenya_coast_lowland"):
+        preset = lib.climates[key]
+        assert preset.monthly_sd_tmax_c == []
+        assert preset.tmax_lag1_autocorrelation is None
+
+
+@pytest.mark.parametrize("missing", _ANOMALY_FIELDS)
+def test_partial_anomaly_fields_raise(tmp_path: Path, missing: str) -> None:
+    """Check (i): four of the five fields is an error, whichever is missing."""
+    raw = _sahel_raw()
+    del raw[missing]
+    with pytest.raises(ValueError, match="give all five"):
+        _load_single(tmp_path, raw)
+
+
+def test_anomaly_fields_without_monthly_normals_raise() -> None:
+    """Check (ii): the anomalies are about monthly normals, so they need them."""
+    sahel = _rain_preset()
+    with pytest.raises(ValueError, match="need monthly normals"):
+        replace(
+            sahel,
+            monthly_mean_tmin_c=[],
+            monthly_mean_tmax_c=[],
+            monthly_mean_shortwave_mj_m2=[],
+        )
+
+
+@pytest.mark.parametrize("field_name", ["heatwave_probability", "frost_probability"])
+def test_anomaly_fields_with_an_injector_raise(tmp_path: Path, field_name: str) -> None:
+    """Check (iii): the anomalies replace the heat and frost injectors."""
+    raw = _sahel_raw()
+    raw[field_name] = 0.02
+    with pytest.raises(ValueError, match="heat/frost probability 0"):
+        _load_single(tmp_path, raw)
+
+
+def test_anomaly_checks_run_in_order() -> None:
+    """(i) before (ii) before (iii): a preset failing all three reports (i)."""
+    sahel = _rain_preset()
+    with pytest.raises(ValueError, match="give all five"):
+        replace(
+            sahel,
+            tmin_lag1_autocorrelation=None,
+            monthly_mean_tmin_c=[],
+            monthly_mean_tmax_c=[],
+            monthly_mean_shortwave_mj_m2=[],
+            heatwave_probability=0.02,
+        )
+    with pytest.raises(ValueError, match="need monthly normals"):
+        replace(
+            sahel,
+            monthly_mean_tmin_c=[],
+            monthly_mean_tmax_c=[],
+            monthly_mean_shortwave_mj_m2=[],
+            heatwave_probability=0.02,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value", "match"),
+    [
+        ("monthly_sd_tmax_c", [2.0] * 11, "needs 12 values"),
+        ("monthly_sd_tmin_c", [0.0] + [2.0] * 11, "SD must be > 0"),
+        ("monthly_tmax_tmin_correlation", [1.0] + [0.5] * 11, "correlations must lie"),
+        ("tmax_lag1_autocorrelation", 1.0, "tmax_lag1_autocorrelation"),
+        ("tmin_lag1_autocorrelation", -0.1, "tmin_lag1_autocorrelation"),
+    ],
+)
+def test_anomaly_ranges_checked_on_the_dataclass(
+    field_name: str, value: Any, match: str
+) -> None:
+    """The ranges hold for presets built in code too (ρ = 1 divides by 0)."""
+    changes: dict[str, Any] = {field_name: value}
+    with pytest.raises(ValueError, match=match):
+        replace(_rain_preset(), **changes)
+
+
+def test_zero_lag1_is_a_legal_value() -> None:
+    """ρ = 0 is present (white-noise anomalies), not missing."""
+    preset = replace(_rain_preset(), tmax_lag1_autocorrelation=0.0)
+    assert preset.tmax_lag1_autocorrelation == 0.0
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("monthly_sd_tmax_c", [2.0] * 13),
+        ("monthly_sd_tmin_c", [0.0] + [2.0] * 11),
+        ("monthly_tmax_tmin_correlation", [-1.0] + [0.5] * 11),
+        ("tmax_lag1_autocorrelation", 1.0),
+        ("tmin_lag1_autocorrelation", -0.01),
+    ],
+)
+def test_schema_rejects_bad_anomaly_fields(
+    tmp_path: Path, field_name: str, value: Any
+) -> None:
+    raw = _sahel_raw()
+    raw[field_name] = value
+    with pytest.raises(ValidationError, match=field_name):
+        _load_single(tmp_path, raw)
