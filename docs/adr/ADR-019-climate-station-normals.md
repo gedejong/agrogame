@@ -9,9 +9,8 @@ accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.
 Amendment (f) Precipitation: Accepted, 2026-12-02 (Edwin), with Niamey
 r = 0.028 (#575). Edwin ruled its D1-D4 on 2026-11-18.
 
-Amendment (g) Daily temperature anomalies: **Proposed** (#579). Edwin ruled
-D1 (b), D2 and D3 on 2026-11-18; the amendment needs his acceptance before
-the #579 PR merges.
+Amendment (g) Daily temperature anomalies: Accepted, 2026-12-04 (Edwin)
+(#579). Edwin ruled its D1 (b), D2 and D3 on 2026-11-18.
 
 ## Context
 
@@ -181,7 +180,7 @@ equality with a fresh run (a ratio after a July sowing follows the season's
 rain), and the Quick Status drought case sows on 1 November, when the Niamey
 normals have no wet days.
 
-**(g) Daily temperature anomalies** (amendment, Proposed; #579). Temperature
+**(g) Daily temperature anomalies** (amendment, accepted 2026-12-04; #579). Temperature
 extremes get the same treatment: cited station statistics, per preset.
 
 *Problem.* Daily Tmin and Tmax were the monthly normal plus iid noise of SD
