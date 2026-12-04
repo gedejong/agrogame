@@ -41,9 +41,9 @@ climates:
     frost_intensity_c: -2.0
     heavy_rain_intensity_mm: 50.0
 
-  # Station monthly normals (ADR-019, #560/#586). Coordinates, RH, wind and the
-  # heatwave/frost fields are unchanged; the station (13.48 N, 2.17 E) lies
-  # about 60 km from the preset point.
+  # Station monthly normals (ADR-019, #560/#586). Coordinates, RH and wind are
+  # unchanged; the station (13.48 N, 2.17 E) lies about 60 km from the preset
+  # point. The heatwave injector is retired for daily anomalies (#579, below).
   # Tmin/Tmax: Direction de la Meteorologie Nationale du Niger (DMN), Niamey,
   #   via WMO World Weather Information Service (cityId 327), 1961-1990,
   #   accessed 2026-11-18.
@@ -83,9 +83,9 @@ climates:
   #   heavy_rain_probability is 0.0 (#575 D4): the old injector added 40 mm
   #   storms at a fixed daily rate in every month, including the dry season,
   #   while the fitted gamma tail already gives heavy days near the observed
-  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.84/yr with extremes off and
-  #   2.62/yr with the heatwave's rain-zeroing (seeds 42-46 x 3653 d from
-  #   2024-01-01; #575, re-measured at r = 0.028).
+  #   3.3/yr >= 40 mm (GHCN-Daily, 1961-1990): 2.84/yr (seeds 42-46 x 3653 d
+  #   from 2024-01-01; #575, re-measured at r = 0.028). The 2.62/yr measured
+  #   with the heatwave's rain-zeroing no longer applies: #579 retired it.
   sahel_arid:
     name: "Sahel - Semi-Arid"
     latitude_deg: 14.0
@@ -106,7 +106,31 @@ climates:
     monthly_wet_days: [0.0, 0.0, 0.1, 1.0, 2.7, 6.0, 9.7, 12.1, 6.8, 1.7, 0.0, 0.0]
     precip_occurrence_persistence: 0.028
     precip_amount_gamma_shape: 0.72
-    heatwave_probability: 0.02
+    # Daily temperature anomalies (ADR-019 (g), #579): bivariate AR(1) about
+    #   the monthly normals; they replace the heat and frost injectors, so
+    #   heatwave_probability is 0.0 (loader check) and the *_intensity_*
+    #   fields below are inert.
+    #   Source: GHCN-Daily (Menne et al. 2012, J. Atmos. Oceanic Technol.
+    #   29:897-910), station NG000001052 Niamey Aero, TMAX and TMIN 1961-1981
+    #   (the years with complete Tmax and Tmin), values with a blank QFLAG
+    #   only (8 flagged Tmax values in April-May and 1 Tmin value in May are
+    #   excluded); accessed 2026-12-04.
+    #   Method: SD is the population SD of daily values about the
+    #   calendar-month climatological mean; lag-1 is the correlation of
+    #   month-standardised anomalies on consecutive valid days, all months
+    #   pooled (n = 7,459 Tmax / 7,540 Tmin pairs); correlation is the
+    #   per-month Pearson correlation of same-day Tmax and Tmin.
+    #   Cross-check: DSSAT SIMMETEO's regression max(5.8 - 0.09 Tmax, 0.5)
+    #   (Weather/WGEN.for, SIMMIN, TXDSD), applied to the monthly mean Tmax,
+    #   falls within 0.61 C of the Tmax SDs (largest gap October).
+    #   Fitting script: PR for #579.
+    # Jan   Feb   Mar   Apr   May   Jun   Jul   Aug   Sep   Oct   Nov   Dec
+    monthly_sd_tmax_c: [2.67, 2.78, 2.78, 2.17, 2.36, 2.98, 2.75, 2.57, 2.75, 1.79, 2.03, 2.72]
+    monthly_sd_tmin_c: [2.29, 2.74, 2.86, 2.70, 2.17, 2.50, 2.02, 1.62, 1.61, 1.96, 2.58, 2.24]
+    monthly_tmax_tmin_correlation: [0.40, 0.43, 0.39, 0.20, 0.61, 0.74, 0.72, 0.69, 0.66, 0.17, 0.44, 0.26]
+    tmax_lag1_autocorrelation: 0.62
+    tmin_lag1_autocorrelation: 0.52
+    heatwave_probability: 0.0
     frost_probability: 0.0
     heavy_rain_probability: 0.0
     heatwave_intensity_c: 10.0
