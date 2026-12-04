@@ -857,9 +857,9 @@ def test_anomalies_add_no_draw() -> None:
 
 
 def test_anomaly_state_does_not_outlive_a_call() -> None:
-    """Two seasons from one generator: the second starts afresh (AC2 State).
+    """Two series from one generator: the second starts afresh (AC2 State).
 
-    The API generates each season with one ``generate`` call. A second call
+    The API generates each weather series with one ``generate`` call. A second call
     on the same generator must equal a fresh generator handed the same RNG
     states, so no AR(1) state carries across the season seam.
     """

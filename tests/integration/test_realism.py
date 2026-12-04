@@ -673,7 +673,7 @@ def test_rice_sahel_limited() -> None:
     # Niamey's rainfall; it bites a collapse of the panel median. Under #579's
     # AR(1) temperature anomalies, seeds 42-91: median 246 g/m² (P25 162,
     # P75 387; 15/50 seeds <= 200), against 184 on main 948173a. Panel median
-    # (42-51) @#579: 263.8 g/m².
+    # @ff94b474 (#579): 263.8 g/m².
     _median_in(
         "Sahel rice AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),

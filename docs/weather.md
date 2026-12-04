@@ -108,8 +108,9 @@ together. The anomalies then follow a bivariate AR(1), the WGEN residual model
   the same order, so no draw is added on either stream: rain, RH, wind and
   shortwave are unchanged draw for draw.
 - The state lives for one `generate()` call, which starts from the stationary
-  distribution. The API generates a season with one call, so anomalies
-  persist within a season and restart at the next one; no save field.
+  distribution. The API generates each weather series (200 days) with one
+  call, so anomalies persist within a series and restart at the next; crop
+  maturity does not end a series (ADR-018). No save field.
 - The loader rejects a preset that carries the fields with a non-zero
   `heatwave_probability` or `frost_probability`: hot and cold spells now
   emerge from persistent anomalies, with no injection.
