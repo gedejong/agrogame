@@ -186,13 +186,18 @@ def _median_in(
 
 
 class ScenarioResult(NamedTuple):
-    """Final state of a ``_run_scenario`` run; ``daily_lai`` is every day's LAI."""
+    """Final state of a ``_run_scenario`` run; ``daily_lai`` is every day's LAI.
+
+    ``anthesis_day`` is the first 1-based day whose stage is FLOWERING,
+    GRAIN_FILL or MATURITY, or ``None`` if the run never flowers (#576).
+    """
 
     biomass: float
     lai: float
     stage: str
     grain: float
     daily_lai: tuple[float, ...]
+    anthesis_day: int | None
 
 
 @_run_once
@@ -204,8 +209,13 @@ def _run_scenario(
     *,
     seed: int,
     fertilizer_kg_ha: float = 0.0,
+    without_vernalization: bool = False,
 ) -> ScenarioResult:
-    """Run a crop×climate simulation; the result includes every day's LAI (#623)."""
+    """Run a crop×climate simulation; the result includes every day's LAI (#623).
+
+    ``without_vernalization`` runs the preset's twin with no vernalization
+    requirement (#576 S1).
+    """
     _load_crop_presets_cached.cache_clear()
     _load_climate_presets_cached.cache_clear()
     crops = load_crop_presets(Path("data/crops/presets.yaml"))
@@ -214,6 +224,11 @@ def _run_scenario(
     profile = soil_lib.soils["loam_temperate"]
 
     crop = crops.get_preset(crop_name, climate_name)
+    if without_vernalization:
+        crop = replace(
+            crop,
+            phenology=replace(crop.phenology, vernalization_required_units=None),
+        )
     climate = climates.climates[climate_name]
     gen = SyntheticWeatherGenerator(climate, seed=seed)
     series = gen.generate(days, start)
@@ -224,7 +239,13 @@ def _run_scenario(
     if fertilizer_kg_ha > 0.0:
         orch.apply_fertilizer("ammonium_nitrate", fertilizer_kg_ha)
     daily_lai: list[float] = []
-    for rec in series.records:
+    anthesis_day: int | None = None
+    post_anthesis = (
+        PhenologyStage.FLOWERING,
+        PhenologyStage.GRAIN_FILL,
+        PhenologyStage.MATURITY,
+    )
+    for day, rec in enumerate(series.records, start=1):
         orch.step_day(
             drivers=DailyDrivers(rainfall_mm=rec.precip_mm or 0.0),
             tmin_c=rec.tmin_c,
@@ -233,31 +254,34 @@ def _run_scenario(
             sim_date=rec.day,
         )
         daily_lai.append(orch.canopy.state.lai)
+        if anthesis_day is None and orch.phenology.state.stage in post_anthesis:
+            anthesis_day = day
     return ScenarioResult(
         biomass=orch.canopy.state.biomass_g_m2,
         lai=orch.canopy.state.lai,
         stage=orch.phenology.state.stage.name,
         grain=orch.canopy.state.grain_biomass_g_m2,
         daily_lai=tuple(daily_lai),
+        anthesis_day=anthesis_day,
     )
 
 
 # --- Winter wheat ---
 
 
-@pytest.mark.xfail(
-    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "#576 (https://github.com/gedejong/agrogame/issues/576): vernalisation "
-        "scores every day below 10 °C as a full unit, so April-sown NL winter "
-        "wheat fails to reach MATURITY at seeds 43, 47, 48, 50 on 948173a; "
-        "#576's PR removes this marker"
-    ),
-)
-def test_winter_wheat_netherlands_spring_start_reaches_maturity() -> None:
-    """NL winter wheat 150d Apr start should reach maturity (Tier 1)."""
+def test_winter_wheat_netherlands_spring_start_anthesis_delayed() -> None:
+    """April-sown NL winter wheat flowers >= 14 d after its twin, or not at all.
+
+    S1 (Edwin, 2026-12-04, #576), Tier 1. The twin is the same run with
+    ``vernalization_required_units=None``. Under WOFOST vernalisation (PCSE
+    ``pcse/crop/phenology.py`` @3b8dee7, ``Vernalisation``; ``wheat.yaml``
+    @31b217f ``Winter_wheat_102``, whose regional sets come from Ceglar et
+    al. 2019, Agric. Syst. 168:168-180) a spring-sown winter crop is at most
+    partly vernalised, so its pre-anthesis development is slowed and anthesis
+    comes late or not at all. The test this replaces asserted MATURITY, which
+    April-sown winter wheat reached only through #493's banked-GDD collapse
+    (anthesis to maturity in 0-2 days, ~4.5 g/m² of grain).
+    """
     runs = _panel(
         _run_scenario,
         "winter_wheat",
@@ -265,18 +289,33 @@ def test_winter_wheat_netherlands_spring_start_reaches_maturity() -> None:
         date(2024, 4, 1),
         fertilizer_kg_ha=200.0,
     )
+    twins = _panel(
+        _run_scenario,
+        "winter_wheat",
+        "netherlands_temperate",
+        date(2024, 4, 1),
+        fertilizer_kg_ha=200.0,
+        without_vernalization=True,
+    )
     _each_seed(
-        "NL Apr-sown winter wheat stage",
-        _per_seed(runs, lambda r: r.stage),
-        lambda stage: stage == "MATURITY",
+        "NL Apr-sown winter wheat twin without vernalization flowers",
+        _per_seed(twins, lambda r: r.anthesis_day),
+        lambda day: day is not None,
+    )
+    _each_seed(
+        "NL Apr-sown winter wheat (anthesis day, twin's): none or >= 14 d later",
+        {s: (runs[s].anthesis_day, twins[s].anthesis_day) for s in REALISM_PANEL},
+        lambda pair: pair[1] is not None
+        and (pair[0] is None or pair[0] >= pair[1] + 14),
     )
 
 
 def test_winter_wheat_netherlands_spring_start() -> None:
     """NL winter wheat 150d Apr start should produce decent biomass.
 
-    The MATURITY assertion lives in
-    ``test_winter_wheat_netherlands_spring_start_reaches_maturity`` (#615 AC9).
+    The phenology assertion lives in
+    ``test_winter_wheat_netherlands_spring_start_anthesis_delayed`` (#615 AC9,
+    #576 S1).
     """
     runs = _panel(
         _run_scenario,
@@ -289,7 +328,7 @@ def test_winter_wheat_netherlands_spring_start() -> None:
     # ~15-22 t/ha (1500-2200 g/m²), WOFOST / AHDB Wheat Growth Guide 2015.
     # Model produces ~1426 g/m²; two-sided bound brackets it while catching
     # a >~30% regression at the low end and unphysical growth at the top.
-    # Panel median @948173a: 1672 g/m².
+    # Panel median @8037384b (#576): 1699 g/m².
     _median_in(
         "NL Apr-sown winter wheat AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),
@@ -340,7 +379,8 @@ def test_winter_wheat_netherlands_autumn_start() -> None:
     # 151). This 280-day run sits in MATURITY for a long tail and previously
     # kept accreting stem biomass (~275->430 g/m²); #433 gates that to zero, so
     # the honest output is ~275 g/m². Floor lowered to 200 to bracket it with
-    # headroom; maturity and upper bound unchanged. Panel median @948173a: 317.
+    # headroom; maturity and upper bound unchanged. Panel median
+    # @8037384b (#576): 449.8.
     _median_in(
         "NL Oct-sown winter wheat AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),
@@ -432,17 +472,6 @@ def test_spring_wheat_netherlands() -> None:
     )
 
 
-@pytest.mark.xfail(
-    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "#576 (https://github.com/gedejong/agrogame/issues/576): vernalisation "
-        "scores every day below 10 °C as a full unit, so Kenya winter wheat "
-        "vernalises and reaches MATURITY at seeds 44, 45, 46 on 948173a; "
-        "#576's PR removes this marker"
-    ),
-)
 def test_winter_wheat_kenya_fails_to_vernalize() -> None:
     """Kenya winter wheat should stay VEGETATIVE (no vernalization)."""
     runs = _panel(_run_scenario, "winter_wheat", "kenya_highlands", date(2024, 3, 1))
@@ -1781,7 +1810,7 @@ def test_no_negative_pools_and_soil_mass_balance_full_season() -> None:
     )
 
     # RothC-style turnover: annual SOM-C change is small (a few %); the model
-    # loses ≈2 % over 280 d (panel median @948173a: 1.59 %). Bound the change
+    # loses ≈2 % over 280 d (panel median @8037384b (#576): 1.55 %). Bound the change
     # to |Δ| < 15% of initial stock — tight enough to catch a broken C balance,
     # loose enough for real decomposition (Coleman & Jenkinson 1996; Smith et
     # al. 1997). Tier 1: a mass-balance invariant.
@@ -1890,8 +1919,8 @@ def test_winter_wheat_oct_start_grain_yield() -> None:
     # applied at interception, Phase 2) roughly halved the whole crop, so this
     # unfertilised, mildly S-limited 280-day run settles at grain ~151 g/m²
     # (~1.5 t/ha) — the same recalibration that moved the AGB floor. Floor 100
-    # brackets the honest output; upper 800 unchanged. Panel median @948173a:
-    # 174.5 g/m².
+    # brackets the honest output; upper 800 unchanged. Panel median
+    # @8037384b (#576): 247.4 g/m².
     _median_in(
         "NL Oct-sown winter wheat grain (g/m²)",
         _per_seed(runs, lambda r: r.grain),
