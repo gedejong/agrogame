@@ -145,7 +145,8 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `flowering_gdd` | number | °C·day (GDD) | ≥ 0 | *(required)* | GDD from sowing to flowering. |
 | `maturity_gdd` | number | °C·day (GDD) | ≥ 0 | *(required)* | GDD from sowing to maturity. |
 | `photoperiod_sensitivity` | number \| null | 0–1 multiplier | guidance: 0–1 | null (disabled) | Day-length sensitivity of development. |
-| `vernalization_required_units` | number \| null | vernalization days | guidance: 0–70 | null (disabled) | Cold requirement before flowering (winter crops). |
+| `vernalization_required_units` | number \| null | vernalization days | guidance: 0–70 | null (disabled) | WOFOST VERNSAT: saturated vernalization requirement. Below it, pre-anthesis development is slowed by VERNFAC; it no longer gates flowering ([Phenology](phenology.md), #576). |
+| `vernalization_base_units` | number \| null | vernalization days | ≥ 0, < `vernalization_required_units` | 0 | WOFOST VERNBASE: below it, pre-anthesis development stops (winter wheat 9 d, `Winter_wheat_102`). |
 
 ### `canopy`
 

@@ -123,7 +123,15 @@ crops:
       emergence_gdd: 100.0
       flowering_gdd: 900.0       # May in NL (AHDB/APSIM: 800-1100)
       maturity_gdd: 1800.0       # July in NL (intermediate; full APSIM: 2000-2500)
-      vernalization_required_units: 40.0
+      # WOFOST vernalization (#576): VERNSAT 44 d and VERNBASE 9 d from
+      # wheat.yaml @31b217f (github.com/ajwdewit/WOFOST_crop_parameters),
+      # variety Winter_wheat_102 ("Ireland, central en southern UK,
+      # Netherlands, northern Germany"); the file's source for its regional
+      # sets is Ceglar et al. 2019, Agric. Syst. 168:168-180,
+      # doi:10.1016/j.agsy.2018.05.002. VERNRTB -4/3/10/17 degC and VERNDVS
+      # 0.30 (ecotype winterwheat) are the CropPhenologyParams defaults.
+      vernalization_required_units: 44.0
+      vernalization_base_units: 9.0
     canopy:
       extinction_coefficient_k: 0.55
       # ADR-014 Phase 2: per intercepted PAR (canopy f_PAR=0.48). Moved from the
@@ -189,6 +197,9 @@ crops:
       emergence_gdd: 80.0
       flowering_gdd: 600.0      # shorter cycle than winter wheat
       maturity_gdd: 1300.0      # matures faster
+      # No vernalization requirement (#576): DSSAT CSCER CER_Integrate.for
+      # (dssat-csm-os @4b3e29d) sets VF = 1.0 unless P1V > 0, and PCSE
+      # DVS_Phenology @3b8dee7 runs vernalisation only for IDSL >= 2.
     canopy:
       extinction_coefficient_k: 0.55
       # ADR-014 Phase 2: per intercepted PAR (canopy f_PAR=0.48). Moved up to the
