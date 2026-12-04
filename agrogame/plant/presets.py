@@ -102,6 +102,7 @@ def _build_phenology(raw: dict) -> CropPhenologyParams:
         ),
         photoperiod_sensitivity=ph.get("photoperiod_sensitivity"),
         vernalization_required_units=ph.get("vernalization_required_units"),
+        vernalization_base_units=float(ph.get("vernalization_base_units") or 0.0),
     )
 
 
