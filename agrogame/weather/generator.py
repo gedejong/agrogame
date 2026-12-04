@@ -68,6 +68,48 @@ def _base_shortwave(
     return p.annual_mean_shortwave_mj_m2 * mods.shortwave_mult * (1.0 + 0.3 * seasonal)
 
 
+class _TemperatureAnomaly:
+    """Daily Tmax and Tmin anomalies as a bivariate AR(1) (#579, ADR-019 (g)).
+
+    The WGEN residual model: Matalas (1967), Water Resour. Res. 3:937-945;
+    Richardson (1981), Water Resour. Res. 17:182-190; DSSAT-CSM
+    ``Weather/WGEN.for`` (``WGENGN``, X = A·X_prev + B·ε). WGEN's A and B
+    are fixed 3×3 matrices (Tmax, Tmin, radiation); here the lag-1 matrix is
+    diagonal, A = diag(ρ_x, ρ_n) fitted to the station, radiation keeps its
+    iid noise, and the lag-0 Tmax-Tmin correlation r_m is set per month, so
+    the innovation correlation is
+    c_m = r_m·(1 − ρ_x·ρ_n) / √((1 − ρ_x²)(1 − ρ_n²)). Anomalies are in SD
+    units, scaled by the month's station SD. The state lives for one
+    ``generate`` call, whose first day is drawn from the stationary law.
+    """
+
+    def __init__(self, preset: ClimatePreset) -> None:
+        rho_x = preset.tmax_lag1_autocorrelation
+        rho_n = preset.tmin_lag1_autocorrelation
+        if rho_x is None or rho_n is None:  # unreachable past loader check (i)
+            raise ValueError(f"{preset.name}: lag-1 autocorrelations missing")
+        self._p, self._rho_x, self._rho_n = preset, rho_x, rho_n
+        self._x: float | None = None  # Tmax anomaly, None before the first day
+        self._n = 0.0  # Tmin anomaly
+
+    def step(self, month: int, g_n: float, g_x: float) -> tuple[float, float]:
+        """(Tmin, Tmax) anomalies in °C from two unit-normal draws."""
+        p, i = self._p, month - 1
+        r = p.monthly_tmax_tmin_correlation[i]
+        rho_x, rho_n = self._rho_x, self._rho_n
+        if self._x is None:
+            self._x = g_x
+            self._n = r * g_x + math.sqrt(1.0 - r * r) * g_n
+        else:
+            c = r * (1.0 - rho_x * rho_n)
+            c /= math.sqrt((1.0 - rho_x * rho_x) * (1.0 - rho_n * rho_n))
+            c = max(-0.99, min(0.99, c))  # AC2's guard: keeps √(1 − c²) real
+            e_n = c * g_x + math.sqrt(1.0 - c * c) * g_n
+            self._x = rho_x * self._x + math.sqrt(1.0 - rho_x * rho_x) * g_x
+            self._n = rho_n * self._n + math.sqrt(1.0 - rho_n * rho_n) * e_n
+        return p.monthly_sd_tmin_c[i] * self._n, p.monthly_sd_tmax_c[i] * self._x
+
+
 class SyntheticWeatherGenerator:
     def __init__(self, preset: ClimatePreset, seed: int | None = None) -> None:
         self.preset = preset
@@ -101,13 +143,15 @@ class SyntheticWeatherGenerator:
         records: list[WeatherRecord] = []
         # Markov-chain state, reset per call: None before the first day.
         wet_prev: bool | None = None
+        anomaly = _TemperatureAnomaly(p) if p.monthly_sd_tmax_c else None
         for i in range(days):
             d = start_date + timedelta(days=i)
             doy = d.timetuple().tm_yday
             seasonal = math.sin(2.0 * math.pi / 365.0 * (doy - 80))
             tmin_base, tmax_base = _base_temperatures(p, seasonal, d.month)
-            tmin = tmin_base + mods.temp_offset_c + self._rng.gauss(0.0, 1.5)
-            tmax = tmax_base + mods.temp_offset_c + self._rng.gauss(0.0, 1.5)
+            noise_n, noise_x = self._temperature_noise(d.month, anomaly)
+            tmin = tmin_base + mods.temp_offset_c + noise_n
+            tmax = tmax_base + mods.temp_offset_c + noise_x
             if tmax <= tmin:
                 tmax = tmin + 1.0
             rh = p.annual_mean_rh_pct + mods.rh_offset_pct + self._rng.gauss(0.0, 5.0)
@@ -134,6 +178,21 @@ class SyntheticWeatherGenerator:
                 )
             )
         return records
+
+    def _temperature_noise(
+        self, month: int, anomaly: _TemperatureAnomaly | None
+    ) -> tuple[float, float]:
+        """The day's (tmin, tmax) noise in °C.
+
+        Draws tmin's then tmax's main-stream normal, in that order on every
+        path. Without anomaly statistics they are the iid noise (σ 1.5 °C);
+        with them the same draws, as unit normals, drive the AR(1) anomaly.
+        """
+        noise_n = self._rng.gauss(0.0, 1.5)
+        noise_x = self._rng.gauss(0.0, 1.5)
+        if anomaly is None:
+            return noise_n, noise_x
+        return anomaly.step(month, noise_n / 1.5, noise_x / 1.5)
 
     def _generate_daily_precip(
         self, p: ClimatePreset, mods: _ScenarioModifiers, month: int
