@@ -55,10 +55,21 @@ class ClimatePreset:
     # Wright 1984, USDA-ARS ARS-8). Default 1.0 is Richardson's (1981)
     # exponential.
     precip_amount_gamma_shape: float = 1.0
+    # Optional daily temperature anomaly statistics (#579, ADR-019 (g)), given
+    # all together: monthly SDs (°C) and same-day Tmax-Tmin correlations,
+    # 12 values Jan→Dec, plus one lag-1 autocorrelation per variable. When
+    # present, Tmax and Tmin anomalies follow a bivariate AR(1) (WGEN) instead
+    # of iid noise, and the heat and frost injectors must be off.
+    monthly_sd_tmax_c: list[float] = field(default_factory=list)
+    monthly_sd_tmin_c: list[float] = field(default_factory=list)
+    monthly_tmax_tmin_correlation: list[float] = field(default_factory=list)
+    tmax_lag1_autocorrelation: float | None = None
+    tmin_lag1_autocorrelation: float | None = None
 
     def __post_init__(self) -> None:
         _check_monthly_normals(self)
         _check_rain_normals(self)
+        _check_temperature_anomalies(self)
 
 
 # Largest allowed gap between a monthly array's 12-month mean and its
@@ -176,6 +187,54 @@ def _check_rain_months(name: str, precip: list[float], wet: list[float]) -> None
             )
 
 
+def _check_temperature_anomalies(p: ClimatePreset) -> None:
+    """Raise ``ValueError`` if the optional anomaly statistics are inconsistent.
+
+    The #579 AC1 loader checks, in order: (i) the five fields come together,
+    (ii) only on top of monthly normals, (iii) never alongside the heat or
+    frost injector, which the anomalies replace; then the schema's ranges, so
+    a preset built in code cannot reach the generator with ρ = 1.
+    """
+    arrays = {
+        "monthly_sd_tmax_c": p.monthly_sd_tmax_c,
+        "monthly_sd_tmin_c": p.monthly_sd_tmin_c,
+        "monthly_tmax_tmin_correlation": p.monthly_tmax_tmin_correlation,
+    }
+    lags = {
+        "tmax_lag1_autocorrelation": p.tmax_lag1_autocorrelation,
+        "tmin_lag1_autocorrelation": p.tmin_lag1_autocorrelation,
+    }
+    present = [bool(v) for v in arrays.values()]
+    present += [v is not None for v in lags.values()]
+    if not any(present):
+        return
+    if not all(present):
+        raise ValueError(f"{p.name}: give all five temperature anomaly fields")
+    if not p.monthly_mean_tmin_c:
+        raise ValueError(f"{p.name}: temperature anomalies need monthly normals")
+    if p.heatwave_probability != 0.0 or p.frost_probability != 0.0:
+        # The anomalies replace the heat and frost injectors (#579 AC1 iii).
+        raise ValueError(f"{p.name}: anomalies need heat/frost probability 0")
+    _check_anomaly_ranges(p.name, arrays, lags)
+
+
+def _check_anomaly_ranges(
+    name: str, arrays: dict[str, list[float]], lags: dict[str, float | None]
+) -> None:
+    """12 values per array, SDs > 0, correlations in (−1, 1), lag-1 in [0, 1)."""
+    for key, values in arrays.items():
+        if len(values) != 12:
+            raise ValueError(f"{name}: {key} needs 12 values, got {len(values)}")
+    sds = arrays["monthly_sd_tmax_c"] + arrays["monthly_sd_tmin_c"]
+    if any(v <= 0.0 for v in sds):
+        raise ValueError(f"{name}: every monthly temperature SD must be > 0")
+    if any(not -1.0 < v < 1.0 for v in arrays["monthly_tmax_tmin_correlation"]):
+        raise ValueError(f"{name}: Tmax-Tmin correlations must lie in (-1, 1)")
+    for key, rho in lags.items():
+        if rho is None or not 0.0 <= rho < 1.0:
+            raise ValueError(f"{name}: {key} must be in [0, 1), got {rho}")
+
+
 @dataclass
 class ClimateLibrary:
     climates: dict[str, ClimatePreset]
@@ -187,6 +246,11 @@ _DEFAULT_PATH = Path("data/climate/presets.yaml")
 def _floats(raw: dict[str, Any], key: str) -> list[float]:
     """An optional numeric array from a raw preset mapping (empty if absent)."""
     return [float(v) for v in raw.get(key, [])]
+
+
+def _optional_float(raw: dict[str, Any], key: str) -> float | None:
+    """An optional scalar from a raw preset mapping (None if absent)."""
+    return None if raw.get(key) is None else float(raw[key])
 
 
 @functools.lru_cache(maxsize=4)
@@ -226,6 +290,11 @@ def _load_climate_presets_cached(p: Path) -> ClimateLibrary:
                 raw.get("precip_occurrence_persistence", 0.25)
             ),
             precip_amount_gamma_shape=float(raw.get("precip_amount_gamma_shape", 1.0)),
+            monthly_sd_tmax_c=_floats(raw, "monthly_sd_tmax_c"),
+            monthly_sd_tmin_c=_floats(raw, "monthly_sd_tmin_c"),
+            monthly_tmax_tmin_correlation=_floats(raw, "monthly_tmax_tmin_correlation"),
+            tmax_lag1_autocorrelation=_optional_float(raw, "tmax_lag1_autocorrelation"),
+            tmin_lag1_autocorrelation=_optional_float(raw, "tmin_lag1_autocorrelation"),
         )
     return ClimateLibrary(climates=climates)
 

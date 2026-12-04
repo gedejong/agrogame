@@ -9,6 +9,9 @@ accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.
 Amendment (f) Precipitation: Accepted, 2026-12-02 (Edwin), with Niamey
 r = 0.028 (#575). Edwin ruled its D1-D4 on 2026-11-18.
 
+Amendment (g) Daily temperature anomalies: Accepted, 2026-12-04 (Edwin)
+(#579). Edwin ruled its D1 (b), D2 and D3 on 2026-11-18.
+
 ## Context
 
 `SyntheticWeatherGenerator._generate_base` drove temperature and shortwave for
@@ -35,7 +38,8 @@ shortwave, as the optional 12-element arrays `monthly_mean_tmin_c`,
 `monthly_mean_tmax_c` and `monthly_mean_shortwave_mj_m2` (#500 AC1). Both the
 levels and the seasonal shape come from the station. The generator takes the
 day's base value from the entry for its calendar month; scenario modifiers,
-daily noise, RH, wind, rain and the extremes injector are unchanged. Each value
+daily noise, RH, wind, rain and the extremes injector are unchanged (daily
+temperature noise and the heat and frost injectors: see (g)). Each value
 is cited in the YAML with source, period and access date; `annual_mean_*` must
 equal the array means within 0.05 (loader check).
 
@@ -122,7 +126,8 @@ k = 1 / fitted k, as measured in the #575 refinement: De Bilt ≥ 35 mm
 0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm 3.3 / 2.0 / 2.65 (k 0.72); Nairobi
 JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68). On the shipped Sahel preset (seeds
 42-46 × 3,653 days from 2024-01-01, r = 0.028) the fitted rate is 2.84 per
-year with extremes off and 2.62 with the heatwave's rain-zeroing. k is the MLE gamma
+year with extremes off and was 2.62 with the heatwave's rain-zeroing; (g)
+retires the zeroing, so 2.84 is the shipped rate. k is the MLE gamma
 shape of (amount − 1 mm + 0.05 mm) on the daily records.
 
 *D4, heavy-rain injector off* (`heavy_rain_probability: 0.0`) on presets with
@@ -175,15 +180,102 @@ equality with a fresh run (a ratio after a July sowing follows the season's
 rain), and the Quick Status drought case sows on 1 November, when the Niamey
 normals have no wet days.
 
+**(g) Daily temperature anomalies** (amendment, accepted 2026-12-04; #579). Temperature
+extremes get the same treatment: cited station statistics, per preset.
+
+*Problem.* Daily Tmin and Tmax were the monthly normal plus iid noise of SD
+1.5 °C (uncited), so spells could not emerge and the heatwave injector stood
+in for them. On the shipped Sahel (seeds 42-46, 3 years) the injector added
++1.00 °C a year to Tmin, Tmax and Tav (+0.75 to +1.48 °C by month), so the
+#560 AC4 fidelity check failed 36/36 (year, month) cells at 100 seeds. Its
+spells averaged +9.1 °C against Niamey's +4.0 °C; it gave 25.4 days a year
+above 44 °C against 0.7, and annual maxima of 51.9 °C on average (55.2 °C at
+most) against the station's 43.8 °C (46.0 °C). It also zeroed rain on its
+days, removing 12% of the Sahel's chain rain (531 → 468 mm/yr).
+
+*Model* (D1 (b), Edwin 2026-11-18). Optional `monthly_sd_tmax_c`,
+`monthly_sd_tmin_c`, `monthly_tmax_tmin_correlation` (12 values each) and
+`tmax_lag1_autocorrelation`, `tmin_lag1_autocorrelation`, all five together
+and only on monthly normals. The anomalies follow a bivariate AR(1), the WGEN
+residual model (Matalas 1967, *Water Resour. Res.* 3:937-945; Richardson
+1981; DSSAT-CSM `Weather/WGEN.for`, `WGENGN`), in SD units:
+- x_t = ρ_x·x_{t−1} + √(1 − ρ_x²)·g_x; n_t = ρ_n·n_{t−1} + √(1 − ρ_n²)·e_n,
+  with e_n = c_m·g_x + √(1 − c_m²)·g_n and
+  c_m = r_m(1 − ρ_xρ_n)/√((1 − ρ_x²)(1 − ρ_n²)), clipped to ±0.99.
+- Tmax = Tmax_m + offset + σ_x,m·x_t, and likewise Tmin.
+- The lag-1 matrix is diagonal. WGEN's A and B are fixed 3×3 matrices over
+  Tmax, Tmin and radiation; here ρ is fitted to the station, the same-day
+  correlation is set per month, and radiation keeps its iid noise.
+- The first day of a `generate()` call is stationary: x₀ = g_x,
+  n₀ = r_m·g_x + √(1 − r_m²)·g_n.
+
+*Streams.* g_n and g_x are the two main-stream draws the iid path already
+makes (tmin's, then tmax's, divided by 1.5), so the model adds no draw on
+either stream. Rain stays on its own stream (f), and precipitation, RH, wind
+and shortwave are `==` to the iid path's, record for record (seeds 40-49).
+The state lives for one call. The API generates each weather series
+(`season_days`, 200 days) with one call (`_generated_weather`), so anomalies
+persist within a series and restart, stationary, at the next; a crop
+reaching maturity does not end the series (ADR-018). No save field: the
+series is saved, not the state.
+
+*Injector retirement.* The loader rejects a preset with the anomaly fields
+and a non-zero `heatwave_probability` or `frost_probability`. Extremes emerge
+from persistent anomalies, and the heatwave's rain-zeroing no longer runs on
+those presets: Sahel rain is the chain's, and (f)'s heavy-day figure is
+2.84 a year. Legacy presets keep the injectors and stay bit-identical, as
+does `kenya_coast_lowland` (normals, no anomaly statistics yet).
+
+*Data.* `sahel_arid`: GHCN-Daily NG000001052 (Niamey Aero; Menne et al.
+2012, *J. Atmos. Oceanic Technol.* 29:897-910), TMAX and TMIN 1961-1981, the
+years with complete Tmax and Tmin, values with a blank QFLAG only (8 Tmax
+and 1 Tmin excluded), accessed 2026-12-04. SD: population SD of daily values
+about the calendar-month mean (Tmax 1.79-2.98 °C, Tmin 1.61-2.86 °C);
+lag-1: correlation of month-standardised anomalies on consecutive valid
+days, months pooled (0.62 and 0.52); correlation: per-month Pearson of
+same-day Tmax and Tmin (0.17-0.74). DSSAT SIMMETEO's
+max(5.8 − 0.09·Tmax, 0.5) (`SIMMIN`, `TXDSD`) falls within 0.61 °C of the
+Tmax SDs.
+
+*Result* (shipped Sahel, seeds 42-141, 1,096 days). Monthly means: worst
+(year, month) error 0.24 °C, 0/36 cells beyond 0.4 °C (D3: the fidelity test
+runs 100 seeds, tolerances unchanged). Anomaly SDs within −1.3% to +2.5% of
+the arrays, lag-1 0.622 and 0.522, correlations within 0.023. Days a year
+above 38 and 40 °C: 117.3 and 60.3 (Niamey 112.7 and 58.7); heat spells
+(≥ 3 days above the month's 90th-percentile anomaly; Barbier et al. 2018,
+*J. Climate* 31:61-80) 3.45 a year (3.83).
+
+*Realism.* Policy (d) (ADR-024, #615) judges the Sahel cases on the 42-51
+panel median; no bound moves. Sahel winter wheat reads 272.7 g/m² at seed
+42 against `< 250`, but its median is 203 and it stays VEGETATIVE with zero
+grain at every seed (E1). The Sahel rice floor stays at 200 g/m², labelled
+an uncited regression guard; its median is 246 on seeds 42-91 (E2, Edwin).
+Most of the Sahel yield lift comes from retiring the injector's warm bias,
+not from the anomaly model.
+
+*Limits, recorded.*
+- The Gaussian hot tail overshoots: 5.5 days a year above 44 °C against 0.7,
+  annual maxima of 45.9 °C on average and 50.0 °C at most (Niamey 43.8 and
+  46.0 °C). Skewness is out of scope.
+- No wet/dry conditioning. The injector coupled temperature and rain by
+  accident (Sahel wet days 1.88 °C cooler in July); (g) makes them
+  independent (0.03 °C), while Niamey's June-September wet days run
+  1.15-1.55 °C cooler. Richardson's conditioning of the means on wet/dry
+  state builds on this model and stays follow-up F-b.
+- Only `sahel_arid` carries values. NL and Kenya highlands take theirs with
+  their legs (#587, #588); `kenya_coast_lowland` has no daily statistics yet.
+
 ## Consequences
 
 - Weather now has a citable meaning per preset. A fidelity test holds every
   (year, month) mean to ±0.4 °C and ±max(3%, 0.3 MJ/m²) over three years
-  crossing two year seams and 29 Feb, with extremes disabled.
-- The extremes injector is now biased: it adds heat on top of normals that
-  already contain real heatwaves (#579, about +0.7 to +1.3 °C on Sahel monthly
-  Tav). Rain occurrence was unrealistic too; (f) fixes it per leg (#575). The
-  heatwave's rain-zeroing removes about 10% of the Sahel's chain rain (#579).
+  crossing two year seams and 29 Feb, on the shipped presets over seeds
+  42-141 (g).
+- The extremes injector was biased: it added heat on top of normals that
+  already contain real heatwaves (about +0.75 to +1.48 °C on Sahel monthly
+  Tav). (g) retires it on presets with anomaly statistics (#579); legacy
+  presets keep it until their legs land. Rain occurrence was unrealistic
+  too; (f) fixes it per leg (#575).
 - The corrected weather exposes latent model defects: vernalization rate
   (#576), cool-highland grain fill (#432) and pre-emergence N banking (#578).
   #578 gates the NL leg, and #432 and #495 gate the Kenya leg. A fourth,
@@ -219,7 +311,8 @@ normals have no wet days.
 - Issues: #560 (refinement and rulings), #500 (monthly path), #586/#587/#588
   (legs), #575 (rain, amendment (f)), issue 707 (coast rain leg), #575-#580 (follow-ups), #531 (ADR-018, year seam), #432, #495,
   #535 (uptake), #585 (exact save continuation, closes #577).
-- Allen et al. 1998 (FAO-56); Breman & de Wit 1983; Richardson 1981;
+- Allen et al. 1998 (FAO-56); Breman & de Wit 1983; Matalas 1967;
+  Menne et al. 2012; Barbier et al. 2018; Richardson 1981;
   Richardson & Wright 1984; Geng, Penning de Vries & Supit 1986; Wilks &
   Wilby 1999, *Prog. Phys. Geogr.* 23:329-357 (first-order chain limits); Samejima et al. 2020,
   *Plant Prod. Sci.* 23:297-305 (central-Kenya cool season May-September).
