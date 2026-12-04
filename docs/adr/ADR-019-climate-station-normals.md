@@ -214,9 +214,11 @@ residual model (Matalas 1967, *Water Resour. Res.* 3:937-945; Richardson
 makes (tmin's, then tmax's, divided by 1.5), so the model adds no draw on
 either stream. Rain stays on its own stream (f), and precipitation, RH, wind
 and shortwave are `==` to the iid path's, record for record (seeds 40-49).
-The state lives for one call; the API generates a season with one call
-(`_generated_weather`), so anomalies persist within a season and restart,
-stationary, at the next. No save field: the series is saved, not the state.
+The state lives for one call. The API generates each weather series
+(`season_days`, 200 days) with one call (`_generated_weather`), so anomalies
+persist within a series and restart, stationary, at the next; a crop
+reaching maturity does not end the series (ADR-018). No save field: the
+series is saved, not the state.
 
 *Injector retirement.* The loader rejects a preset with the anomaly fields
 and a non-zero `heatwave_probability` or `frost_probability`. Extremes emerge

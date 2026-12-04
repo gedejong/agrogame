@@ -123,7 +123,7 @@ climates:
     #   Cross-check: DSSAT SIMMETEO's regression max(5.8 - 0.09 Tmax, 0.5)
     #   (Weather/WGEN.for, SIMMIN, TXDSD), applied to the monthly mean Tmax,
     #   falls within 0.61 C of the Tmax SDs (largest gap October).
-    #   Fitting script: PR for #579.
+    #   Fitting script: posted on the #579 pull request.
     # Jan   Feb   Mar   Apr   May   Jun   Jul   Aug   Sep   Oct   Nov   Dec
     monthly_sd_tmax_c: [2.67, 2.78, 2.78, 2.17, 2.36, 2.98, 2.75, 2.57, 2.75, 1.79, 2.03, 2.72]
     monthly_sd_tmin_c: [2.29, 2.74, 2.86, 2.70, 2.17, 2.50, 2.02, 1.62, 1.61, 1.96, 2.58, 2.24]
