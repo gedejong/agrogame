@@ -45,11 +45,23 @@ def test_winter_wheat_has_vernalization() -> None:
     assert ww.phenology.vernalization_required_units > 0
 
 
+def test_winter_wheat_vernalization_is_winter_wheat_102() -> None:
+    """#576: VERNSAT 44, VERNBASE 9 (wheat.yaml @31b217f, Winter_wheat_102)."""
+    _load_crop_presets_cached.cache_clear()
+    lib = load_crop_presets(Path("data/crops/presets.yaml"))
+    ph = lib.crops["winter_wheat"].phenology
+    assert ph.vernalization_required_units == 44.0
+    assert ph.vernalization_base_units == 9.0
+    assert ph.vernalization_critical_dvs == 0.3
+    assert ph.vernalization_rate_table_c == (-4.0, 3.0, 10.0, 17.0)
+
+
 def test_spring_wheat_no_vernalization() -> None:
     _load_crop_presets_cached.cache_clear()
     lib = load_crop_presets(Path("data/crops/presets.yaml"))
     sw = lib.crops["spring_wheat"]
     assert sw.phenology.vernalization_required_units is None
+    assert sw.phenology.vernalization_base_units == 0.0
 
 
 def test_spring_wheat_shorter_cycle_than_winter() -> None:

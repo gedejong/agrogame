@@ -21,6 +21,11 @@ from agrogame.game.save import (
 )
 from agrogame.plant.roots.types import RootState
 from agrogame.soil.canopy.types import CanopyState
+from agrogame.soil.phenology import (
+    CropPhenologyParams,
+    GrowthStageThresholds,
+    PhenologyModule,
+)
 from agrogame.soil.phenology.types import PhenologyStage, PhenologyState
 
 
@@ -85,6 +90,36 @@ class TestPhenologyStateSerialization:
         assert restored.accumulated_gdd == 800.0
         assert restored.stage == PhenologyStage.FLOWERING
         assert restored.vernalization_units == 12.0
+
+    def test_main_format_vernalizing_state_steps(self) -> None:
+        """#576 AC5: a pre-#576 save (count-based VERN) resumes without error."""
+        restored = PhenologyState.from_dict(
+            {
+                "accumulated_gdd": 500.0,
+                "stage": "vegetative",
+                "vernalization_units": 41.0,
+            }
+        )
+        pheno = PhenologyModule(
+            CropPhenologyParams(
+                base_temperature_c=0.0,
+                max_temperature_c=30.0,
+                thresholds=GrowthStageThresholds(
+                    emergence_gdd=100.0, flowering_gdd=900.0, maturity_gdd=1800.0
+                ),
+                vernalization_required_units=44.0,
+                vernalization_base_units=9.0,
+            )
+        )
+        pheno.state = restored
+        state = pheno.daily_step(tmin_c=2.0, tmax_c=8.0)
+        assert state.stage == PhenologyStage.VEGETATIVE
+        assert state.accumulated_gdd == 505.0  # DVS_v 0.5 >= VERNDVS: full rate
+        assert set(state.to_dict()) == {
+            "accumulated_gdd",
+            "stage",
+            "vernalization_units",
+        }
 
 
 # --- FieldManager with plant state ---

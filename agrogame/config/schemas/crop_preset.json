@@ -50,7 +50,8 @@
         "flowering_gdd": { "type": "number", "minimum": 0 },
         "maturity_gdd": { "type": "number", "minimum": 0 },
         "photoperiod_sensitivity": { "type": ["number", "null"] },
-        "vernalization_required_units": { "type": ["number", "null"] }
+        "vernalization_required_units": { "type": ["number", "null"] },
+        "vernalization_base_units": { "type": ["number", "null"], "minimum": 0 }
       }
     },
     "canopyParams": {
