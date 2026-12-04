@@ -83,7 +83,35 @@
           "minimum": 0,
           "exclusiveMaximum": 1
         },
-        "precip_amount_gamma_shape": { "type": "number", "exclusiveMinimum": 0 }
+        "precip_amount_gamma_shape": { "type": "number", "exclusiveMinimum": 0 },
+        "monthly_sd_tmax_c": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "monthly_sd_tmin_c": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "monthly_tmax_tmin_correlation": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": -1, "exclusiveMaximum": 1 },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "tmax_lag1_autocorrelation": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "tmin_lag1_autocorrelation": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        }
       }
     }
   }
