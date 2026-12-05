@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from agrogame.weather.presets import (
     load_climate_presets,
     _load_climate_presets_cached,
 )
+from legacy_climate import LEGACY_NL
 
 
 def test_load_four_presets() -> None:
@@ -169,12 +171,22 @@ def test_sahel_rain_normals_loaded() -> None:
     assert sahel.rainfall_monthly_weights == []
 
 
-def test_rain_defaults_keep_the_legacy_path() -> None:
+def _legacy_nl_raw() -> dict[str, Any]:
+    """The test-local legacy NL preset as YAML fields, without r and k (#587).
+
+    The shipped NL preset carries rain normals and anomaly statistics since
+    #587, so the legacy-path checks load the legacy copy through the loader.
+    """
+    raw = {
+        k: v for k, v in dataclasses.asdict(LEGACY_NL).items() if v not in ([], None)
+    }
+    del raw["precip_occurrence_persistence"], raw["precip_amount_gamma_shape"]
+    return raw
+
+
+def test_rain_defaults_keep_the_legacy_path(tmp_path: Path) -> None:
     """Without rain normals, r and k take their cited defaults (#575 AC1)."""
-    _load_climate_presets_cached.cache_clear()
-    nl = load_climate_presets(Path("data/climate/presets.yaml")).climates[
-        "netherlands_temperate"
-    ]
+    nl = _load_single(tmp_path, _legacy_nl_raw())
     assert nl.monthly_precip_mm == [] and nl.monthly_wet_days == []
     assert nl.precip_occurrence_persistence == 0.25
     assert nl.precip_amount_gamma_shape == 1.0
@@ -249,6 +261,53 @@ def test_persistence_and_shape_out_of_range_raise(
         replace(_rain_preset(), **changes)
 
 
+def _nl_raw() -> dict[str, Any]:
+    raw = yaml.safe_load(Path("data/climate/presets.yaml").read_text("utf-8"))
+    return copy.deepcopy(raw["climates"]["netherlands_temperate"])
+
+
+def test_heavy_rain_injector_with_rain_normals_raises(tmp_path: Path) -> None:
+    """Check (vii), #575 D4: rain normals bring no heavy-rain injection."""
+    raw = _nl_raw()
+    raw["heavy_rain_probability"] = 0.01
+    with pytest.raises(ValueError, match="heavy_rain_probability must be 0.0"):
+        _load_single(tmp_path, raw)
+
+
+def test_shipped_rain_normals_presets_inject_no_heavy_rain() -> None:
+    """Check (vii) on the shipped presets: NL (#587) and the Sahel load at 0.0.
+
+    ``kenya_coast_lowland`` has no rain normals, so (vii) does not apply.
+    """
+    _load_climate_presets_cached.cache_clear()
+    lib = load_climate_presets(Path("data/climate/presets.yaml"))
+    nl = lib.climates["netherlands_temperate"]
+    assert nl.monthly_precip_mm and nl.heavy_rain_probability == 0.0
+    assert lib.climates["sahel_arid"].heavy_rain_probability == 0.0
+    assert lib.climates["kenya_coast_lowland"].monthly_precip_mm == []
+
+
+def test_netherlands_ships_on_de_bilt_normals() -> None:
+    """#587 AC1: the KNMI De Bilt 1991-2020 values load as fitted."""
+    _load_climate_presets_cached.cache_clear()
+    nl = load_climate_presets(Path("data/climate/presets.yaml")).climates[
+        "netherlands_temperate"
+    ]
+    assert (nl.annual_mean_tmin_c, nl.annual_mean_tmax_c) == (6.28, 14.55)
+    assert nl.annual_mean_shortwave_mj_m2 == 9.96
+    assert round(sum(nl.monthly_precip_mm), 1) == 854.7
+    assert round(sum(nl.monthly_wet_days), 2) == 131.97
+    assert nl.annual_mean_precip_mm_day == 2.34
+    assert nl.precip_occurrence_persistence == 0.31
+    assert nl.precip_amount_gamma_shape == 0.88
+    assert (nl.tmax_lag1_autocorrelation, nl.tmin_lag1_autocorrelation) == (
+        0.75,
+        0.69,
+    )
+    assert nl.heatwave_probability == nl.frost_probability == 0.0
+    assert nl.rainfall_monthly_weights == []
+
+
 @pytest.mark.parametrize(
     ("field_name", "value"),
     [
@@ -296,12 +355,20 @@ def test_sahel_anomaly_statistics_loaded() -> None:
     assert sahel.frost_probability == 0.0
 
 
-def test_anomaly_defaults_are_empty() -> None:
-    """Presets without the fields (legacy and coast) keep the iid noise path."""
+def test_anomaly_defaults_are_empty(tmp_path: Path) -> None:
+    """Presets without the fields (legacy and coast) keep the iid noise path.
+
+    NL is the test-local legacy copy, loaded through the loader: the shipped
+    NL preset carries anomaly statistics since #587.
+    """
     _load_climate_presets_cached.cache_clear()
     lib = load_climate_presets(Path("data/climate/presets.yaml"))
-    for key in ("netherlands_temperate", "kenya_highlands", "kenya_coast_lowland"):
-        preset = lib.climates[key]
+    legacy_nl = _load_single(tmp_path, _legacy_nl_raw())
+    for preset in (
+        legacy_nl,
+        lib.climates["kenya_highlands"],
+        lib.climates["kenya_coast_lowland"],
+    ):
         assert preset.monthly_sd_tmax_c == []
         assert preset.tmax_lag1_autocorrelation is None
 
