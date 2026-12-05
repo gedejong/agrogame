@@ -52,10 +52,21 @@ _KENYA = [
         "patches": [_patch("clay_temperate", "spring_wheat", "kenya_highlands")],
     },
 ]
-# The day-60 step reply's weather (refinement table, criterion 2)
-_DAY60_WEATHER = {
-    "nl": {"date": "2024-05-30", "tmin_c": 13.1, "tmax_c": 25.1, "rain_mm": 1.2},
-    "kenya": {"date": "2024-05-30", "tmin_c": 11.6, "tmax_c": 27.5, "rain_mm": 4.1},
+# The second check day, its date and the step reply's weather (refinement
+# table, criterion 2). NL checks day 75 since #587: on De Bilt weather its
+# sandy patch has LAI 0.90 on day 60. At day 75 Kenya's wheat is in grain_fill,
+# so Kenya stays at day 60.
+_CHECK_DAY = {
+    "nl": (
+        75,
+        "2024-06-15",
+        {"date": "2024-06-14", "tmin_c": 9.1, "tmax_c": 18.5, "rain_mm": 2.3},
+    ),
+    "kenya": (
+        60,
+        "2024-05-31",
+        {"date": "2024-05-30", "tmin_c": 11.6, "tmax_c": 27.5, "rain_mm": 4.1},
+    ),
 }
 _SCENARIOS = {"nl": _NL, "kenya": _KENYA}
 
@@ -104,7 +115,8 @@ def test_layout_patch_equals_step_patch(client, scenario: str) -> None:
     """(1, 2) Right after a step, every layout patch holds the step reply's
     patch exactly, events included, and the reply's day, date and weather."""
     game_id = _create(client, _SCENARIOS[scenario])
-    for days, day in ((1, 1), (59, 60)):
+    check_day, check_date, check_weather = _CHECK_DAY[scenario]
+    for days, day in ((1, 1), (check_day - 1, check_day)):
         step = _step(client, game_id, days)
         game = _get(client, game_id)
         assert game["current_day"] == step["day_number"] == day
@@ -114,9 +126,9 @@ def test_layout_patch_equals_step_patch(client, scenario: str) -> None:
         for fid, patches in step["patches"].items():
             layout = game["fields"][fid]
             assert [_day_part(p) for p in layout] == patches
-    assert game["date"] == "2024-05-31"
-    assert game["weather"] == _DAY60_WEATHER[scenario]
-    # Day 60 is a vegetative crop, not the sown stage (the #701 report)
+    assert game["date"] == check_date
+    assert game["weather"] == check_weather
+    # The check day has a vegetative crop, not the sown stage (the #701 report)
     for patches in game["fields"].values():
         assert {p["crop_stage"] for p in patches} == {"vegetative"}
         assert all(p["lai"] > 1.0 and p["events"] for p in patches)

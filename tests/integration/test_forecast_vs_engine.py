@@ -38,10 +38,8 @@ from agrogame.soil.aggregation.dynamic_state import CALIBRATED_ROOT_ELONGATION_F
 from agrogame.soil.loader import load_soil_presets
 from agrogame.soil.water.types import DailyDrivers
 from agrogame.weather.generator import SyntheticWeatherGenerator
-from agrogame.weather.presets import (
-    _load_climate_presets_cached,
-    load_climate_presets,
-)
+from agrogame.weather.presets import _load_climate_presets_cached
+from legacy_climate import LEGACY_NL
 
 _ESTABLISH_DAYS = 20
 _HORIZON_DAYS = 5
@@ -69,10 +67,11 @@ def _build(
     _load_crop_presets_cached.cache_clear()
     _load_climate_presets_cached.cache_clear()
     crops = load_crop_presets(Path("data/crops/presets.yaml"))
-    climates = load_climate_presets(Path("data/climate/presets.yaml"))
     profile = load_soil_presets(Path("soils/presets.yaml")).soils["loam_temperate"]
     crop = crops.get_preset("maize", "netherlands_temperate")
-    climate = climates.climates["netherlands_temperate"]
+    # T2 (ADR-019 (d)): these tests check forecast-engine agreement, not
+    # realism, so they keep the legacy NL weather they were written on.
+    climate = LEGACY_NL
     series = SyntheticWeatherGenerator(climate, seed=seed).generate(
         days, date(2024, 4, 1)
     )
