@@ -1,0 +1,3102 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../ADR-018-continuous-simulation/">
+      
+      
+        <link rel="next" href="../ADR-020-soil-ph-proton-budget/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Climate Station Normals - AgroGame Docs</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-019-shipped-climate-presets-carry-cited-station-monthly-normals" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AgroGame Docs" class="md-header__button md-logo" aria-label="AgroGame Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AgroGame Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Climate Station Normals
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/databuildcompany/agrogame" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    databuildcompany/agrogame
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AgroGame Docs" class="md-nav__button md-logo" aria-label="AgroGame Docs" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    AgroGame Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/databuildcompany/agrogame" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    databuildcompany/agrogame
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Knowledge Base
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Knowledge Base
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge-base/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Index
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../atmosphere/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmosphere
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../game/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Game
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sim/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sim
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soil/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Soil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../weather/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Weather
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Context
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick Context
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../water/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Water
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../et/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ET (PT/PM + VPD)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evaporation-residue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaporation & Residue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../interception/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interception
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../nitrogen/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nitrogen
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../phosphorus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phosphorus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sulfur/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sulfur
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soil-gas-redox/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Soil Gas & Redox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../microbial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microbial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../microbial_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microbial Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../phenology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phenology
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../canopy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canopy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plots/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnostics & Plots
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../dashboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Events Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture (compressed)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quality-bar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality Bar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../conventions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/soil-module/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Soil Module
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/water_model_abstraction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Water Model Abstraction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/plant-module/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plant Module
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/data-flow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/ports-and-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ports & Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/event-driven-scheduling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Event-driven Scheduling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/water-balance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Water Balance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/nutrient-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nutrient Cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/crop-growth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crop Growth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-001-game-state-persistence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Game State Persistence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-002-multi-field-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-field Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-003-economic-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Economic Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-004-game-loop-turn-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Game Loop & Turns (superseded)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-005-frontend-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-006-performance-strategy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance Strategy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-007-3d-rendering-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3D Rendering Migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-008-import-layering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Import Layering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-009-biopore-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Biopore Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-010-pore-chain-phase-ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pore-chain Phase Ordering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-011-dashboard-facade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dashboard Façade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-012-biomass-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Biomass Partitioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-013-plant-nitrogen-stock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Whole-shoot Plant-N Accounting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-014-radiation-convention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Radiation Convention
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-015-som-steady-state-initialisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SOM Steady-State Initialisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-016-preferential-flow-retirement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Preferential Flow Retirement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-017-in-season-alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    In-season Alerts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-018-continuous-simulation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Continuous Simulation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Climate Station Normals
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Climate Station Normals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-020-soil-ph-proton-budget/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Soil pH Proton Budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-021-root-elongation-aggregate-coupling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Root Elongation and Aggregate Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-022-diorama-presentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diorama Presentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-023-root-zone-water-uptake/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Root-zone Water Uptake
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR-024-realism-seed-panel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Realism Seed Panel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../research-correctness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-019-shipped-climate-presets-carry-cited-station-monthly-normals">ADR-019: Shipped climate presets carry cited station monthly normals<a class="headerlink" href="#adr-019-shipped-climate-presets-carry-cited-station-monthly-normals" title="Permanent link">&para;</a></h1>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<!-- One of: Proposed | Accepted | Deprecated | Superseded by ADR-YYY -->
+<p>Accepted, 2026-12-01 (Edwin). Edwin ruled D1-D5 on #560 (2026-11-18) and
+accepted this record on 2026-12-01, before the first leg (#586, Sahel) merges.</p>
+<p>Amendment (f) Precipitation: Accepted, 2026-12-02 (Edwin), with Niamey
+r = 0.028 (#575). Edwin ruled its D1-D4 on 2026-11-18.</p>
+<p>Amendment (g) Daily temperature anomalies: Accepted, 2026-12-04 (Edwin)
+(#579). Edwin ruled its D1 (b), D2 and D3 on 2026-11-18.</p>
+<h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
+<p><code>SyntheticWeatherGenerator._generate_base</code> drove temperature and shortwave for
+every preset from one sinusoid, <code>sin(2π/365·(doy − 80))</code>, peaking about 20 June,
+with shortwave fixed at ±30%. The schema requires <code>annual_temp_amplitude_c ≥ 0</code>,
+so a preset could not even invert the phase. The annual levels were uncited.</p>
+<p>The #560 audit compared generator monthly means (seeds 42-46, 2024, extremes on)
+with cited station normals. Every shipped preset fails the threshold
+(|ΔTav| &gt; 1.5 °C or |ΔSW| &gt; 15% in a crop-season month):</p>
+<table>
+<thead>
+<tr>
+<th>preset (normals)</th>
+<th>worst crop-season errors</th>
+<th>annual-level errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>netherlands_temperate</code> (KNMI De Bilt 1991-2020)</td>
+<td>May +4.5 °C; Sep −4.9 °C, +37% SW; Oct −6.1 °C, +105% SW</td>
+<td>Tmin −2.3 °C; SW +41% (14.0 vs 9.96)</td>
+</tr>
+<tr>
+<td><code>kenya_highlands</code> (KMD Nyeri, WWIS)</td>
+<td>Jun-Aug Tav +1.7 to +2.5 °C, Tmax +4.4 to +5.3 °C, SW +29%; Oct −2.9 °C, −26% SW</td>
+<td>Tmin −2.4 °C; SW −12%</td>
+</tr>
+<tr>
+<td><code>sahel_arid</code> (DMN Niamey, WWIS)</td>
+<td>Jun-Aug Tav +3.4 to +4.5 °C, Tmax up to +7.5 °C, SW +39 to +44%; Oct −4.6 °C</td>
+<td>Tmin −2.4 °C; SW +10%</td>
+</tr>
+</tbody>
+</table>
+<p>The full month-by-month table is in the #560 refinement, section 2.</p>
+<h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
+<p><strong>(a) Shipped presets carry cited station monthly normals</strong> for Tmin, Tmax and
+shortwave, as the optional 12-element arrays <code>monthly_mean_tmin_c</code>,
+<code>monthly_mean_tmax_c</code> and <code>monthly_mean_shortwave_mj_m2</code> (#500 AC1). Both the
+levels and the seasonal shape come from the station. The generator takes the
+day's base value from the entry for its calendar month; scenario modifiers,
+daily noise, RH, wind, rain and the extremes injector are unchanged (daily
+temperature noise and the heat and frost injectors: see (g)). Each value
+is cited in the YAML with source, period and access date; <code>annual_mean_*</code> must
+equal the array means within 0.05 (loader check).</p>
+<table>
+<thead>
+<tr>
+<th>preset</th>
+<th>temperature</th>
+<th>shortwave</th>
+<th>leg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sahel_arid</code></td>
+<td>DMN via WMO WWIS, Niamey (cityId 327), 1961-1990</td>
+<td>NASA POWER v2.10.1 <code>ALLSKY_SFC_SW_DWN</code>, 2001-2020, (13.48, 2.17)</td>
+<td>#586</td>
+</tr>
+<tr>
+<td><code>netherlands_temperate</code></td>
+<td>KNMI De Bilt (260) daily TN/TX, 1991-2020</td>
+<td>same file, Q</td>
+<td>#587, shipped</td>
+</tr>
+<tr>
+<td><code>kenya_highlands</code></td>
+<td>KMD via WMO WWIS, Nyeri (cityId 2949), 1980-2018 (D2)</td>
+<td>NASA POWER, (−0.437, 36.958)</td>
+<td>#588</td>
+</tr>
+</tbody>
+</table>
+<p><strong>(b) The sinusoid stays only for presets without arrays.</strong> Once all three legs
+land, no shipped preset uses it. It is kept, and guarded by a golden test pinned
+to <strong>test-local</strong> copies of the three legacy parameter sets
+(<code>tests/test_weather_generator.py</code>, tolerance 1e-12), so it cannot drift.</p>
+<p><strong>(c) The maize posteriors are not refit here.</strong> AGRO-92/102 (<code>flowering_gdd</code>
+759/777, <code>maturity_gdd</code> 1830/1801, <code>temp_opt_c</code> 26.4/24.2) were fitted on the
+legacy weather. They stay, guarded by the realism suite; #580 refits them.</p>
+<p><strong>(d) Rulings</strong> (Edwin, 2026-11-18). No crop parameter changes.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>test</th>
+<th>old</th>
+<th>new</th>
+<th>leg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td><code>test_winter_wheat_netherlands_spring_start</code></td>
+<td><code>3.0 &lt; lai &lt; 8.5</code> on final LAI</td>
+<td>same bound on peak LAI over the run</td>
+<td>NL</td>
+</tr>
+<tr>
+<td>R2</td>
+<td><code>test_maize_kenya_grain_yield</code></td>
+<td><code>400 &lt; grain</code>, <code>0.30 &lt; hi</code></td>
+<td>unchanged; the Kenya leg waits for #432</td>
+<td>Kenya</td>
+</tr>
+<tr>
+<td>R3</td>
+<td><code>test_rice_kenya_best</code></td>
+<td><code>650 &lt; biomass &lt; 1100</code></td>
+<td>replaced by #495's cold-sterility assertion</td>
+<td>Kenya</td>
+</tr>
+<tr>
+<td>R4</td>
+<td><code>test_irrigated_beats_rainfed_in_arid_sahel</code></td>
+<td>both arms sown 2024-06-01, &gt; 1.3×</td>
+<td>both arms sown 2024-11-01 (dry season), &gt; 1.3× unchanged</td>
+<td>Sahel</td>
+</tr>
+<tr>
+<td>T1</td>
+<td><code>test_step_response_includes_plant_n_nni</code></td>
+<td><code>nni &lt;= 12.0</code></td>
+<td><strong>declined</strong>: stays 12.0; #578 lands before the NL leg</td>
+<td>NL</td>
+</tr>
+<tr>
+<td>T2</td>
+<td><code>test_forecast_vs_engine.py</code> (3 tests)</td>
+<td>shipped NL weather</td>
+<td>test-local legacy NL preset; assertions unchanged</td>
+<td>NL</td>
+</tr>
+<tr>
+<td>T3</td>
+<td><code>test_save_continuation.py</code></td>
+<td><code>rel=0.02</code>; grain-fill milestone at day 100</td>
+<td><code>rel=0.02</code> unchanged, NL leg held on #577; milestone moves to the first save day with grain fill. <strong>Update 2026-11-18:</strong> #577 closed by #585, so continuation is now exact (<code>==</code>) and already runs a De Bilt-normals variant. Only the milestone fixture remains for the NL leg</td>
+<td>NL</td>
+</tr>
+</tbody>
+</table>
+<p><strong>NL leg rulings</strong> (#587; Edwin, 2026-12-05, on the composed state: normals,
+rain and anomalies together, seeds 42-51 per ADR-024). (f)'s N1-N4 previews
+move no bound:
+- <strong>N1</strong> holds at 1000: the April-sown winter wheat AGB median is 1342
+  (seeds 42-91: 1373). The uncited 900 is withdrawn.
+- <strong>N2</strong> holds at 1.5: max/min 1.498 (seeds 42-91: 1.472). #463 remains the
+  real fix.
+- <strong>N3</strong> holds at 350: NL maize seasonal ET median 355.3 (seeds 42-91: 361.1).
+- <strong>N4</strong> holds: <code>test_pause_dynamics.py</code> passes unchanged.</p>
+<p>Four assertions fail on De Bilt weather; none moves a bound:
+- <strong>D1</strong> <code>test_grape_netherlands_low</code>: the NL grape AGB median is 71.6 against
+  the cited floor of 100 (Williams 1996). The floor stays; the assertion is a
+  strict xfail under ADR-024 point 5, owned by issue 728.
+- <strong>D2</strong> <code>test_combined_stress_grain_loss_compounds_across_channels</code>: combined
+  and window-only stress give the same grain at seed 44. The two window-only
+  Tier-1 assertions are a strict xfail in their own test, owned by issue 729
+  (heat during grain fill should lower final kernel weight); the fill-only
+  assertions stay.
+- <strong>D3</strong> three engine tests whose premise needs the legacy climate (biopore
+  coupling's drainage premise, the Quick Status gauges on managed NL crops,
+  save continuation's <code>legacy</code> variant) run on the test-local legacy NL
+  preset, as T2 does. Save continuation also runs the shipped preset, with
+  T3's grain-fill milestone at d=130 (grain fill starts on day 118).
+- <strong>D4</strong> <code>test_ph_proton_budget.py::test_n_ordering</code>: the 0 &gt; 100 kg N step
+  fails at seeds 42, 46 and 47, because nitrification counts moisture and
+  temperature twice and leaves 8-12.5 kg NH4-N unnitrified in layer 0. That
+  step is a strict xfail owned by issue 730; 100 &gt; 200 &gt; 250 stays strict.</p>
+<p>R4's rationale: on station normals a June sowing grows through the monsoon,
+where a fertilised crop is nutrient- rather than water-limited above about
+300 mm of rain (Breman &amp; de Wit 1983, <em>Science</em> 221:1341-1347). The lift was
+0.96-1.10× in June and is 10.5-23.5× in the dry season (seeds 42-46).</p>
+<p><strong>Interaction with #535</strong> (root-water uptake, approved). It moves water stress
+on the same presets, Sahel and Kenya most. Whichever of #535 and a #560 leg
+lands second re-measures the affected catalog and realism tables (seeds 42-46).
+Realism rulings are confirmed once, after both have landed, not re-anchored
+twice.</p>
+<p><strong>(e) Staging.</strong> Three PRs, Sahel → NL → Kenya (D5). The first carries the
+monthly path, this ADR, the fidelity test and the docs. Gates as of
+2026-11-18:
+- the NL leg (#587) waits for #578 and this leg;
+- the Kenya leg (#588) waits for #432 and #495.</p>
+<p><strong>(f) Precipitation</strong> (amendment, accepted 2026-12-02; #575). Rain gets the same
+treatment as temperature: cited station normals, per preset, per leg.</p>
+<p><em>Problem.</em> The legacy generator draws an exponential amount on every day whose
+monthly mean exceeds 0.01 mm. On #586's head (seeds 42-46, 1,096 days,
+extremes on) that gave 230 rain days a year in the Netherlands against 132 at
+De Bilt, 228 in Kenya against 93 at Nairobi, and 92 in the Sahel against 40.1
+at Niamey. The heavy-rain injector added 35-50 mm storms at a fixed daily
+rate whatever the month: 5× the observed rate in NL and Kenya, and storms in
+the Sahel dry season.</p>
+<p><em>Model.</em>
+- Optional <code>monthly_precip_mm</code> and <code>monthly_wet_days</code> (days ≥ 1 mm, the WMO
+  threshold), 12 values each and given as a pair, plus
+  <code>precip_occurrence_persistence</code> (r) and <code>precip_amount_gamma_shape</code> (k).
+  Without them the generator is bit-identical to the legacy path.
+- Occurrence: two-state first-order Markov chain (Richardson 1981, <em>Water
+  Resour. Res.</em> 17:182-190). With π_m = wet days / days in the month,
+  P(W|D) = π_m(1 − r) and P(W|W) = π_m(1 − r) + r; the stationary wet
+  fraction is π_m. Default r = 0.25 reproduces Geng, Penning de Vries &amp; Supit
+  (1986, <em>Agric. For. Meteorol.</em> 36:363-376), P(W|D) = 0.75 f, as in DSSAT
+  SIMMETEO (<code>Weather/WGEN.for</code>, SIMMIN).
+- Amount: 1 mm + Gamma(k, (μ_m − 1)/k), with μ_m the mean wet-day depth, so
+  the expected monthly total is the station total: the WGEN gamma
+  (Richardson &amp; Wright 1984, USDA-ARS ARS-8) applied to the excess over the
+  1 mm WMO threshold. The shift is this model's; DSSAT's WGEN draws an
+  unshifted gamma. Default k = 1 is Richardson's exponential.
+- A dedicated rain stream (<code>random.Random(f"precip:{seed}")</code>); the chain runs
+  continuously within one <code>generate()</code> call and starts from the stationary
+  distribution. No save field: the chain state never outlives a call.
+- <code>precip_mult</code> scales amounts only. Rain is not conditioned on temperature or
+  radiation (Richardson's wet/dry conditioning is follow-up F-b).</p>
+<p><em>D3, gamma amounts with a fitted shape per preset.</em> The exponential matches the
+90th-95th percentiles but under-produces heavy days. Rate per year, observed /
+k = 1 / fitted k, as measured in the #575 refinement: De Bilt ≥ 35 mm
+0.67 / 0.35 / 0.51 (k 0.88); Niamey ≥ 40 mm 3.3 / 2.0 / 2.65 (k 0.72); Nairobi
+JKIA ≥ 50 mm 1.37 / 0.86 / 1.62 (k 0.68). On the shipped Sahel preset (seeds
+42-46 × 3,653 days from 2024-01-01, r = 0.028) the fitted rate is 2.84 per
+year with extremes off and was 2.62 with the heatwave's rain-zeroing; (g)
+retires the zeroing, so 2.84 is the shipped rate. k is the MLE gamma
+shape of (amount − 1 mm + 0.05 mm) on the daily records.</p>
+<p><em>D4, heavy-rain injector off</em> (<code>heavy_rain_probability: 0.0</code>) on presets with
+rain normals: the fitted tail supplies heavy days near the observed rate, and
+the injector would add about 100 mm (NL) and 300 mm (Kenya) to totals that
+already match the station.</p>
+<p><em>Data.</em> Access date 2026-11-18. Rejected: NASA POWER <code>PRECTOTCORR</code> (drizzle
+bias: 98 rain days a year at Niamey against 40) and GSOD Nyeri (double-counted
+synoptic sums).</p>
+<table>
+<thead>
+<tr>
+<th>preset</th>
+<th><code>monthly_precip_mm</code>, <code>monthly_wet_days</code></th>
+<th>r</th>
+<th>k</th>
+<th>r, k from</th>
+<th>leg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sahel_arid</code></td>
+<td>WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days</td>
+<td>0.028</td>
+<td>0.72</td>
+<td>GHCN-Daily NG000001052: k 1961-1990 June-September; r 1961-1981 May-September (below)</td>
+<td>#575</td>
+</tr>
+<tr>
+<td><code>netherlands_temperate</code></td>
+<td>KNMI De Bilt <code>etmgeg_260</code> RH, 1991-2020: 854.7 mm, 131.97 days</td>
+<td>0.31</td>
+<td>0.88</td>
+<td>same record, all months</td>
+<td>#587, shipped</td>
+</tr>
+<tr>
+<td><code>kenya_highlands</code></td>
+<td>totals KMD Nyeri via WWIS (2949), counts Nairobi WWIS (251) (#560 D5 a): 964 mm, 93 days</td>
+<td>0.30</td>
+<td>0.68</td>
+<td>GHCN-Daily KE000063740 (JKIA), 1961-1990</td>
+<td>issue 588</td>
+</tr>
+<tr>
+<td><code>kenya_coast_lowland</code></td>
+<td>not yet fitted (legacy rain)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>issue 707</td>
+</tr>
+</tbody>
+</table>
+<p><em>Sahel r</em> (Edwin, 2026-12-02). Niamey has almost no day-to-day rain
+persistence. r = 0.028 is the transition-weighted mean of the monthly
+P(W|W) − P(W|D) (wet ≥ 1.0 mm), over months with ≥ 30 transitions out of a
+wet day and counting only transitions between consecutive recorded days, on
+GHCN-Daily NG000001052 for <strong>1961-1981</strong> (May-September qualify), the
+near-complete part of the record. The same method over 1961-1990 gives
+−0.007 (May-October; 1982-1990 is 25-60% missing), which r ≥ 0 cannot carry,
+and GSOD 1991-2020 gives −0.05. The refinement's earlier 0.02 reproduced only
+with missing days counted as dry. The fitting script is posted on PR #708.
+Moving r from 0.02 to 0.028 leaves the Sahel rice median on seeds 42-51 at
+238 g/m² and every Sahel invariant holding at every seed.</p>
+<p><em>Per-leg rulings, preview.</em> Rain alone moves no realism bound for the Sahel
+(<code>test_realism.py</code> 57/57 on #575). Each other leg rules once on its own
+re-measurement; the values below were measured on the #575 refinement
+(seed 42, composed with the leg's temperatures, without → with rain) before</p>
+<h1 id="535-compensatory-uptake-adr-023-merged-so-each-leg-re-measures-them-they">535 (compensatory uptake, ADR-023) merged, so each leg re-measures them. They<a class="headerlink" href="#535-compensatory-uptake-adr-023-merged-so-each-leg-re-measures-them-they" title="Permanent link">&para;</a></h1>
+<p>are recommendations, not rulings:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>test</th>
+<th>old bound</th>
+<th>measured without → with rain</th>
+<th>recommended</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td><code>test_winter_wheat_netherlands_spring_start</code></td>
+<td><code>1000 &lt; AGB</code></td>
+<td>1279 → 987</td>
+<td>900, an uncited regression guard stated as such</td>
+</tr>
+<tr>
+<td>N2</td>
+<td><code>test_net_mineralisation_settles_after_the_first_season</code></td>
+<td><code>max/min &lt; 1.5</code></td>
+<td>1.37 → 1.70</td>
+<td>1.75 as a judgement bound, citing #463</td>
+</tr>
+<tr>
+<td>N3</td>
+<td><code>test_seasonal_actual_crop_et_within_fao56_etc</code> (NL)</td>
+<td><code>350 &lt; ET</code></td>
+<td>390 → 336</td>
+<td>[300, 650] from FAO-56 Kc × De Bilt Makkink EV24</td>
+</tr>
+<tr>
+<td>N4</td>
+<td><code>test_pause_dynamics.py::test_a</code></td>
+<td>≤ 4 interrupts</td>
+<td>1-2 → 3-5</td>
+<td>re-measure after #535 (merged); ADR-017 question if still over</td>
+</tr>
+<tr>
+<td>K1</td>
+<td><code>test_seasonal_no3_leaching_contrast_and_band</code></td>
+<td><code>120 &lt; leach &lt; 300</code>, gap &gt; 50</td>
+<td>156 → 63, gap 135 → 55</td>
+<td>keep the sign contrasts; re-anchor the band as a guard at issue 588</td>
+</tr>
+<tr>
+<td>K2</td>
+<td><code>test_grape_fruit_fraction_in_published_band</code> (Kenya)</td>
+<td><code>0.45 ≤ fruit/AGB ≤ 0.60</code></td>
+<td>0.49 → 0.41</td>
+<td>run to maturity, keep the cited band</td>
+</tr>
+</tbody>
+</table>
+<p><em>#575's own test changes.</em> Two #660 Sahel premises written on legacy drizzle
+are re-premised, not loosened: the potential-canopy reset is checked by
+equality with a fresh run (a ratio after a July sowing follows the season's
+rain), and the Quick Status drought case sows on 1 November, when the Niamey
+normals have no wet days.</p>
+<p><strong>(g) Daily temperature anomalies</strong> (amendment, accepted 2026-12-04; #579). Temperature
+extremes get the same treatment: cited station statistics, per preset.</p>
+<p><em>Problem.</em> Daily Tmin and Tmax were the monthly normal plus iid noise of SD
+1.5 °C (uncited), so spells could not emerge and the heatwave injector stood
+in for them. On the shipped Sahel (seeds 42-46, 3 years) the injector added
++1.00 °C a year to Tmin, Tmax and Tav (+0.75 to +1.48 °C by month), so the</p>
+<h1 id="560-ac4-fidelity-check-failed-3636-year-month-cells-at-100-seeds-its">560 AC4 fidelity check failed 36/36 (year, month) cells at 100 seeds. Its<a class="headerlink" href="#560-ac4-fidelity-check-failed-3636-year-month-cells-at-100-seeds-its" title="Permanent link">&para;</a></h1>
+<p>spells averaged +9.1 °C against Niamey's +4.0 °C; it gave 25.4 days a year
+above 44 °C against 0.7, and annual maxima of 51.9 °C on average (55.2 °C at
+most) against the station's 43.8 °C (46.0 °C). It also zeroed rain on its
+days, removing 12% of the Sahel's chain rain (531 → 468 mm/yr).</p>
+<p><em>Model</em> (D1 (b), Edwin 2026-11-18). Optional <code>monthly_sd_tmax_c</code>,
+<code>monthly_sd_tmin_c</code>, <code>monthly_tmax_tmin_correlation</code> (12 values each) and
+<code>tmax_lag1_autocorrelation</code>, <code>tmin_lag1_autocorrelation</code>, all five together
+and only on monthly normals. The anomalies follow a bivariate AR(1), the WGEN
+residual model (Matalas 1967, <em>Water Resour. Res.</em> 3:937-945; Richardson
+1981; DSSAT-CSM <code>Weather/WGEN.for</code>, <code>WGENGN</code>), in SD units:
+- x_t = ρ_x·x_{t−1} + √(1 − ρ_x²)·g_x; n_t = ρ_n·n_{t−1} + √(1 − ρ_n²)·e_n,
+  with e_n = c_m·g_x + √(1 − c_m²)·g_n and
+  c_m = r_m(1 − ρ_xρ_n)/√((1 − ρ_x²)(1 − ρ_n²)), clipped to ±0.99.
+- Tmax = Tmax_m + offset + σ_x,m·x_t, and likewise Tmin.
+- The lag-1 matrix is diagonal. WGEN's A and B are fixed 3×3 matrices over
+  Tmax, Tmin and radiation; here ρ is fitted to the station, the same-day
+  correlation is set per month, and radiation keeps its iid noise.
+- The first day of a <code>generate()</code> call is stationary: x₀ = g_x,
+  n₀ = r_m·g_x + √(1 − r_m²)·g_n.</p>
+<p><em>Streams.</em> g_n and g_x are the two main-stream draws the iid path already
+makes (tmin's, then tmax's, divided by 1.5), so the model adds no draw on
+either stream. Rain stays on its own stream (f), and precipitation, RH, wind
+and shortwave are <code>==</code> to the iid path's, record for record (seeds 40-49).
+The state lives for one call. The API generates each weather series
+(<code>season_days</code>, 200 days) with one call (<code>_generated_weather</code>), so anomalies
+persist within a series and restart, stationary, at the next; a crop
+reaching maturity does not end the series (ADR-018). No save field: the
+series is saved, not the state.</p>
+<p><em>Injector retirement.</em> The loader rejects a preset with the anomaly fields
+and a non-zero <code>heatwave_probability</code> or <code>frost_probability</code>. Extremes emerge
+from persistent anomalies, and the heatwave's rain-zeroing no longer runs on
+those presets: Sahel rain is the chain's, and (f)'s heavy-day figure is
+2.84 a year. Legacy presets keep the injectors and stay bit-identical, as
+does <code>kenya_coast_lowland</code> (normals, no anomaly statistics yet).</p>
+<p><em>Data.</em> <code>sahel_arid</code>: GHCN-Daily NG000001052 (Niamey Aero; Menne et al.
+2012, <em>J. Atmos. Oceanic Technol.</em> 29:897-910), TMAX and TMIN 1961-1981, the
+years with complete Tmax and Tmin, values with a blank QFLAG only (8 Tmax
+and 1 Tmin excluded), accessed 2026-12-04. SD: population SD of daily values
+about the calendar-month mean (Tmax 1.79-2.98 °C, Tmin 1.61-2.86 °C);
+lag-1: correlation of month-standardised anomalies on consecutive valid
+days, months pooled (0.62 and 0.52); correlation: per-month Pearson of
+same-day Tmax and Tmin (0.17-0.74). DSSAT SIMMETEO's
+max(5.8 − 0.09·Tmax, 0.5) (<code>SIMMIN</code>, <code>TXDSD</code>) falls within 0.61 °C of the
+Tmax SDs.</p>
+<p><code>netherlands_temperate</code> (#587): KNMI De Bilt (station 260) daily TN and TX
+(<code>etmgeg_260</code>), 1991-2020, no missing values, accessed 2026-11-18 and
+2026-12-04; the same record as its normals and rain, with the same method.
+SD Tmax 3.27-4.61 °C, Tmin 2.78-4.54 °C; lag-1 0.75 and 0.69 (n = 10,957
+pairs); same-day correlation 0.39-0.87. SIMMETEO's regression falls within
+1.25 °C of the Tmax SDs (largest gap January). Over seeds 42-141 (1,096
+days) the generator gives 53.9 frost nights and 27.8 days above 25 °C a year
+(De Bilt 53.1 and 27.8), 9.1 nights below −5 °C (9.9) and 3.0 days above
+30 °C (4.8). The fidelity test needs seeds 42-341 on this preset: worst
+(year, month) error 0.53 °C at 100 seeds, 0.26 °C at 300.</p>
+<p><em>Result</em> (shipped Sahel, seeds 42-141, 1,096 days). Monthly means: worst
+(year, month) error 0.24 °C, 0/36 cells beyond 0.4 °C (D3: the fidelity test
+runs 100 seeds, tolerances unchanged). Anomaly SDs within −1.3% to +2.5% of
+the arrays, lag-1 0.622 and 0.522, correlations within 0.023. Days a year
+above 38 and 40 °C: 117.3 and 60.3 (Niamey 112.7 and 58.7); heat spells
+(≥ 3 days above the month's 90th-percentile anomaly; Barbier et al. 2018,
+<em>J. Climate</em> 31:61-80) 3.45 a year (3.83).</p>
+<p><em>Realism.</em> Policy (d) (ADR-024, #615) judges the Sahel cases on the 42-51
+panel median; no bound moves. Sahel winter wheat reads 272.7 g/m² at seed
+42 against <code>&lt; 250</code>, but its median is 203 and it stays VEGETATIVE with zero
+grain at every seed (E1). The Sahel rice floor stays at 200 g/m², labelled
+an uncited regression guard; its median is 246 on seeds 42-91 (E2, Edwin).
+Most of the Sahel yield lift comes from retiring the injector's warm bias,
+not from the anomaly model.</p>
+<p><em>Limits, recorded.</em>
+- The Gaussian hot tail overshoots: 5.5 days a year above 44 °C against 0.7,
+  annual maxima of 45.9 °C on average and 50.0 °C at most (Niamey 43.8 and
+  46.0 °C). Skewness is out of scope.
+- No wet/dry conditioning. The injector coupled temperature and rain by
+  accident (Sahel wet days 1.88 °C cooler in July); (g) makes them
+  independent (0.03 °C), while Niamey's June-September wet days run
+  1.15-1.55 °C cooler. Richardson's conditioning of the means on wet/dry
+  state builds on this model and stays follow-up F-b.
+- <code>sahel_arid</code> and <code>netherlands_temperate</code> (#587) carry values. Kenya
+  highlands takes its with its leg (#588); <code>kenya_coast_lowland</code> has no daily
+  statistics yet.</p>
+<h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Weather now has a citable meaning per preset. A fidelity test holds every
+  (year, month) mean to ±0.4 °C and ±max(3%, 0.3 MJ/m²) over three years
+  crossing two year seams and 29 Feb, on the shipped presets over seeds
+  42-341 (g; 42-141 until #587).</li>
+<li>The extremes injector was biased: it added heat on top of normals that
+  already contain real heatwaves (about +0.75 to +1.48 °C on Sahel monthly
+  Tav). (g) retires it on presets with anomaly statistics (#579); legacy
+  presets keep it until their legs land. Rain occurrence was unrealistic
+  too; (f) fixes it per leg (#575).</li>
+<li>The corrected weather exposes latent model defects: vernalization rate
+  (#576), cool-highland grain fill (#432) and pre-emergence N banking (#578).
+  #578 gates the NL leg, and #432 and #495 gate the Kenya leg. A fourth,
+  save/load divergence (#577), was fixed by #585 on 2026-11-18 and no longer
+  gates anything.</li>
+<li>Catalog and realism outputs move on each leg. Each leg re-measures them for
+  seeds 42-46 against the refinement; &gt; 5% (maturity ±2 d) goes back to the
+  refiner. Regression-matrix anchors move and are re-captured per leg.</li>
+<li><strong>Known matrix finding, accepted under D1.</strong> <code>validate_realism_matrix.py
+  --no-stress-matrix --climates sahel_arid</code>, seed 42, sown 2024-06-01:</li>
+<li>On <code>sandy_subsaharan</code>, Sahel sorghum AGB falls from 215 to <strong>177.5 g/m²</strong>,
+    below the matrix's diagnostic fail floor of 200. Grain goes from 97 to
+    77 g/m².</li>
+<li>FAIL runs go from 13 to 14.</li>
+<li>The #560 refinement predicted this: the catalog sorghum on that soil falls
+    from 43-110 to 23-60 g/m².</li>
+<li>No realism test covers it.</li>
+<li>It is re-checked after #535 (uptake) and #575 (rain occurrence) land.</li>
+<li>New presets (e.g. #449 Iowa) are born on this path.</li>
+</ul>
+<h2 id="alternatives-considered">Alternatives Considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Shape only</strong> (keep preset annual means, add station anomalies). Rejected:
+  the levels stay uncited, and it fails a different set of realism tests (Kenya
+  winter wheat vernalizes; Sahel winter wheat exceeds 250 g/m²).</li>
+<li><strong>Nairobi for Kenya.</strong> Rejected (D2): same realism failures as Nyeri, but 22
+  rather than 5 extra matrix FAILs and 12-25 rice frost days.</li>
+<li><strong>Re-tune the sinusoid</strong> (phase and amplitude per preset). Rejected: one
+  harmonic cannot fit a bimodal highland or a monsoon climate.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Issues: #560 (refinement and rulings), #500 (monthly path), #586/#587/#588
+  (legs), #575 (rain, amendment (f)), issue 707 (coast rain leg), #575-#580 (follow-ups), #531 (ADR-018, year seam), #432, #495,
+  #535 (uptake), #585 (exact save continuation, closes #577).</li>
+<li>Allen et al. 1998 (FAO-56); Breman &amp; de Wit 1983; Matalas 1967;
+  Menne et al. 2012; Barbier et al. 2018; Richardson 1981;
+  Richardson &amp; Wright 1984; Geng, Penning de Vries &amp; Supit 1986; Wilks &amp;
+  Wilby 1999, <em>Prog. Phys. Geogr.</em> 23:329-357 (first-order chain limits); Samejima et al. 2020,
+  <em>Plant Prod. Sci.</em> 23:297-305 (central-Kenya cool season May-September).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.sections", "search.highlight"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>
