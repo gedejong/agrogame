@@ -12,7 +12,8 @@ coupling was wired, or the scenario began to saturate a layer. Any future
 coupling, such as root penetration through biopores or #485's preferential
 flow, must replace this test with a test of that coupling, not loosen it.
 
-Scenario (#524 refinement): maize x netherlands_temperate on loam_temperate
+Scenario (#524 refinement): maize x netherlands_temperate (on the test-local
+legacy NL weather, #587 D3; see ``_climate``) on loam_temperate
 and clay_temperate, two 150-day seasons (seeds 42 and 43) joined by
 ``reset_crop``, 150 kg N/ha ammonium nitrate at each sowing. Biopore density
 is pinned on every layer before every ``step_day``, at 0 and at the
@@ -36,7 +37,8 @@ from agrogame.soil.nitrogen.events import NutrientLeached
 from agrogame.soil.water.events import RunoffGenerated, WaterDrained, WaterInfiltrated
 from agrogame.soil.water.types import DailyDrivers
 from agrogame.weather.generator import SyntheticWeatherGenerator
-from agrogame.weather.presets import ClimatePreset, load_climate_presets
+from agrogame.weather.presets import ClimatePreset
+from legacy_climate import LEGACY_NL
 
 _CLIMATE = "netherlands_temperate"
 _SEASONS = ((42, 2024), (43, 2025))  # (weather seed, sowing year)
@@ -87,9 +89,16 @@ def _theta_over_cap(orch: Orch) -> float:
     return max(t / c for t, c in zip(orch.water_state.theta, caps, strict=True))
 
 
-@cache
 def _climate() -> ClimatePreset:
-    return load_climate_presets(Path("data/climate/presets.yaml")).climates[_CLIMATE]
+    """The test-local legacy NL weather, not the shipped preset (#587 D3).
+
+    The non-vacuity premise ``sum(drainage) > 0`` needs water to leave the
+    profile. On the shipped De Bilt weather (#587) the April-August summer
+    deficit drains nothing in either season, so the coupling check is never
+    reached. This test pins the absence of a coupling, not a climate, so it
+    keeps the legacy NL weather it was written on (Edwin, D3, 2026-12-05).
+    """
+    return LEGACY_NL
 
 
 def _run_season(orch: Orch, seed: int, year: int, density: float, trace: Trace) -> None:

@@ -1038,7 +1038,7 @@ def test_harvest_action_clears_crop_and_settles(client) -> None:
     """
     game_id = _create_game(client)
     # Grow the crop for a while so there is grain to settle.
-    client.post(f"/api/v1/games/{game_id}/step?days=110&seed=42")
+    client.post(f"/api/v1/games/{game_id}/step?days=140&seed=42")
 
     resp = client.post(
         f"/api/v1/games/{game_id}/action",
@@ -1070,7 +1070,7 @@ def test_harvest_action_enables_report_mid_season(client) -> None:
     `turn_manager.result` was only set by `_finalize_season`.
     """
     game_id = _create_game(client)
-    client.post(f"/api/v1/games/{game_id}/step?days=110&seed=42")
+    client.post(f"/api/v1/games/{game_id}/step?days=140&seed=42")
 
     # Report is unavailable before harvesting mid-season.
     pre = client.get(f"/api/v1/games/{game_id}/report")
@@ -1141,7 +1141,7 @@ def test_report_preserves_per_patch_yield_after_harvest(client) -> None:
     `grain_t_ha` in /report read 0.0 even though grain was harvested.
     """
     game_id = _create_game(client)
-    client.post(f"/api/v1/games/{game_id}/step?days=110&seed=42")
+    client.post(f"/api/v1/games/{game_id}/step?days=140&seed=42")
 
     harvest = client.post(
         f"/api/v1/games/{game_id}/action",
@@ -1431,7 +1431,7 @@ def test_harvest_single_patch_revenue_is_area_scaled(client) -> None:
     """
     # Full-field harvest (patch_idx defaults to -1 → whole 1 ha field).
     field_game = _create_multi_patch_game(client)
-    client.post(f"/api/v1/games/{field_game}/step?days=110&seed=42")
+    client.post(f"/api/v1/games/{field_game}/step?days=140&seed=42")
     full = client.post(
         f"/api/v1/games/{field_game}/action",
         json={"field_id": "f1", "action": "harvest", "params": {}},
@@ -1442,7 +1442,7 @@ def test_harvest_single_patch_revenue_is_area_scaled(client) -> None:
 
     # Single-patch harvest on an identical game/seed.
     patch_game = _create_multi_patch_game(client)
-    client.post(f"/api/v1/games/{patch_game}/step?days=110&seed=42")
+    client.post(f"/api/v1/games/{patch_game}/step?days=140&seed=42")
     single = client.post(
         f"/api/v1/games/{patch_game}/action",
         json={"field_id": "f1", "action": "harvest", "params": {"patch_idx": 1}},

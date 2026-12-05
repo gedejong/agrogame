@@ -46,7 +46,7 @@ YAML presets in `data/climate/presets.yaml` define regional baselines:
 
 | Preset | Location | Mean Tmax | Precip | Seasonal shape |
 |--------|----------|-----------|--------|----------------|
-| `netherlands_temperate` | 52°N, 5.5°E | 14°C | 2.3 mm/d | legacy sinusoid (moves in #587) |
+| `netherlands_temperate` | 52°N, 5.5°E | 14.55°C | 2.34 mm/d (rain normals) | station monthly normals |
 | `kenya_highlands` | 0.4°S, 36.9°E | 24°C | 3.5 mm/d | legacy sinusoid (moves in #588) |
 | `sahel_arid` | 14°N, 2°E | 36.19°C | 1.52 mm/d (rain normals) | station monthly normals |
 | `kenya_coast_lowland` | 3.2°S, 40.1°E | 29.6°C | 2.9 mm/d (legacy rain; issue 707) | station monthly normals |
@@ -70,7 +70,8 @@ Shipped presets move onto cited station normals, one per PR (ADR-019):
 - `sahel_arid`: Tmin/Tmax from the Direction de la Météorologie Nationale du
   Niger via WMO WWIS, Niamey, 1961-1990; shortwave from NASA POWER v2.10.1
   (`ALLSKY_SFC_SW_DWN`, 2001-2020) at the station point.
-- `netherlands_temperate` (#587): KNMI De Bilt daily TN, TX and Q, 1991-2020.
+- `netherlands_temperate` (#587): KNMI De Bilt (station 260) daily TN, TX
+  and Q, 1991-2020 (`etmgeg_260`).
 - `kenya_highlands` (#588): KMD via WMO WWIS, Nyeri, 1980-2018; NASA POWER
   shortwave.
 - `kenya_coast_lowland` (#500), born on this path: Tmin, Tmax and rainfall
@@ -83,10 +84,12 @@ Shipped presets move onto cited station normals, one per PR (ADR-019):
 The loader checks that Tmin and Tmax arrays come together, that Tmin < Tmax in
 every month, and that each array's mean equals its `annual_mean_*` field within
 0.05. `annual_temp_amplitude_c` is informational once the arrays are present.
-On `sahel_arid` the heat and frost injectors are retired (below), so the
-fidelity test in `tests/test_weather_generator.py` runs the shipped presets
-over seeds 42-141. The injector biased the Sahel's monthly means by about
-+1 °C (#579).
+On `sahel_arid` and `netherlands_temperate` the heat and frost injectors are
+retired (below). The injector biased the Sahel's monthly means by about
++1 °C (#579). The fidelity test in `tests/test_weather_generator.py` runs the
+shipped presets over seeds 42-341: De Bilt's persistent anomalies need 300
+seeds to bring the worst (year, month) error under 0.4 °C (0.26 °C; 0.53 °C
+at 100 seeds; #587).
 
 ### Daily temperature anomalies (ADR-019 (g), #579)
 
@@ -121,9 +124,18 @@ together. The anomalies then follow a bivariate AR(1), the WGEN residual model
 year above 38 °C and 60 above 40 °C (Niamey 112.7 and 58.7), 3.45 heat spells
 a year (3.83), and an annual maximum of 45.9 °C on average (43.8). The
 Gaussian tail still overshoots above 44 °C: 5.5 days a year against 0.7, with
-a 100-seed maximum of 50.0 °C against the station's 46.0 °C. The other presets
-have no anomaly statistics yet and keep the iid noise (and, on the legacy
-presets, the injectors).
+a 100-seed maximum of 50.0 °C against the station's 46.0 °C.
+
+`netherlands_temperate` carries values from the same KNMI De Bilt record as
+its normals (`etmgeg_260`, 1991-2020; #587): monthly SDs 2.8-4.6 °C, lag-1
+0.75 (Tmax) and 0.69 (Tmin), same-day correlations 0.39-0.87. Over seeds
+42-141 (1,096 days from 2024-01-01) the generator gives 53.9 frost nights
+(Tmin < 0 °C) and 27.8 days above 25 °C a year (De Bilt 53.1 and 27.8). The
+Gaussian tails fall short at the far ends: 9.1 nights below −5 °C (9.9) and
+3.0 days above 30 °C (4.8).
+
+The other presets have no anomaly statistics yet and keep the iid noise (and,
+on the legacy presets, the injectors).
 
 ### Rain normals (ADR-019 (f), #575)
 
@@ -173,12 +185,14 @@ preset may instead carry `monthly_precip_mm` and `monthly_wet_days` (days
 | preset | rain | source |
 |---|---|---|
 | `sahel_arid` | normals, r 0.028, k 0.72 | WMO 1991-2020 normals, Niamey Aero (61052); k fitted on GHCN-Daily NG000001052, 1961-1990 (June-September), r on 1961-1981 (ADR-019 (f)) |
-| `netherlands_temperate` | legacy exponential | moves with issue 587 (KNMI De Bilt) |
+| `netherlands_temperate` | normals, r 0.31, k 0.88 | KNMI De Bilt (260) daily RH, 1991-2020: 854.7 mm, 131.97 days ≥ 1 mm; r and k fitted on the same record (ADR-019 (f)) |
 | `kenya_highlands` | legacy exponential | moves with issue 588 |
 | `kenya_coast_lowland` | legacy exponential | moves with issue 707 |
 
-The legacy presets still rain on most days of a wet month until their leg
-lands. Dry spells: the Sahel generator gives 1.58 dry spells of ≥ 10 days per
+The legacy presets (`kenya_highlands`, and `kenya_coast_lowland`'s legacy rain)
+still rain on most days of a wet month until their leg lands. On
+`netherlands_temperate` the generator gives 858 mm and 132.7 rain days a year
+(seeds 42-141; De Bilt 855 and 132.0) and 0.53 days a year ≥ 35 mm (0.67). Dry spells: the Sahel generator gives 1.58 dry spells of ≥ 10 days per
 June-September season against 1.06 observed (Niamey 1961-1990, a wetter
 period: 44 against 40 rain days a year), so moderate spells are, if anything,
 slightly too frequent. That sits alongside a known limit of first-order
@@ -215,7 +229,8 @@ Derived from shortwave when missing: $R_n = R_s (1 - \alpha)$.
 
 ## Extreme Weather Events
 
-On presets with temperature anomaly statistics (`sahel_arid`), temperature
+On presets with temperature anomaly statistics (`sahel_arid`,
+`netherlands_temperate`), temperature
 extremes emerge from the persistent AR(1) anomalies: there is no heat or frost
 injection, and the loader rejects a non-zero `heatwave_probability` or
 `frost_probability` there (#579). Heavy rain on presets with rain normals

@@ -16,6 +16,7 @@ from agrogame.weather.presets import (
     load_climate_presets,
     _load_climate_presets_cached,
 )
+from legacy_climate import LEGACY_PRESETS as _LEGACY_PRESETS
 
 _PRESETS_YAML = Path(__file__).resolve().parents[1] / "data/climate/presets.yaml"
 
@@ -135,107 +136,10 @@ def test_sahel_scenario() -> None:
 
 # --- Legacy sinusoid path, pinned (#500 AC2, #560 AC2) -----------------------
 
-# Test-local copies of the three parameter sets in main 6e7919e's
-# data/climate/presets.yaml. The shipped presets move onto station normals
-# (ADR-019), so these literals are what keeps the legacy sinusoid path guarded.
-_LEGACY_PRESETS: dict[str, ClimatePreset] = {
-    "netherlands_temperate": ClimatePreset(
-        name="Netherlands - Temperate Maritime",
-        latitude_deg=52.0,
-        longitude_deg=5.5,
-        annual_mean_tmin_c=4.0,
-        annual_mean_tmax_c=14.0,
-        annual_temp_amplitude_c=10.0,
-        annual_mean_precip_mm_day=2.3,
-        annual_mean_rh_pct=82.0,
-        annual_mean_wind_m_s=4.5,
-        annual_mean_shortwave_mj_m2=14.0,
-        rainfall_monthly_weights=[
-            0.9,
-            0.7,
-            0.8,
-            0.8,
-            0.9,
-            1.0,
-            1.1,
-            1.0,
-            1.1,
-            1.3,
-            1.2,
-            1.0,
-        ],
-        heatwave_probability=0.005,
-        frost_probability=0.02,
-        heavy_rain_probability=0.01,
-        heatwave_intensity_c=8.0,
-        frost_intensity_c=-5.0,
-        heavy_rain_intensity_mm=35.0,
-    ),
-    "kenya_highlands": ClimatePreset(
-        name="Kenya Highlands - Tropical Highland",
-        latitude_deg=-0.4,
-        longitude_deg=36.9,
-        annual_mean_tmin_c=10.0,
-        annual_mean_tmax_c=24.0,
-        annual_temp_amplitude_c=2.0,
-        annual_mean_precip_mm_day=3.5,
-        annual_mean_rh_pct=65.0,
-        annual_mean_wind_m_s=2.0,
-        annual_mean_shortwave_mj_m2=18.0,
-        rainfall_monthly_weights=[
-            0.4,
-            0.5,
-            1.5,
-            2.5,
-            2.0,
-            0.3,
-            0.2,
-            0.2,
-            0.3,
-            1.2,
-            1.5,
-            1.0,
-        ],
-        heatwave_probability=0.002,
-        frost_probability=0.005,
-        heavy_rain_probability=0.02,
-        heatwave_intensity_c=6.0,
-        frost_intensity_c=-2.0,
-        heavy_rain_intensity_mm=50.0,
-    ),
-    "sahel_arid": ClimatePreset(
-        name="Sahel - Semi-Arid",
-        latitude_deg=14.0,
-        longitude_deg=2.0,
-        annual_mean_tmin_c=20.0,
-        annual_mean_tmax_c=36.0,
-        annual_temp_amplitude_c=6.0,
-        annual_mean_precip_mm_day=1.2,
-        annual_mean_rh_pct=30.0,
-        annual_mean_wind_m_s=3.0,
-        annual_mean_shortwave_mj_m2=24.0,
-        rainfall_monthly_weights=[
-            0.0,
-            0.0,
-            0.1,
-            0.2,
-            0.5,
-            1.5,
-            3.0,
-            3.5,
-            2.0,
-            0.5,
-            0.1,
-            0.0,
-        ],
-        heatwave_probability=0.02,
-        frost_probability=0.0,
-        heavy_rain_probability=0.005,
-        heatwave_intensity_c=10.0,
-        frost_intensity_c=-3.0,
-        heavy_rain_intensity_mm=40.0,
-    ),
-}
+# ``_LEGACY_PRESETS`` holds test-local copies of the three parameter sets in
+# main 6e7919e's data/climate/presets.yaml, now in ``legacy_climate.py``
+# (#587). The shipped presets move onto station normals (ADR-019), so these
+# literals are what keeps the legacy sinusoid path guarded.
 
 # (preset, record index) -> (tmin_c, tmax_c, shortwave_mj_m2, precip_mm), captured
 # on main 3e85226 (generator identical to 6e7919e) before the monthly path
@@ -378,8 +282,10 @@ def test_monthly_normals_fidelity_across_years(key: str) -> None:
 
     The shipped preset, extremes as shipped (#579 AC5, D3): on the Sahel the
     AR(1) anomalies replace the injectors, which biased the means warm.
-    Seeds 42-141 pooled, since persistent anomalies need more seeds than iid
-    noise for the same sampling error; 1,096 days from 2024-01-01 cross
+    Seeds 42-341 pooled, since persistent anomalies need more seeds than iid
+    noise for the same sampling error (#587: De Bilt's SDs of 2.8-4.6 C with
+    lag-1 0.75 reach 0.53 C at 100 seeds, 0.26 C at 300; raising the seed
+    count is #579 AC5's remedy); 1,096 days from 2024-01-01 cross
     29 Feb 2024 and two 31 Dec -> 1 Jan seams (#531). Tolerances: 0.4 C for
     tmin and tmax, and max(3%, 0.3 MJ/m2) for shortwave, where the max(0, .)
     clip on the daily noise lifts a low-radiation month. #579 prototype,
@@ -388,7 +294,7 @@ def test_monthly_normals_fidelity_across_years(key: str) -> None:
     _load_climate_presets_cached.cache_clear()
     preset = load_climate_presets(_PRESETS_YAML).climates[key]
     sums: dict[tuple[int, int], list[float]] = defaultdict(lambda: [0.0] * 4)
-    for seed in range(42, 142):
+    for seed in range(42, 342):
         series = SyntheticWeatherGenerator(preset, seed=seed).generate(
             1096, date(2024, 1, 1)
         )
@@ -406,6 +312,32 @@ def test_monthly_normals_fidelity_across_years(key: str) -> None:
         assert abs(tmin / n - preset.monthly_mean_tmin_c[i]) <= 0.4, where
         assert abs(tmax / n - preset.monthly_mean_tmax_c[i]) <= 0.4, where
         assert abs(sw / n - ref_sw) <= max(0.03 * ref_sw, 0.3), where
+
+
+def test_netherlands_frost_nights_and_warm_days_match_de_bilt() -> None:
+    """#587 AC3: NL extremes emerge from the De Bilt AR(1) anomalies.
+
+    The shipped preset (no injectors), seeds 42-141, 1,096 days from
+    2024-01-01. KNMI De Bilt (etmgeg_260), 1991-2020: 53.1 frost nights
+    (Tmin < 0 C) and 27.8 days with Tmax > 25 C a year. Each is held to
+    +-15%. The #587 prototype gave 53.9 and 27.8; with the old iid SD of
+    1.5 C it gave 23.7 and 5.9.
+    """
+    _load_climate_presets_cached.cache_clear()
+    preset = load_climate_presets(_PRESETS_YAML).climates["netherlands_temperate"]
+    frost = warm = 0
+    seeds = range(42, 142)
+    for seed in seeds:
+        records = (
+            SyntheticWeatherGenerator(preset, seed=seed)
+            .generate(1096, date(2024, 1, 1))
+            .records
+        )
+        frost += sum(r.tmin_c < 0.0 for r in records)
+        warm += sum(r.tmax_c > 25.0 for r in records)
+    years = len(seeds) * 1096 / 365.25
+    assert abs(frost / years / 53.1 - 1.0) <= 0.15, frost / years
+    assert abs(warm / years / 27.8 - 1.0) <= 0.15, warm / years
 
 
 def test_kenya_coast_lowland_monthly_fidelity() -> None:

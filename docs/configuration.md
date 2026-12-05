@@ -293,7 +293,7 @@ synthesise a `weather.json` series. A file is
 | `rainfall_monthly_weights` | array[number] | relative weight | exactly 12 items, each ≥ 0 | *(none → uniform)* | Monthly rainfall distribution weights (Jan→Dec), legacy path only; ignored when the rain normals are present. |
 | `heatwave_probability` | number | probability | 0–1; must be 0 when the temperature anomaly fields are present | 0.0 | Daily probability of a heatwave onset. |
 | `frost_probability` | number | probability | 0–1; must be 0 when the temperature anomaly fields are present | 0.0 | Daily probability of a frost event. |
-| `heavy_rain_probability` | number | probability | 0–1 | 0.0 | Daily probability of a heavy-rain event. |
+| `heavy_rain_probability` | number | probability | 0–1; must be 0 when the rain normals are present | 0.0 | Daily probability of a heavy-rain event. On rain normals the fitted gamma tail supplies heavy days instead (#575 D4). |
 | `heatwave_intensity_c` | number | °C | ≥ 0 | 8.0 | Temperature anomaly added during a heatwave. |
 | `frost_intensity_c` | number | °C | guidance: −15–0 | −5.0 | Temperature applied during a frost event. |
 | `heavy_rain_intensity_mm` | number | mm | ≥ 0 | 40.0 | Rainfall added during a heavy-rain event. |
