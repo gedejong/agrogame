@@ -311,7 +311,7 @@ not from the anomaly model.
 - Weather now has a citable meaning per preset. A fidelity test holds every
   (year, month) mean to ±0.4 °C and ±max(3%, 0.3 MJ/m²) over three years
   crossing two year seams and 29 Feb, on the shipped presets over seeds
-  42-141 (g).
+  42-341 (g; 42-141 until #587).
 - The extremes injector was biased: it added heat on top of normals that
   already contain real heatwaves (about +0.75 to +1.48 °C on Sahel monthly
   Tav). (g) retires it on presets with anomaly statistics (#579); legacy

@@ -746,7 +746,8 @@ def test_grape_netherlands_low() -> None:
     # 150->100; measured seed=42 ~132 g/m²). The physical per-PAR basis trimmed
     # the marginal NL vine to ~132 g/m² (~1.3 t/ha); floor 100 aligns with the
     # literature 1 t/ha low end (Williams 1996) and brackets the honest output.
-    # Panel median @948173a: 124.8 g/m².
+    # Panel median @948173a: 124.8 g/m². Panel median @8ac1e6a (#587, De Bilt
+    # weather): 71.6 g/m².
     _median_in(
         "NL grape AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),
