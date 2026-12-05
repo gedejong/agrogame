@@ -138,8 +138,9 @@ def _check_rain_normals(p: ClimatePreset) -> None:
     The #575 AC2 loader checks, in order: (i) the two arrays come as a pair,
     (ii) 12 values each, (iii) wet days fit the month (February: 28),
     (iv) every wet day carries at least 1 mm (the WMO threshold behind the
-    counts), (v) ``annual_mean_precip_mm_day`` matches the array sum, and
-    (vi) 0 <= r < 1 and k > 0.
+    counts), (v) ``annual_mean_precip_mm_day`` matches the array sum,
+    (vi) 0 <= r < 1 and k > 0, and (vii) no heavy-rain injection on top of
+    the normals: their fitted gamma tail supplies heavy days (#575 D4, #587).
     """
     precip, wet = p.monthly_precip_mm, p.monthly_wet_days
     if bool(precip) != bool(wet):
@@ -168,6 +169,11 @@ def _check_rain_normals(p: ClimatePreset) -> None:
         raise ValueError(
             f"{p.name}: precip_amount_gamma_shape must be > 0, got "
             f"{p.precip_amount_gamma_shape}"
+        )
+    if precip and p.heavy_rain_probability != 0.0:
+        raise ValueError(
+            f"{p.name}: heavy_rain_probability must be 0.0 with rain normals, got "
+            f"{p.heavy_rain_probability}"
         )
 
 

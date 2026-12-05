@@ -12,18 +12,17 @@ a loaded run is the uninterrupted run. The full-graph walk (:func:`_walk`) is
 the guard that keeps it so: memory a new module holds outside the save shows
 up there as a differing leaf.
 
-Two weathers: (a) the shipped seeded generator, and (b) the same series with
-temperature and shortwave replaced from De Bilt monthly normals, under which
-the ET stage-2 clock mattered most (#560, #577).
+Two weathers: (a) ``legacy``, the seeded generator on the test-local legacy
+NL preset, and (b) ``de_bilt``, the shipped preset on KNMI De Bilt normals
+(#587; it replaces the hand-built De Bilt variant of #577, under which the ET
+stage-2 clock mattered most).
 """
 
 from __future__ import annotations
 
 import copy
-import dataclasses
 import json
 import math
-import random
 import types
 from collections import deque
 from datetime import date
@@ -48,6 +47,7 @@ from agrogame.soil.water.types import DailyDrivers
 from agrogame.weather.generator import SyntheticWeatherGenerator
 from agrogame.weather.presets import load_climate_presets
 from agrogame.weather.types import WeatherRecord
+from legacy_climate import LEGACY_NL
 
 _CLIMATE = "netherlands_temperate"
 _SOILS = (
@@ -66,44 +66,33 @@ _COMPARED = frozenset(
     "agg_state pore_state biopore_state gas_state microbes.state canopy.state "
     "phenology.state root_state plant_n_state".split()
 )
-# KNMI daily data, station 260 De Bilt (etmgeg_260): 1991-2020 monthly means
-# of TN and TX (deg C) and Q/100 (MJ m-2 d-1), as in the #560 refinement.
-# fmt: off
-_DE_BILT_TMIN = (
-    0.88, 0.73, 2.37, 4.52, 7.97, 10.83, 12.99, 12.51, 10.02, 7.09, 3.93, 1.55,
-)
-_DE_BILT_TMAX = (
-    6.13, 7.03, 10.49, 14.84, 18.34, 20.93, 23.08, 22.88, 19.47, 14.83, 9.92, 6.66,
-)
-_DE_BILT_SW = (
-    2.35, 4.58, 8.61, 14.14, 17.48, 18.37, 17.83, 15.14, 10.46, 6.06, 2.81, 1.74,
-)
-# fmt: on
 
 
 @cache
 def _weather(seed: int, year: int) -> tuple[WeatherRecord, ...]:
-    climate = load_climate_presets(Path("data/climate/presets.yaml")).climates[_CLIMATE]
-    gen = SyntheticWeatherGenerator(climate, seed=seed)
+    """Weather (a): the test-local legacy NL preset, not the shipped one.
+
+    D3 (Edwin, 2026-12-05): this variant's premises were written on the
+    legacy weather, under which grain fill starts before d=100; on the shipped
+    De Bilt preset it starts on day 118 (#587). Weather (b) runs the shipped
+    preset, so continuation is checked on both.
+    """
+    gen = SyntheticWeatherGenerator(LEGACY_NL, seed=seed)
     return tuple(gen.generate(SEASON, date(year, 4, 1)).records)
 
 
 @cache
 def _de_bilt_weather(seed: int, year: int) -> tuple[WeatherRecord, ...]:
-    """Weather (a) with temperature and shortwave from De Bilt normals (#577)."""
-    rng, out = random.Random(seed), []
-    for rec in _weather(seed, year):
-        m = rec.day.month - 1
-        tmin = _DE_BILT_TMIN[m] + rng.gauss(0.0, 1.5)
-        tmax = max(tmin + 1.0, _DE_BILT_TMAX[m] + rng.gauss(0.0, 1.5))
-        sw = max(0.0, _DE_BILT_SW[m] + rng.gauss(0.0, 1.5))
-        out.append(
-            dataclasses.replace(rec, tmin_c=tmin, tmax_c=tmax, shortwave_mj_m2=sw)
-        )
-    return tuple(out)
+    """Weather (b): the shipped preset, on KNMI De Bilt normals since #587."""
+    climate = load_climate_presets(Path("data/climate/presets.yaml")).climates[_CLIMATE]
+    gen = SyntheticWeatherGenerator(climate, seed=seed)
+    return tuple(gen.generate(SEASON, date(year, 4, 1)).records)
 
 
 WEATHERS = {"legacy": _weather, "de_bilt": _de_bilt_weather}
+# The first save day with grain fill started on patch 1 (ADR-019 (d) T3): on
+# De Bilt weather grain fill starts on day 118 (#587).
+_GRAIN_FILL_DAY = {"legacy": 100, "de_bilt": 130}
 
 
 def _new_manager(patches: tuple[tuple[str, str, float], ...] = _SOILS) -> FieldManager:
@@ -315,7 +304,7 @@ def runs(request: pytest.FixtureRequest) -> dict[str, Any]:
         _step(fm, done, day, weather=weather)
         done, saves[day] = day, _save(fm)
         out["graph_saved"][day] = [_walk(o) for o in _orchs(fm)]
-        if day in GUARD_DAYS:
+        if day in GUARD_DAYS or day == _GRAIN_FILL_DAY[weather]:
             out["originals"][day] = [_state_view(o) for o in _orchs(fm)]
     _step(fm, done, SEASON, weather=weather)
     out["reference"], out["saves"] = _end_values(fm), saves
@@ -383,8 +372,8 @@ def test_ac3_ac4_plant_n_and_grain_fill_restored_exactly(runs: dict) -> None:
             want = {k: v for k, v in want.items() if k.startswith(prefixes)}
             got = {k: v for k, v in _state_view(orch).items() if k in want}
             assert _mismatches(got, want) == []
-    if runs["weather"] == "legacy":  # under De Bilt grain fill starts after d=100
-        assert runs["originals"][100][1]["canopy.state.grain_fill_start_gdd"] > 0.0
+    milestone = runs["originals"][_GRAIN_FILL_DAY[runs["weather"]]][1]
+    assert milestone["canopy.state.grain_fill_start_gdd"] > 0.0
 
 
 @pytest.mark.parametrize("save_day", GUARD_DAYS)

@@ -2934,10 +2934,11 @@ def _anchor_exact(crop: str, climate: str, metric: str, value: Any) -> Check:
 def _anchor_checks() -> list[Check]:
     # Unfertilised loam, seed 42, with fallow-conditioned SOM and kinetic
     # sulfate sorption. These regression anchors are separate from science bands.
+    # NL anchors re-captured on KNMI De Bilt weather (#587, ADR-019 per-leg rule).
     return [
-        _anchor("maize", NL, "agb_g_m2", 1145.14, 3),
+        _anchor("maize", NL, "agb_g_m2", 897.002, 3),
         _anchor_exact("maize", NL, "final_stage", "GRAIN_FILL"),
-        _anchor("maize", NL, "et_actual_mm", 391.574, 3),
+        _anchor("maize", NL, "et_actual_mm", 344.949, 3),
         _anchor("maize", KENYA, "agb_g_m2", 1392.33, abs_tol=2.5),
         _anchor("maize", KENYA, "grain_g_m2", 584.89, 3),
         _anchor("maize", KENYA, "harvest_index", 0.422, 3),
@@ -2963,16 +2964,16 @@ def _anchor_checks() -> list[Check]:
         _anchor_exact("maize", SAHEL, "final_stage", "MATURITY"),
         _anchor("maize", SAHEL, "no3_leached_kg_ha", 0.256, abs_tol=0.7),
         _anchor("sorghum", SAHEL, "agb_g_m2", 863.862, 3),
-        _anchor("sorghum", NL, "agb_g_m2", 727.99, 3),
-        _anchor("spring_wheat", NL, "agb_g_m2", 337.254, 3),
+        _anchor("sorghum", NL, "agb_g_m2", 493.62, 3),
+        _anchor("spring_wheat", NL, "agb_g_m2", 319.092, 3),
         _anchor_exact("spring_wheat", NL, "final_stage", "MATURITY"),
         _anchor("spring_wheat", KENYA, "agb_g_m2", 989.294, 3, info=True),
-        _anchor("winter_wheat", NL, "agb_g_m2", 352.836, 3),
-        _anchor("winter_wheat", NL, "grain_g_m2", 194.06, 3),
+        _anchor("winter_wheat", NL, "agb_g_m2", 676.051, 3),
+        _anchor("winter_wheat", NL, "grain_g_m2", 371.828, 3),
         _anchor("winter_wheat", NL, "harvest_index", 0.55, abs_tol=0.005),
         _anchor_exact("winter_wheat", NL, "final_stage", "MATURITY"),
-        _anchor("winter_wheat", NL, "mineral_n_peak_kg_ha", 45.056, 3),
-        _anchor("winter_wheat", NL, "som_c_change_pct", -1.573, 3),
+        _anchor("winter_wheat", NL, "mineral_n_peak_kg_ha", 42.845, 3),
+        _anchor("winter_wheat", NL, "som_c_change_pct", -1.358, 3),
         _anchor("winter_wheat", SAHEL, "agb_g_m2", 202.883, 3),
         _anchor_exact("winter_wheat", SAHEL, "final_stage", "VEGETATIVE"),
         _anchor_exact("winter_wheat", KENYA, "final_stage", "VEGETATIVE"),
@@ -2980,7 +2981,7 @@ def _anchor_checks() -> list[Check]:
         _anchor_exact("rice", KENYA, "final_stage", "MATURITY"),
         _anchor("rice", SAHEL, "agb_g_m2", 205.097, 3),
         _anchor("grape", SAHEL, "agb_g_m2", 8.461, abs_tol=3),
-        _anchor("grape", NL, "agb_g_m2", 130.756, 3),
+        _anchor("grape", NL, "agb_g_m2", 85.014, 3),
     ]
 
 

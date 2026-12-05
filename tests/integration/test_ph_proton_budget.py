@@ -133,10 +133,37 @@ def seasons() -> dict[tuple[str, float, float], _Season]:
     return {run: _api_season(*run) for run in runs}
 
 
+def _loam_dph(seasons: dict[tuple[str, float, float], _Season]) -> list[float]:
+    """Layer-0 dpH on loam at 0, 100, 200 and 250 kg N/ha."""
+    return [seasons[("loam_temperate", n, 1.0)].dph for n in (0.0, 100.0, 200.0, 250.0)]
+
+
 def test_n_ordering(seasons: dict[tuple[str, float, float], _Season]) -> None:
-    """AC6(a): layer-0 dpH at 0 > 100 > 200 > 250 kg N, strictly."""
-    dph = [seasons[("loam_temperate", n, 1.0)].dph for n in (0.0, 100.0, 200.0, 250.0)]
-    assert dph[0] > dph[1] > dph[2] > dph[3], dph
+    """AC6(a): layer-0 dpH at 100 > 200 > 250 kg N, strictly.
+
+    The 0 > 100 kg N step is its own test below (#587 D4).
+    """
+    dph = _loam_dph(seasons)
+    assert dph[1] > dph[2] > dph[3], dph
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "#730 (https://github.com/gedejong/agrogame/issues/730): nitrification "
+        "counts moisture and temperature twice, so on De Bilt weather 8-12.5 kg "
+        "NH4-N is still unnitrified in layer 0 on day 150 and 100 kg N leaves "
+        "layer 0 less acid than 0 kg N at seeds 42, 46, 47 (#587 D4, Edwin "
+        "2026-12-05); #730's PR removes this marker"
+    ),
+)
+def test_n_ordering_zero_above_100_kg_n(
+    seasons: dict[tuple[str, float, float], _Season],
+) -> None:
+    """AC6(a): layer-0 dpH at 0 kg N > 100 kg N, strictly."""
+    dph = _loam_dph(seasons)
+    assert dph[0] > dph[1], dph
 
 
 def test_no_n_no_drift(seasons: dict[tuple[str, float, float], _Season]) -> None:

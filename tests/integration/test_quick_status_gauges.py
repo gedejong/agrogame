@@ -10,7 +10,8 @@ the Sahel drought case, which starts on 2024-11-01 (see its docstring).
 
 - Managed NL crops (urea 120 kg N/ha on day 1 and 80 on day 35, 30 mm of
   irrigation before any day the root-zone fraction is below 0.6) read healthy
-  on every standing day: no gauge warns on a crop that needs nothing.
+  on every standing day: no gauge warns on a crop that needs nothing. They
+  run on the test-local legacy NL weather (#587 D3; see ``_managed``).
 - Unmanaged Kenya maize is N- or S-limited and behind its potential by day 70;
   unmanaged Sahel maize on loam sown into the dry season is short of water by
   day 21 and far behind its potential by day 45: stressed crops do warn.
@@ -31,6 +32,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from agrogame.api.app import create_app  # noqa: E402
 from agrogame.api.state import games  # noqa: E402
+from agrogame.weather.generator import SyntheticWeatherGenerator  # noqa: E402
+from legacy_climate import LEGACY_NL  # noqa: E402
 
 SEEDS = range(42, 52)
 SEASON = 200
@@ -102,10 +105,34 @@ def _gauges(patch: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _use_legacy_nl_weather(gid: str, seed: int) -> None:
+    """Replace the game's season weather with the legacy NL series (#587 D3).
+
+    Generated as ``/step`` would (``seed + run_count``, the season length and
+    the game's start date), but from the test-local legacy NL preset, so the
+    series is the one main produced before the De Bilt move.
+    """
+    from agrogame.api.routes import _ensure_weather
+
+    session = games[gid]
+    _ensure_weather(session, seed)
+    gen = SyntheticWeatherGenerator(LEGACY_NL, seed=seed + session.run_count)
+    session.weather = gen.generate(session.season_days, session.current_date).records
+
+
 @cache
 def _managed(seed: int) -> dict[str, list[dict[str, Any]]]:
+    """Managed NL crops on the legacy NL weather, not the shipped preset.
+
+    D3 (Edwin, 2026-12-05): on the shipped De Bilt weather (#587) a 1 April
+    start meets real spring frost nights (53 a year), and the Growth gauge
+    rightly reads below 0.99 after them (10 of 30 seed-crop pairs in the
+    #587 refinement). "A crop that needs nothing" does not exist there, so
+    this premise keeps the legacy NL weather it was written on.
+    """
     games.clear()
     gid = _new_game(MANAGED, NL)
+    _use_legacy_nl_weather(gid, seed)
     days: dict[str, list[dict[str, Any]]] = {fid: [] for fid in MANAGED}
     rzf = dict.fromkeys(MANAGED, 1.0)
     for day in range(1, SEASON + 1):

@@ -726,6 +726,17 @@ def test_grape_sahel_minimal() -> None:
     _median_in("Sahel grape AGB (g/m²)", _per_seed(runs, lambda r: r.biomass), lt=200)
 
 
+@pytest.mark.xfail(
+    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "#728 (https://github.com/gedejong/agrogame/issues/728): on KNMI De "
+        "Bilt weather the NL grape AGB median is 71.6 g/m², below the cited "
+        "1 t/ha floor (below 100 at seeds 42, 43, 45-51) on 8ac1e6a (#587 D1, "
+        "Edwin 2026-12-05); #728's PR removes this marker"
+    ),
+)
 def test_grape_netherlands_low() -> None:
     """Grape is marginal in the Netherlands — low biomass."""
     runs = _panel(_run_scenario, "grape", "netherlands_temperate", date(2024, 4, 1))
@@ -735,7 +746,8 @@ def test_grape_netherlands_low() -> None:
     # 150->100; measured seed=42 ~132 g/m²). The physical per-PAR basis trimmed
     # the marginal NL vine to ~132 g/m² (~1.3 t/ha); floor 100 aligns with the
     # literature 1 t/ha low end (Williams 1996) and brackets the honest output.
-    # Panel median @948173a: 124.8 g/m².
+    # Panel median @948173a: 124.8 g/m². Panel median @8ac1e6a (#587, De Bilt
+    # weather): 71.6 g/m².
     _median_in(
         "NL grape AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),
@@ -2140,33 +2152,71 @@ def test_combined_stress_grain_loss_compounds_across_channels() -> None:
         return _per_seed(runs, lambda run: run["grain"])
 
     base = _grain(False, False)
-    window = _grain(True, False)
     fill = _grain(False, True)
     combined = _grain(True, True)
 
     def _loss(grain: dict[int, float]) -> dict[int, float]:
         return {s: 1.0 - grain[s] / base[s] for s in REALISM_PANEL}
 
-    combined_loss, window_loss, fill_loss = _loss(combined), _loss(window), _loss(fill)
+    combined_loss, fill_loss = _loss(combined), _loss(fill)
     # Both channels active cut grain by more than either channel alone (Tier 1).
-    _each_seed(
-        "grain (combined, window-only) (g/m²)",
-        {s: (combined[s], window[s]) for s in REALISM_PANEL},
-        lambda pair: pair[0] < pair[1],
-    )
+    # The window-only comparisons are their own test below (#587 D2).
     _each_seed(
         "grain (combined, fill-only) (g/m²)",
         {s: (combined[s], fill[s]) for s in REALISM_PANEL},
         lambda pair: pair[0] < pair[1],
     )
     _each_seed(
-        "grain loss (combined, window-only)",
-        {s: (combined_loss[s], window_loss[s]) for s in REALISM_PANEL},
-        lambda pair: pair[0] > pair[1],
-    )
-    _each_seed(
         "grain loss (combined, fill-only)",
         {s: (combined_loss[s], fill_loss[s]) for s in REALISM_PANEL},
+        lambda pair: pair[0] > pair[1],
+    )
+
+
+@pytest.mark.xfail(
+    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "#729 (https://github.com/gedejong/agrogame/issues/729): heat during "
+        "grain fill slows the fill but does not lower final kernel weight, so "
+        "on KNMI De Bilt weather combined and window-only stress give the same "
+        "grain at seed 44 on 8ac1e6a (#587 D2, Edwin 2026-12-05); #729's PR "
+        "removes this marker"
+    ),
+)
+def test_combined_stress_grain_loss_exceeds_window_only() -> None:
+    """Combined stress cuts grain by more than window-only stress (AC #321).
+
+    The window-only half of
+    ``test_combined_stress_grain_loss_compounds_across_channels``, isolated
+    under ADR-024 point 5 (#587 D2).
+    """
+
+    def _grain(stress_window: bool, stress_fill: bool) -> dict[int, float]:
+        runs = _panel(
+            _run_grain_stress_scenario,
+            stress_window=stress_window,
+            stress_fill=stress_fill,
+        )
+        return _per_seed(runs, lambda run: run["grain"])
+
+    base = _grain(False, False)
+    window = _grain(True, False)
+    combined = _grain(True, True)
+
+    def _loss(grain: dict[int, float]) -> dict[int, float]:
+        return {s: 1.0 - grain[s] / base[s] for s in REALISM_PANEL}
+
+    combined_loss, window_loss = _loss(combined), _loss(window)
+    _each_seed(
+        "grain (combined, window-only) (g/m²)",
+        {s: (combined[s], window[s]) for s in REALISM_PANEL},
+        lambda pair: pair[0] < pair[1],
+    )
+    _each_seed(
+        "grain loss (combined, window-only)",
+        {s: (combined_loss[s], window_loss[s]) for s in REALISM_PANEL},
         lambda pair: pair[0] > pair[1],
     )
 
