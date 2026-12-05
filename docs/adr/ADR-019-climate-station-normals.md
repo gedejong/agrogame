@@ -46,7 +46,7 @@ equal the array means within 0.05 (loader check).
 | preset | temperature | shortwave | leg |
 |---|---|---|---|
 | `sahel_arid` | DMN via WMO WWIS, Niamey (cityId 327), 1961-1990 | NASA POWER v2.10.1 `ALLSKY_SFC_SW_DWN`, 2001-2020, (13.48, 2.17) | #586 |
-| `netherlands_temperate` | KNMI De Bilt (260) daily TN/TX, 1991-2020 | same file, Q | #587 |
+| `netherlands_temperate` | KNMI De Bilt (260) daily TN/TX, 1991-2020 | same file, Q | #587, shipped |
 | `kenya_highlands` | KMD via WMO WWIS, Nyeri (cityId 2949), 1980-2018 (D2) | NASA POWER, (−0.437, 36.958) | #588 |
 
 **(b) The sinusoid stays only for presets without arrays.** Once all three legs
@@ -69,6 +69,35 @@ legacy weather. They stay, guarded by the realism suite; #580 refits them.
 | T1 | `test_step_response_includes_plant_n_nni` | `nni <= 12.0` | **declined**: stays 12.0; #578 lands before the NL leg | NL |
 | T2 | `test_forecast_vs_engine.py` (3 tests) | shipped NL weather | test-local legacy NL preset; assertions unchanged | NL |
 | T3 | `test_save_continuation.py` | `rel=0.02`; grain-fill milestone at day 100 | `rel=0.02` unchanged, NL leg held on #577; milestone moves to the first save day with grain fill. **Update 2026-11-18:** #577 closed by #585, so continuation is now exact (`==`) and already runs a De Bilt-normals variant. Only the milestone fixture remains for the NL leg | NL |
+
+**NL leg rulings** (#587; Edwin, 2026-12-05, on the composed state: normals,
+rain and anomalies together, seeds 42-51 per ADR-024). (f)'s N1-N4 previews
+move no bound:
+- **N1** holds at 1000: the April-sown winter wheat AGB median is 1342
+  (seeds 42-91: 1373). The uncited 900 is withdrawn.
+- **N2** holds at 1.5: max/min 1.498 (seeds 42-91: 1.472). #463 remains the
+  real fix.
+- **N3** holds at 350: NL maize seasonal ET median 355.3 (seeds 42-91: 361.1).
+- **N4** holds: `test_pause_dynamics.py` passes unchanged.
+
+Four assertions fail on De Bilt weather; none moves a bound:
+- **D1** `test_grape_netherlands_low`: the NL grape AGB median is 71.6 against
+  the cited floor of 100 (Williams 1996). The floor stays; the assertion is a
+  strict xfail under ADR-024 point 5, owned by issue 728.
+- **D2** `test_combined_stress_grain_loss_compounds_across_channels`: combined
+  and window-only stress give the same grain at seed 44. The two window-only
+  Tier-1 assertions are a strict xfail in their own test, owned by issue 729
+  (heat during grain fill should lower final kernel weight); the fill-only
+  assertions stay.
+- **D3** three engine tests whose premise needs the legacy climate (biopore
+  coupling's drainage premise, the Quick Status gauges on managed NL crops,
+  save continuation's `legacy` variant) run on the test-local legacy NL
+  preset, as T2 does. Save continuation also runs the shipped preset, with
+  T3's grain-fill milestone at d=130 (grain fill starts on day 118).
+- **D4** `test_ph_proton_budget.py::test_n_ordering`: the 0 > 100 kg N step
+  fails at seeds 42, 46 and 47, because nitrification counts moisture and
+  temperature twice and leaves 8-12.5 kg NH4-N unnitrified in layer 0. That
+  step is a strict xfail owned by issue 730; 100 > 200 > 250 stays strict.
 
 R4's rationale: on station normals a June sowing grows through the monsoon,
 where a fertilised crop is nutrient- rather than water-limited above about
@@ -142,7 +171,7 @@ synoptic sums).
 | preset | `monthly_precip_mm`, `monthly_wet_days` | r | k | r, k from | leg |
 |---|---|---|---|---|---|
 | `sahel_arid` | WMO 1991-2020 normals, Niamey Aero 61052 (NCEI accession 0253808): 554.2 mm, 40.1 days | 0.028 | 0.72 | GHCN-Daily NG000001052: k 1961-1990 June-September; r 1961-1981 May-September (below) | #575 |
-| `netherlands_temperate` | KNMI De Bilt `etmgeg_260` RH, 1991-2020: 855 mm, 132.0 days | 0.31 | 0.88 | same record | issue 587 |
+| `netherlands_temperate` | KNMI De Bilt `etmgeg_260` RH, 1991-2020: 854.7 mm, 131.97 days | 0.31 | 0.88 | same record, all months | #587, shipped |
 | `kenya_highlands` | totals KMD Nyeri via WWIS (2949), counts Nairobi WWIS (251) (#560 D5 a): 964 mm, 93 days | 0.30 | 0.68 | GHCN-Daily KE000063740 (JKIA), 1961-1990 | issue 588 |
 | `kenya_coast_lowland` | not yet fitted (legacy rain) | — | — | — | issue 707 |
 
@@ -237,6 +266,17 @@ same-day Tmax and Tmin (0.17-0.74). DSSAT SIMMETEO's
 max(5.8 − 0.09·Tmax, 0.5) (`SIMMIN`, `TXDSD`) falls within 0.61 °C of the
 Tmax SDs.
 
+`netherlands_temperate` (#587): KNMI De Bilt (station 260) daily TN and TX
+(`etmgeg_260`), 1991-2020, no missing values, accessed 2026-11-18 and
+2026-12-04; the same record as its normals and rain, with the same method.
+SD Tmax 3.27-4.61 °C, Tmin 2.78-4.54 °C; lag-1 0.75 and 0.69 (n = 10,957
+pairs); same-day correlation 0.39-0.87. SIMMETEO's regression falls within
+1.25 °C of the Tmax SDs (largest gap January). Over seeds 42-141 (1,096
+days) the generator gives 53.9 frost nights and 27.8 days above 25 °C a year
+(De Bilt 53.1 and 27.8), 9.1 nights below −5 °C (9.9) and 3.0 days above
+30 °C (4.8). The fidelity test needs seeds 42-341 on this preset: worst
+(year, month) error 0.53 °C at 100 seeds, 0.26 °C at 300.
+
 *Result* (shipped Sahel, seeds 42-141, 1,096 days). Monthly means: worst
 (year, month) error 0.24 °C, 0/36 cells beyond 0.4 °C (D3: the fidelity test
 runs 100 seeds, tolerances unchanged). Anomaly SDs within −1.3% to +2.5% of
@@ -262,8 +302,9 @@ not from the anomaly model.
   independent (0.03 °C), while Niamey's June-September wet days run
   1.15-1.55 °C cooler. Richardson's conditioning of the means on wet/dry
   state builds on this model and stays follow-up F-b.
-- Only `sahel_arid` carries values. NL and Kenya highlands take theirs with
-  their legs (#587, #588); `kenya_coast_lowland` has no daily statistics yet.
+- `sahel_arid` and `netherlands_temperate` (#587) carry values. Kenya
+  highlands takes its with its leg (#588); `kenya_coast_lowland` has no daily
+  statistics yet.
 
 ## Consequences
 
