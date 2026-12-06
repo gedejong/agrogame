@@ -569,8 +569,8 @@ class NitrogenCycle(RuntimeMemory):
         # Base rate: Stanford & Smith 1972 (SSSAJ 36:465-472). Q10 of 2:
         # Stanford, Frere & Schwaninger 1973, Soil Sci. 115:321-323,
         # doi:10.1097/00010694-197304000-00009 (title and DOI confirmed; the
-        # abstract is not public and I have not read what it reports, so the
-        # factor is unverified, #730). Linear in water content up to the
+        # abstract is not public, so the factor is not verified against the
+        # paper, #730). Linear in water content up to the
         # optimum: Stanford & Epstein 1974, SSSAJ 38:103-107,
         # doi:10.2136/sssaj1974.03615995003800010032x ("Y = X"). No microbial
         # activity index (ADR-025 clause 2).
