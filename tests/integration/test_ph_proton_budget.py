@@ -147,17 +147,6 @@ def test_n_ordering(seasons: dict[tuple[str, float, float], _Season]) -> None:
     assert dph[1] > dph[2] > dph[3], dph
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "#730 (https://github.com/gedejong/agrogame/issues/730): nitrification "
-        "counts moisture and temperature twice, so on De Bilt weather 8-12.5 kg "
-        "NH4-N is still unnitrified in layer 0 on day 150 and 100 kg N leaves "
-        "layer 0 less acid than 0 kg N at seeds 42, 46, 47 (#587 D4, Edwin "
-        "2026-12-05); #730's PR removes this marker"
-    ),
-)
 def test_n_ordering_zero_above_100_kg_n(
     seasons: dict[tuple[str, float, float], _Season],
 ) -> None:
