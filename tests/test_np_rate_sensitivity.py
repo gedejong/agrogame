@@ -17,6 +17,7 @@ Observed responses (loam, single daily step, defaults):
 from __future__ import annotations
 
 import dataclasses
+import math
 from itertools import pairwise
 from typing import Any, cast
 
@@ -111,7 +112,8 @@ def test_mineralization_sensitivity() -> None:
 
 
 def test_nitrification_sensitivity() -> None:
-    base = NitrogenRateParams().nitrification_base_rate
+    # TFACTOR x k through ln(A) + ln(k) (#730).
+    base = NitrogenRateParams().nitrification_tfactor_ln_a
     responses: list[float] = []
     for k in RATE_DELTAS:
         prof = _profile()
@@ -119,7 +121,7 @@ def test_nitrification_sensitivity() -> None:
             EventBus(),
             SoilNitrogenState(prof),
             profile=cast(Any, prof),
-            params=_n_params(nitrification_base_rate=base * k),
+            params=_n_params(nitrification_tfactor_ln_a=base + math.log(k)),
         )
         # Low temperature keeps the realized rate below the daily cap so the
         # sensitivity is not masked by clamping.

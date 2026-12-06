@@ -49,33 +49,36 @@ _EXACT = 1e-12
 # Every rate either completes in one day (first-order fraction capped at 1)
 # or is switched off, so each path below moves exactly 1 kmol N.
 _OFF = NitrogenRateParams(
-    nitrification_base_rate=0.0,
+    nitrification_ph_slope=0.0,  # PHFACT = 0: no nitrification
+    nitrification_ph_intercept=0.0,
     denitrification_base_rate=0.0,
     volatilization_base_rate=0.0,
     volatilization_max_rate=0.0,
 )
 _NITRIFY = NitrogenRateParams(
-    nitrification_base_rate=100.0,
-    nitrification_max_rate=1.0,
+    nitrification_tfactor_ln_a=100.0,  # TFACTOR >> 1: NFAC clamps at 1
     denitrification_base_rate=0.0,
     volatilization_base_rate=0.0,
     volatilization_max_rate=0.0,
 )
 _DENITRIFY = NitrogenRateParams(
-    nitrification_base_rate=0.0,
+    nitrification_ph_slope=0.0,  # PHFACT = 0: no nitrification
+    nitrification_ph_intercept=0.0,
     denitrification_base_rate=100.0,
     volatilization_base_rate=0.0,
     volatilization_max_rate=0.0,
 )
 _VOLATILIZE = NitrogenRateParams(
-    nitrification_base_rate=0.0,
+    nitrification_ph_slope=0.0,  # PHFACT = 0: no nitrification
+    nitrification_ph_intercept=0.0,
     denitrification_base_rate=0.0,
     volatilization_base_rate=100.0,
     volatilization_max_rate=1.0,
 )
 _MINERALIZE = NitrogenRateParams(
     mineralization_base_rate=100.0,
-    nitrification_base_rate=0.0,
+    nitrification_ph_slope=0.0,  # PHFACT = 0: no nitrification
+    nitrification_ph_intercept=0.0,
     denitrification_base_rate=0.0,
     volatilization_base_rate=0.0,
     volatilization_max_rate=0.0,

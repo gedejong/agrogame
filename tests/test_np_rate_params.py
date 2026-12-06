@@ -83,8 +83,11 @@ def _saturate(water: SoilWaterState, profile: SoilProfile) -> None:
 def test_nitrogen_defaults_match_historical_constants() -> None:
     p = NitrogenRateParams()
     assert p.mineralization_base_rate == 0.001
-    assert p.nitrification_base_rate == 0.15
-    assert p.nitrification_max_rate == 0.20
+    # DSSAT-CSM SOILNI.for:622 and :637 (#730).
+    assert p.nitrification_tfactor_e_over_r_k == 6572.0
+    assert p.nitrification_tfactor_ln_a == 21.4
+    assert p.nitrification_ph_slope == 0.33
+    assert p.nitrification_ph_intercept == -1.36
     assert p.denitrification_base_rate == 0.02
     assert p.volatilization_base_rate == 0.05
     assert p.volatilization_max_rate == 0.10

@@ -399,12 +399,12 @@ def test_nitrogen_cycle_aerobic_override_supersedes_wfps() -> None:
     cycle = NitrogenCycle(bus, state, profile=profile)
 
     # First: no override → uses WFPS proxy
-    aer, ana, nit_aer, ph, mnit = cycle._environment_factors(0, 7.0)
+    aer, ana, ph, wf2 = cycle._environment_factors(0, 7.0)
     wfps_based_anaerobic = ana
 
     # Now: override aerobic=0.2 (mostly anaerobic)
     cycle.set_aerobic_fraction_override([0.2] * n)
-    aer, ana_override, nit_aer2, ph2, mnit2 = cycle._environment_factors(0, 7.0)
+    aer, ana_override, ph2, wf2_2 = cycle._environment_factors(0, 7.0)
     assert (
         abs(ana_override - 0.8) < 1e-9
     ), f"Anaerobic should equal 1 - override aerobic: {ana_override}"
@@ -414,7 +414,7 @@ def test_nitrogen_cycle_aerobic_override_supersedes_wfps() -> None:
 
     # Reset clears override
     cycle.set_aerobic_fraction_override(None)
-    _, ana_reset, _, _, _ = cycle._environment_factors(0, 7.0)
+    _, ana_reset, _, _ = cycle._environment_factors(0, 7.0)
     assert ana_reset == pytest.approx(wfps_based_anaerobic)
 
 
