@@ -304,8 +304,9 @@ S mineralisation.
   pp. 61-101.
 - Goulding 2016, *Soil Use Manage.* 32:390-399.
 - Rousk, Brookes & Bååth 2009, *Appl. Environ. Microbiol.* 75:1589-1596.
-- DSSAT-CSM `develop`, `Soil/Inorganic_N/SOILNI.for` (nitrification);
-  Gilmour 1984, *SSSAJ* 48:1262-1266, per its source comment.
+- DSSAT-CSM `develop`, `Soil/Inorganic_N/SOILNI.for` (nitrification; its
+  source comment says "based on Gilmour", with no year); Gilmour 1984,
+  *SSSAJ* 48:1262-1266, whose abstract reports the same three responses.
 - Kyveryga, Blackmer, Ellsworth & Isla 2004, *SSSAJ* 68:545-551.
 - Curtin & Rostad 1997, *Can. J. Soil Sci.* 77:621-626; Aitken & Moody 1994,
   *Aust. J. Soil Res.* 32:975-984 (buffer capacity).

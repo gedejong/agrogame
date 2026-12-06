@@ -42,7 +42,8 @@ class NitrogenRateParams:
             ``TFACTOR = exp(-6572 / (T + 273.0) + 21.4)``, the daily fraction
             of NH4+ nitrified at optimal water and pH (DSSAT-CSM ``develop``
             ``Soil/Inorganic_N/SOILNI.for:621-622``, "Nitrification based on
-            Gilmour"; Gilmour 1984, SSSAJ 48:1262-1266, reports an Arrhenius
+            Gilmour", no year given; Gilmour 1984, SSSAJ 48:1262-1266,
+            doi:10.2136/sssaj1984.03615995004800060012x, reports an Arrhenius
             rate constant over 16-28 degC).
         nitrification_tfactor_ln_a: Natural log of the pre-exponential factor
             of the same Arrhenius line (``SOILNI.for:622``).
