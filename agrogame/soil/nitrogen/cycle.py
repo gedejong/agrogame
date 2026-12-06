@@ -4,7 +4,7 @@ Implements daily nitrogen transformations and leaching in line with
 AGRO-17 acceptance criteria:
 - Track NO3⁻ and NH4⁺ pools per layer
 - Temperature-dependent mineralization (organic N → NH4⁺)
-- Nitrification (NH4⁺ → NO3⁻) with moisture and pH effects
+- Nitrification (NH4⁺ → NO3⁻), DSSAT-CSM ``SOILNI`` (#730, ADR-025)
 - Plant uptake allocated by demand and root distribution
 - Water-event-driven nitrate leaching during cascade
 - Denitrification under anaerobic (near-saturated) conditions
@@ -15,6 +15,7 @@ AGRO-17 acceptance criteria:
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from agrogame.events import EventBus
@@ -125,7 +126,10 @@ class NitrogenCycle(RuntimeMemory):
         event_bus.subscribe(TranspirationByLayer, self._on_transpiration_by_layer)
         # Shared per-layer environmental cache (#322): pH, root fractions,
         # microbe activity and fungal fraction + their handlers. Nitrogen
-        # normalises incoming root fractions and defaults pH to 7.0.
+        # normalises incoming root fractions and defaults pH to 7.0. Since
+        # #730 no N process reads the cached microbe activity or fungal
+        # fraction (ADR-025 clause 2); the subscription stays until the
+        # ADR-025 P/S issue removes their last readers in P and S.
         self._env = EnvironmentalCache(
             event_bus,
             self._n_layers,
@@ -328,7 +332,8 @@ class NitrogenCycle(RuntimeMemory):
         """Process daily N transformations and return diagnostics.
 
         Args:
-            temperature_c: Daily mean soil temperature (°C).
+            temperature_c: Daily mean temperature (°C); the orchestrator
+                passes air temperature as the soil-temperature proxy (#462).
             plant_demand_kg_ha: Whole-profile plant N demand (kg/ha).
             root_fractions: Fractions by layer that sum to 1.0; if None, even split.
             ph_by_layer: Optional soil pH per layer; defaults to neutral (7.0).
@@ -343,6 +348,15 @@ class NitrogenCycle(RuntimeMemory):
             ph_by_layer = self._env.ph_by_layer
 
         temp_factor = 2.0 ** ((temperature_c - 20.0) / 10.0)
+        # Nitrification temperature factor, DSSAT-CSM SOILNI.for:621-622
+        # ("Nitrification based on Gilmour"): TFACTOR = exp(-6572/TK + 21.4)
+        # with TK = T + 273.0. DSSAT uses layer soil temperature; here T is
+        # the daily mean air temperature for every layer (#462).
+        p = self._params
+        nitrif_tfactor = math.exp(
+            -p.nitrification_tfactor_e_over_r_k / (temperature_c + 273.0)
+            + p.nitrification_tfactor_ln_a
+        )
 
         # Reset daily SOM mineralization accumulator
         self._som_mineralized_n = [0.0] * self._n_layers
@@ -354,17 +368,11 @@ class NitrogenCycle(RuntimeMemory):
         denitrified = 0.0
 
         for i in range(self._n_layers):
-            (
-                moisture_factor,
-                anaerobic_factor,
-                nitrif_aeration,
-                ph_factor,
-                moisture_nitrif,
-            ) = self._environment_factors(i, ph_by_layer[i])
-            mineralized += self._mineralize_layer(i, temp_factor, moisture_factor)
-            nitrified += self._nitrify_layer(
-                i, temp_factor, moisture_nitrif, nitrif_aeration, ph_factor
+            moisture_factor, anaerobic_factor, ph_factor, wf2 = (
+                self._environment_factors(i, ph_by_layer[i])
             )
+            mineralized += self._mineralize_layer(i, temp_factor, moisture_factor)
+            nitrified += self._nitrify_layer(i, nitrif_tfactor, wf2, ph_factor)
             eh = eh_by_layer[i] if eh_by_layer and i < len(eh_by_layer) else 200.0
             denitrified += self._denitrify_layer(i, temp_factor, anaerobic_factor, eh)
 
@@ -449,14 +457,41 @@ class NitrogenCycle(RuntimeMemory):
         theta = self._water_state.theta[idx]
         return theta, layer.field_capacity, layer.saturation
 
+    def _nitrification_ph_factor(self, ph: float) -> float:
+        """Nitrifier pH factor in [0, 1]; non-finite pH raises (#558).
+
+        DSSAT-CSM ``SOILNI.for:637``: ``PHFACT = AMIN1(1.0, 0.33*PH(L) -
+        1.36)``, floored at 0 through ``NFAC = AMAX1(0.0, ...)`` (line 652;
+        equivalent here, the factors being a product). Gilmour 1984 (SSSAJ
+        48:1262-1266) reports nitrification rising linearly with pH over
+        4.9-7.2. Field evidence that nitrification stays pH-sensitive above
+        pH 6: Kyveryga, Blackmer, Ellsworth & Isla 2004, SSSAJ 68:545-551,
+        doi:10.2136/sssaj2004.5450 (by mid-April ~89 % of fall-applied NH3
+        nitrified above pH 7.5, ~39 % below pH 6.0).
+        """
+        if not math.isfinite(ph):
+            raise ValueError(f"soil pH must be finite, got {ph!r}")
+        p = self._params
+        line = p.nitrification_ph_slope * ph + p.nitrification_ph_intercept
+        return max(0.0, min(1.0, line))
+
     @staticmethod
-    def _ph_factor(ph: float) -> float:
-        # Triangle with peak at 7.0, zero at 4.0 and 9.0
-        if ph <= 4.0 or ph >= 9.0:
-            return 0.0
-        if ph <= 7.0:
-            return (ph - 4.0) / 3.0
-        return (9.0 - ph) / 2.0
+    def _nitrification_water_factor(theta: float, fc: float, sat: float) -> float:
+        """DSSAT-CSM ``SOILNI.for:624-635`` water factor ``WF2`` in [0, 1].
+
+        WFPS = theta / sat. Above field capacity ``-2.5 WFPS + 2.55`` (the wet
+        limb: 0.05 at saturation); at or below it 1 above WFPS 0.4, else
+        ``3.15 WFPS - 0.1``. Gilmour 1984 reports a linear decline in rate
+        below the optimum water content.
+        """
+        wfps = theta / sat if sat > 0.0 else 0.0
+        if theta > fc:
+            wf2 = -2.5 * wfps + 2.55
+        elif wfps > 0.4:
+            wf2 = 1.0
+        else:
+            wf2 = 3.15 * wfps - 0.1
+        return max(0.0, min(1.0, wf2))
 
     def _total_n(self) -> float:
         """Return total N (organic + NH4 + NO3) across all layers (kg/ha)."""
@@ -494,17 +529,17 @@ class NitrogenCycle(RuntimeMemory):
     # --- Internal decomposition helpers --------------------------------
     def _environment_factors(
         self, idx: int, ph: float
-    ) -> tuple[float, float, float, float, float]:
-        """Return environment factors for N processes.
+    ) -> tuple[float, float, float, float]:
+        """Return a layer's environment factors for the N processes.
 
-        Nitrification uses a steeper drought response (quadratic) than
-        mineralization (linear). Nitrifiers are more sensitive to low water
-        potential (Stark & Firestone 1995, Soil Sci. Soc. Am. J.).
+        Returns ``(moisture_factor, anaerobic_fraction, nitrification pH
+        factor, nitrification water factor WF2)``. The anaerobic fraction
+        feeds denitrification only; nitrification's wet-side response is
+        WF2's wet limb (DSSAT-CSM ``SOILNI`` has no separate aeration term).
         """
         theta, fc, sat = self._get_layer_theta_fc_sat(idx)
         moisture_factor = min(1.0, theta / fc) if fc > 0 else 1.0
-        # Nitrification: quadratic drought response — drops faster at low theta
-        moisture_nitrif = min(1.0, (theta / fc) ** 2) if fc > 0 else 1.0
+        wf2 = self._nitrification_water_factor(theta, fc, sat)
         # Anaerobic fraction: either O2-derived override (#217) or the
         # WFPS proxy. Override wins when present and in range.
         if self._aerobic_fraction_override is not None and idx < len(
@@ -516,9 +551,8 @@ class NitrogenCycle(RuntimeMemory):
             anaerobic = 0.0
             if theta > fc and sat > fc:
                 anaerobic = min(1.0, (theta - fc) / max(1e-6, (sat - fc)))
-        nitrif_aeration = max(0.0, 1.0 - anaerobic)
-        ph_factor = self._ph_factor(ph)
-        return moisture_factor, anaerobic, nitrif_aeration, ph_factor, moisture_nitrif
+        ph_factor = self._nitrification_ph_factor(ph)
+        return moisture_factor, anaerobic, ph_factor, wf2
 
     def _mineralize_layer(
         self, idx: int, temp_factor: float, moisture_factor: float
@@ -532,14 +566,15 @@ class NitrogenCycle(RuntimeMemory):
         org = self.state.organic_n[idx]
         if org <= 0.0:
             return 0.0
-        # Microbial activity scales mineralization (dampening only)
-        activity = self._env.microbe_activity_by_layer[idx]
-        rate = (
-            self._params.mineralization_base_rate
-            * temp_factor
-            * moisture_factor
-            * activity
-        )
+        # Base rate: Stanford & Smith 1972 (SSSAJ 36:465-472). Q10 of 2:
+        # Stanford, Frere & Schwaninger 1973, Soil Sci. 115:321-323,
+        # doi:10.1097/00010694-197304000-00009 (title and DOI confirmed; the
+        # abstract is not public and I have not read what it reports, so the
+        # factor is unverified, #730). Linear in water content up to the
+        # optimum: Stanford & Epstein 1974, SSSAJ 38:103-107,
+        # doi:10.2136/sssaj1974.03615995003800010032x ("Y = X"). No microbial
+        # activity index (ADR-025 clause 2).
+        rate = self._params.mineralization_base_rate * temp_factor * moisture_factor
         delta = min(org, rate * org)
         if delta <= 0.0:
             return 0.0
@@ -553,32 +588,25 @@ class NitrogenCycle(RuntimeMemory):
         return delta
 
     def _nitrify_layer(
-        self,
-        idx: int,
-        temp_factor: float,
-        moisture_factor: float,
-        nitrif_aeration: float,
-        ph_factor: float,
+        self, idx: int, tfactor: float, wf2: float, ph_factor: float
     ) -> float:
+        """Nitrify a layer's NH4 for one day (kg N/ha), DSSAT-CSM ``SOILNI``.
+
+        ``NFAC = max(0, min(1, TFACTOR x WF2 x PHFACT))`` is the day's
+        nitrified fraction of NH4 (``SOILNI.for:652, 660``), capped at the
+        pool with no residual (``XMIN = 0.0``, lines 677-679). Each condition
+        enters once (ADR-025): no microbial activity index, no fungal weight
+        and no aeration term. Not ported: the flood branch (lines 640-644)
+        and bund lag ``TLAG`` (646-651), as the model has no floodwater or
+        bund state; the nitrification-inhibitor branch (654-658), as there is
+        no inhibitor product; the ``NSWITCH == 5`` switch (662-663); and the
+        nitrifier N2O/NO split (#619). T is the air-temperature proxy (#462).
+        """
         nh4 = self.state.nh4[idx]
         if nh4 <= 0.0:
             return 0.0
-        # Microbial coupling: dampen by activity and by fungal dominance
-        # (bacteria are primary nitrifiers)
-        activity = self._env.microbe_activity_by_layer[idx]
-        bact_share = 1.0 - self._env.fungal_fraction_by_layer[idx]
-        fb_weight = 0.7 + 0.3 * bact_share  # 0.7..1.0
-        rate = (
-            self._params.nitrification_base_rate
-            * temp_factor
-            * moisture_factor
-            * nitrif_aeration
-            * ph_factor
-            * activity
-            * fb_weight
-        )
-        rate = max(0.0, min(self._params.nitrification_max_rate, rate))
-        dn = min(nh4, rate * nh4)
+        nfac = max(0.0, min(1.0, tfactor * wf2 * ph_factor))
+        dn = min(nh4, nfac * nh4)
         if dn <= 0.0:
             return 0.0
         self._remove_nh4(idx, dn)
