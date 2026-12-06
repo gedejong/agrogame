@@ -213,11 +213,13 @@ S mineralisation.
 
 ## Consequences
 
-- **pH follows management.** At 0 kg N layer-0 pH holds within 0.001 over a
-  season. At 200 kg N on loam it falls about 0.036 per 150-day season, at
-  0.47 mol H+ per mol urea-N in layer 0. That is the efficient low end of
-  Goulding 2016 (*Soil Use Manage.* 32:390-399): 0.56-1.1 mol H+ per mol N
-  over a year, including product removal.
+- **pH follows management.** Measured after #730 (loam maize NL, urea split
+  40/30/30, 150-day season, seeds 42-51, medians): at 0 kg N layer-0 pH holds
+  within 0.003 over a season (-0.002 to +0.003). At 200 kg N on loam it falls
+  about 0.055 per season (0.045 to 0.059), at 0.65 mol H+ per mol urea-N in
+  layer 0 (0.54-0.70). That is inside Goulding 2016 (*Soil Use Manage.*
+  32:390-399): 0.56-1.1 mol H+ per mol N over a year, including product
+  removal.
 - **Buffering matters.** Clay drifts least and sand most. Rain x2 acidifies
   more, because less nitrate is taken up.
 - **Five continuous years** (#492 PR evidence, every catalog scenario, seeds
