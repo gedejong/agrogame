@@ -5,7 +5,7 @@ This module simulates microbial biomass dynamics with environmental controls and
 - Events: `MicrobialGrowthOccurred`, `MicrobialMortalityOccurred`, `EnzymeProduced`, `EnzymeGroupTotalsComputed`, `MicrobialActivityComputed`, `MicrobialFBUpdated`, `SubstrateReleased`, `RhizospherePrimingOccurred`.
 - Core: `MicrobialBiomassModule` integrates temperature, WFPS, and pH response modifiers via `EnvironmentalResponses` and computes growth/turnover per soil layer each day.
 - Kinetics: Monod substrate limitation is applied to growth, with an enzyme production cost fraction. A rhizosphere priming multiplier scales activity transiently.
-- Coupling: Nitrogen/Phosphorus cycles subscribe to `MicrobialActivityComputed` and `MicrobialFBUpdated` to modulate mineralization and nitrification/uptake.
+- Coupling: the nitrogen, phosphorus and sulfur cycles subscribe to `MicrobialActivityComputed` and `MicrobialFBUpdated`. Since #730 no nitrogen process reads them: nitrification takes DSSAT-CSM `SOILNI`'s own factors (ADR-025). P mineralisation and uptake and S mineralisation still read the activity index and F:B until the ADR-025 P/S issue moves them onto the SOM flux.
 - Orchestration: `MicrobesRuntime` runs on the `nutrients` phase of the daily calendar and aggregates enzyme totals by group.
 
 #### Visualizations
