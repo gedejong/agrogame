@@ -60,6 +60,7 @@ Key design choices are recorded in `docs/adr/`:
 - [ADR-022](docs/adr/ADR-022-diorama-presentation.md) — Diorama presentation: simulated soil on the slab's cut faces (true scale, decorative extension below), pit cutaway retired, realistic downloaded CC0 assets, surroundings with relief, 3 ms GPU budget
 - [ADR-023](docs/adr/ADR-023-root-zone-water-uptake.md) — Root water uptake from FAO-56 root-zone water stress (Eq. 82-84, Table 22 p adjusted for ETc) with compensatory extraction between rooted layers; no roots, no transpiration
 - [ADR-024](docs/adr/ADR-024-realism-seed-panel.md) — Realism assertions are judged on a fixed seed panel (42-51): invariants at every seed, magnitudes on the panel median; strict issue-linked xfails only
+- [ADR-025](docs/adr/ADR-025-environmental-response-factor-ownership.md) — Ownership of environmental response factors (Accepted): each process rate takes its factors from its own cited model, each condition once; the microbial activity index multiplies no other process rate
 
 Read relevant ADRs before working on related code. Propose a new ADR for significant architectural changes.
 

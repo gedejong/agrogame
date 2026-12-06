@@ -70,6 +70,7 @@ nav:
       - Diorama Presentation: adr/ADR-022-diorama-presentation.md
       - Root-zone Water Uptake: adr/ADR-023-root-zone-water-uptake.md
       - Realism Seed Panel: adr/ADR-024-realism-seed-panel.md
+      - Environmental Response Factor Ownership: adr/ADR-025-environmental-response-factor-ownership.md
   - Validation: validation.md
   - Research: research-correctness.md
   - Configuration: configuration.md
