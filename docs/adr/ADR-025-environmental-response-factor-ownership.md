@@ -90,7 +90,10 @@ replacing the two issues of option 2.
 
 **Option 2, drop the index first.** Two smaller issues: P and S mineralisation
 drop the index and keep their own factors; clause 3 waits. Measured with the
-index set to 1.0 in P and S mineralisation only, nothing else patched (M):
+index set to 1.0 in P and S mineralisation only, nothing else patched (M).
+In the audit's words, these variants "measure the index's weight in those two
+rates; they are not proposed fixes". For P in particular they are not the cost
+of the P issue, which also has to change the fixed 18 °C (below).
 
 - Season flux: ×1.6-3.3 on loam, ×3.3-6.6 on sand.
 - Grain, N-replete autumn-sown winter wheat (NL, from 2023-10-15, 280 days,
@@ -105,8 +108,8 @@ index set to 1.0 in P and S mineralisation only, nothing else patched (M):
 - P differs from S: dropping the index alone leaves P mineralisation with no
   temperature response, because its own Q10 runs at a fixed 18 °C (C). The P
   issue has to fix that as well.
-- Both keep their own moisture factor `max(0.3, min(1, θ/FC))`, which the audit
-  marks uncited (C).
+- Both keep their own moisture factor `max(0.3, min(1, θ/FC))`. The audit marks
+  P's as uncited; its S row names no source for it (C).
 
 Not measured under either option: later seasons, where an available-P stock
 about twice as large would matter (end-of-year available P, NL, 0 N:
@@ -131,22 +134,23 @@ about twice as large would matter (end-of-year available P, NL, 0 N:
   and its runtime-memory list are no longer needed. PR #621 keeps the DSSAT
   `PHFACT`. It is reworked once, against this ADR.
 - **P and S** change as the open point decides.
-- **The one-day lag** of the index no longer reaches nitrification, P or S.
 - **The microbial module** keeps the index for growth, mortality and the #628
   readout. Its uncited shapes (#69) then reach only the microbial pool, which is
   uncoupled from soil N and C (#614). Root fraction entering microbial growth
   three times folds into #614.
-- **SOM does not change,** so the ADR-015 steady state is untouched by the rule.
-- **Smaller flags under clause 1,** each a follow-up issue: denitrification's
-  clay multiplier duplicates the aeration the O2 model computes (latent while
-  #619 stands; a criterion of #619); P availability responds to pH in fixation
+- **SOM** already takes each factor once and does not read the index. Its Q10,
+  labelled "RothC", is not RothC's temperature function; that citation fix is a
+  separate follow-up (the audit's child 8).
+- **Smaller flags under clause 1:** denitrification's clay multiplier
+  duplicates the aeration the O2 model computes (latent while #619 stands; to
+  become a criterion of #619); P availability responds to pH in fixation
   and again at uptake (S likewise below pH 5.5); drought senescence scales by
   rooting depth on top of a Ta/Tp that already integrates root-zone TAW (small).
-  N self-mineralisation (off in play) drops the index too.
-- **Gaps stay gaps (clause 4).** SOM has no pH factor (DSSAT CERES has `PHMIN`
-  on humus), grain fill has no temperature factor and the root front has no soil
-  water or temperature factor. Each needs its own cited issue; the index does
-  not fill them.
+  N self-mineralisation (off in play) drops the index too. Apart from the #619
+  criterion, each is a follow-up issue.
+- **Gaps.** SOM has no pH factor (DSSAT CERES has `PHMIN` on humus), grain fill
+  has no temperature factor and the root front has no soil water or temperature
+  factor. The index does not fill them; each needs its own issue.
 - **Realism values move.** Re-anchoring each one is Edwin's decision under
   ADR-024. The autumn winter-wheat scenarios (2023-10-15 starts in
   `tests/integration/test_realism.py`) are the audit's candidates. The audit did
@@ -179,7 +183,7 @@ about twice as large would matter (end-of-year available P, NL, 0 N:
 
 - Epic #733 and its audit (comment 7457843911, on `0a959f5b`); issue 736.
 - Issues 558, 730, 386, 614, 619, 628, 69; PR #621.
-- ADR-010 (phase ordering), ADR-015 (SOM steady state), ADR-024 (seed panel).
+- ADR-015 (SOM steady state), ADR-024 (seed panel).
 - DSSAT-CSM `develop`: `SOILNI.for`, `DECRAT_C.for`, `SOMDEC_C.for`,
   `SoilOrg.for`, `Denit_Ceres.for`, `SoilPi.for`.
 - ApsimX `master`: `CERESNitrificationModel.cs`,
