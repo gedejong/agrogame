@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed (issue 736). Edwin accepts or amends it in review. No fix under epic
-#733 starts before that. Clause 3 of the decision has an open point, set out
-below with both options, which Edwin decides.
+Accepted (Edwin, 2026-12-06; issue 736). Edwin accepted the rule and ruled on
+the clause 3 open point: option 1, organic P and S mineralisation move onto the
+SOM decomposition flux by C:P and C:S now, in one issue. Both options and their
+evidence stay below as the record of what was considered.
 
 ## Context
 
@@ -77,18 +78,27 @@ without a prefix are under `agrogame/soil/`.
 4. A condition the cited model omits stays omitted until an issue cites it. The
    index never fills the gap.
 
-### Open point for Edwin: when clause 3 applies to P and S
+### Ruling on clause 3: P and S move onto the SOM flux now
 
-**Option 1, the SOM flux now.** One issue moves organic P and S mineralisation
-onto the SOM decomposition flux by C:P and C:S (the audit's "2+3 alt." child),
-replacing the two issues of option 2.
+Edwin chose option 1 on 2026-12-06. Option 1 has no measurement and part of its
+cited form is unverified (below). The issue that implements it must therefore:
+
+- carry a before/after measurement criterion, because the audit did not
+  measure option 1's effect;
+- verify the CENTURY S form (S released with the C flow by C:S) in source
+  before any code is written, because the audit cites it from the model
+  description only.
+
+**Option 1, the SOM flux now (chosen).** One issue moves organic P and S
+mineralisation onto the SOM decomposition flux by C:P and C:S (the audit's
+"2+3 alt." child), replacing the two issues of option 2.
 
 - Not measured. The audit did not run it, so its effect on the P and S flux,
   on grain and on realism values is unknown.
 - The P form is read in DSSAT source; the S form rests on the CENTURY
   description only (clause 3).
 
-**Option 2, drop the index first.** Two smaller issues: P and S mineralisation
+**Option 2, drop the index first (not chosen).** Two smaller issues: P and S mineralisation
 drop the index and keep their own factors; clause 3 waits. Measured with the
 index set to 1.0 in P and S mineralisation only, nothing else patched (M).
 In the audit's words, these variants "measure the index's weight in those two
@@ -133,7 +143,10 @@ about twice as large would matter (end-of-year available P, NL, 0 N:
 - **PR #621.** Nitrification drops the index entirely, so `activity_index_excl_ph`
   and its runtime-memory list are no longer needed. PR #621 keeps the DSSAT
   `PHFACT`. It is reworked once, against this ADR.
-- **P and S** change as the open point decides.
+- **P and S** mineralisation move onto the SOM decomposition flux by C:P and
+  C:S in one issue (the ruling on clause 3), which replaces the audit's separate
+  P and S children. Their own temperature and moisture factors and the index
+  go. The size of the change is not known until that issue measures it.
 - **The microbial module** keeps the index for growth, mortality and the #628
   readout. Its uncited shapes (#69) then reach only the microbial pool, which is
   uncoupled from soil N and C (#614). Root fraction entering microbial growth
