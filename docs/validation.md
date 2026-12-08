@@ -15,8 +15,9 @@ Targets (typical):
 How to run:
 ```bash
 poetry run pytest -k benchmarks -q --no-cov
-# Compare two CSV series that share a key column
-poetry run python scripts/compare_series.py --obs tests/data/observed_biomass.csv --sim out/simulated_biomass.csv --key date --obs-col biomass --sim-col biomass
+# Compare an observed and a simulated CSV series that share a key column
+# (no script writes the simulated file; supply your own)
+poetry run python scripts/compare_series.py --obs tests/data/observed_biomass.csv --sim path/to/simulated.csv --key date --obs-col biomass --sim-col biomass
 # Run DSSAT/APSIM trajectory benchmark and GYGA yield comparison
 poetry run python scripts/benchmark_trajectories.py --outdir out/benchmarks
 ```

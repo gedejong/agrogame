@@ -21,8 +21,9 @@ and cross-links to the model docs that consume each parameter.
   presets, soil, weather series (JSON), climate presets, management events, and
   the economy price table.
 - The CLI validates against the `crop`, `soil`, `weather` and `management`
-  schemas. The crop-preset, soil, climate and weather-file loaders validate
-  their files on load. Nothing validates against the economy schema.
+  schemas. The crop-preset, soil and climate loaders validate their files on
+  load; the JSON weather loader runs the `weather` schema but ignores a
+  failure. No CLI command or loader validates against the economy schema.
 - Validate a file against a schema:
   ```bash
   poetry run agrogame validate crop data/samples/crops.yaml
@@ -138,10 +139,10 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `tissue_p_conc_kg_kg` | number | kg P/kg DM | ≥ 0 | 0.003 | P demand is the daily biomass increment × this × 0.5 (DSSAT CERES), with a small floor. |
 | `tissue_s_conc_kg_kg` | number | kg S/kg DM | ≥ 0 | 0.002 | S demand, by the same formula as P. |
 | `n_crit_a` | number | % N at 1 t/ha | > 0 | none → 5.70 | Coefficient a of the critical-N dilution curve N_crit% = a·W^−b, W in t/ha shoot DM. The fallback is the generic C3 curve of Greenwood et al. (1990). |
-| `n_crit_b` | number | — | > 0 | none → 0.50 | Dilution exponent b of the same curve. |
+| `n_crit_b` | number | dimensionless | > 0 | none → 0.50 | Dilution exponent b of the same curve. |
 | `n_crit_reference_biomass_t_ha` | number | t DM/ha | > 0 | none → 1.0 | Shoot DM below which the curve is held flat. |
 | `depletion_fraction_p` | number | fraction | 0 < p < 1 | none → 0.50 | FAO-56 Table 22 depletion fraction p for no stress (RAW = p·TAW). The ET module adjusts it for ETc and reads Ks from it ([Plant](plant.md)). |
-| `harvest_product` | object | — | `name` (non-empty string) and `dry_matter_fraction` (0 < f ≤ 1), both required | grain, 1.0 | What the crop sells. Sold mass = harvested dry mass / `dry_matter_fraction`. |
+| `harvest_product` | object | none | `name` (non-empty string) and `dry_matter_fraction` (0 < f ≤ 1), both required | grain, 1.0 | What the crop sells. Sold mass = harvested dry mass / `dry_matter_fraction`. |
 | `climate_overrides` | object | — | — | *(none)* | Per-climate parameter overrides (e.g. calibrated posteriors). |
 
 ### `phenology`
@@ -181,7 +182,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `senescence_flowering_fraction` | number | multiplier | ≥ 0 | 0.5 | Senescence multiplier at flowering. |
 | `senescence_grain_fill_max` | number | multiplier | ≥ 0 | 2.0 | Peak senescence multiplier at end of grain fill. |
 | `grain_fill_duration_gdd` | number | °C·day (GDD) | ≥ 0 | 900.0 | GDD span over which senescence ramps. |
-| `green_leaf_dies_at_maturity` | boolean | — | — | true | A determinate crop senesces all green leaf at its first MATURITY step; grape sets false ([Canopy](canopy.md)). |
+| `green_leaf_dies_at_maturity` | boolean | none | true or false | true | A determinate crop senesces all green leaf at its first MATURITY step; grape sets false ([Canopy](canopy.md)). |
 | `stress_memory_days` | integer | days | ≥ 1 | 7 | Window for running-average water stress. |
 | `wilt_stress_threshold` | number | fraction (Ta/Tp) | 0–1 | 0.3 | Water-stress onset: Ta/Tp below this triggers drought senescence. |
 | `wilt_days_for_damage` | integer | days | ≥ 1 | 5 | Tolerance lag: consecutive sub-threshold days before daily senescence begins (one-time lag, not a repeating cycle). |
@@ -192,7 +193,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `harvest_index` | number | fraction | 0–1 | 0.45 | Fixed HI (legacy path; used when `grains_per_g_source` = 0). |
 | `grains_per_g_source` | number | grains·m⁻² per g·m⁻² | ≥ 0 | 0.0 | Grain number per unit peri-anthesis assimilate (0 = fixed-HI). |
 | `grain_set_window_gdd` | number | °C·day (GDD) | ≥ 0 | 200.0 | Peri-anthesis critical window for grain set. |
-| `grain_set_floor_frac` | number | fraction | 0–1 | 0.02 | Grain-set floor: `grain_number` ≥ `grains_per_g_source` × this × biomass at window start (grains initiated on pre-anthesis spike/ear structures). |
+| `grain_set_floor_frac` | number | fraction | not in the schema | 0.02 | Grain-set floor: `grain_number` ≥ `grains_per_g_source` × this × biomass at window start (grains initiated on pre-anthesis spike/ear structures). |
 | `potential_kernel_weight_mg` | number | mg | ≥ 0 (guidance: 20–450) | 40.0 | Potential single-kernel weight; total grain sink = grain number × this (in CERES, `G3` × fill duration). |
 | `kernel_fill_rate_mg_per_grain_day` | number | mg/grain/day | ≥ 0 | 1.0 | Potential single-kernel daily fill rate. |
 | `hi_max` | number | fraction | 0–1 | 0.55 | Emergent-HI cap (cereal ceiling). |
@@ -253,7 +254,7 @@ each profile needs **at least 3 layers**.
 | `initial_no3_kg_ha` | number | kg N/ha | guidance: 0–100 | *(required)* | Initial nitrate-N in the layer. |
 | `initial_nh4_kg_ha` | number | kg N/ha | guidance: 0–50 | *(required)* | Initial ammonium-N in the layer. |
 | `initial_p_kg_ha` | number | kg P/ha | guidance: 0–100 | *(required)* | Initial plant-available phosphorus in the layer. |
-| `initial_s_kg_ha` | number | kg S/ha | — | 12.0 | Initial plant-available sulfate S in the layer. |
+| `initial_s_kg_ha` | number | kg S/ha | no bound in the schema | 12.0 | Initial plant-available sulfate S in the layer. |
 | `clay_pct` | number | % (mass) | not in the schema | from texture | Clay content. When absent the loader takes it from the texture class (`TEXTURE_TO_CLAY`, `agrogame/soil/models.py`). |
 | `initial_fe_ppm` | number | ppm (DTPA) | not in the schema | 10.0 | Initial DTPA-extractable Fe (Sims & Johnson 1991). |
 | `initial_zn_ppm` | number | ppm (DTPA) | not in the schema | 1.2 | Initial DTPA-extractable Zn. |
