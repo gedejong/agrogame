@@ -1,14 +1,10 @@
 """Thin orchestration layer for the Streamlit dashboard.
 
 All engine-internal types and event subscribers live in
-``agrogame.api.dashboard_facade`` — see ADR-011. This module is the
-dashboard-side glue that binds user-supplied schedules (irrigation,
-fertilizer ops, weather file path) to the façade's
-:class:`DashboardSimulationRun`.
-
-Pre-#309 this file ran the orchestrator directly and held the six
-event subscribers itself; that work has been lifted into the façade so
-the dashboard never names engine-internal types.
+``agrogame.api.dashboard_facade`` (ADR-011, #309), so the dashboard never names
+engine-internal types. This module is the dashboard-side glue that binds
+user-supplied schedules (irrigation, fertilizer ops, weather file path) to
+the façade's :class:`DashboardSimulationRun`.
 """
 
 from __future__ import annotations

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Fungi: branching hyphae with one small mushroom cap, in the Soil analysis -->
+  <!-- Fungi row colour, Color(0.60, 0.50, 0.30) = #99804D -->
+  <!-- Mushroom cap and stalk -->
+  <path d="M7,6 Q10,1.5 13,6 Z" fill="#99804D"/>
+  <line x1="10" y1="6" x2="10" y2="8.8" stroke="#99804D" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Hyphae -->
+  <g fill="none" stroke="#99804D" stroke-width="1.2" stroke-linecap="round">
+    <path d="M10,8.8 Q7.5,11 3.5,11.2"/>
+    <path d="M6.3,10.8 Q5,12.8 3,14"/>
+    <path d="M3.5,11.2 L1.8,9.6"/>
+    <path d="M10,8.8 Q11.5,11.2 14.2,12"/>
+    <path d="M12,11.2 Q12,13.2 10.8,14.5"/>
+    <path d="M8.8,10 L8.6,13.6"/>
+  </g>
+</svg>

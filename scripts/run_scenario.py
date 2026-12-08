@@ -21,7 +21,7 @@ def main() -> None:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = lib.soils[args.profile]
     app = SimulationBuilder().build(profile)
     et = Evapotranspiration(EtParams())

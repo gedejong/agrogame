@@ -70,7 +70,7 @@ class SoilStateResponse(BaseModel):
         description="Microbial biomass C per layer (kg C/ha)"
     )
 
-    # Redox state (AGRO-73)
+    # Redox state
     redox_eh: list[float] = Field(
         default_factory=list, description="Redox potential per layer (mV)"
     )

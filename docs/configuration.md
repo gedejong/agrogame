@@ -20,6 +20,10 @@ and cross-links to the model docs that consume each parameter.
 - Schemas live under `agrogame/config/schemas/` and cover: crop parameters, crop
   presets, soil, weather series (JSON), climate presets, management events, and
   the economy price table.
+- The CLI validates against the `crop`, `soil`, `weather` and `management`
+  schemas. The crop-preset, soil and climate loaders validate their files on
+  load; the JSON weather loader runs the `weather` schema but ignores a
+  failure. No CLI command or loader validates against the economy schema.
 - Validate a file against a schema:
   ```bash
   poetry run agrogame validate crop data/samples/crops.yaml
@@ -131,6 +135,14 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `canopy` | object | — | see below | *(required)* | Light interception, RUE, LAI and stress dynamics. |
 | `roots` | object | — | see below | *(optional)* | Root growth parameters. |
 | `n_fixation_credit_kg_ha` | number | kg N/ha | ≥ 0 | 0.0 | Symbiotic N credited to the soil (legumes). |
+| `tissue_n_conc_kg_kg` | number | kg N/kg DM | ≥ 0 | 0.03 | Read by the loader; the simulation does not use it. N demand comes from the critical-N curve ([ADR-013](adr/ADR-013-plant-nitrogen-stock.md)). |
+| `tissue_p_conc_kg_kg` | number | kg P/kg DM | ≥ 0 | 0.003 | P demand is the daily biomass increment × this × 0.5 (DSSAT CERES), with a small floor. |
+| `tissue_s_conc_kg_kg` | number | kg S/kg DM | ≥ 0 | 0.002 | S demand, by the same formula as P. |
+| `n_crit_a` | number | % N at 1 t/ha | > 0 | none → 5.70 | Coefficient a of the critical-N dilution curve N_crit% = a·W^−b, W in t/ha shoot DM. The fallback is the generic C3 curve of Greenwood et al. (1990). |
+| `n_crit_b` | number | dimensionless | > 0 | none → 0.50 | Dilution exponent b of the same curve. |
+| `n_crit_reference_biomass_t_ha` | number | t DM/ha | > 0 | none → 1.0 | Shoot DM below which the curve is held flat. |
+| `depletion_fraction_p` | number | fraction | 0 < p < 1 | none → 0.50 | FAO-56 Table 22 depletion fraction p for no stress (RAW = p·TAW). The ET module adjusts it for ETc and reads Ks from it ([Plant](plant.md)). |
+| `harvest_product` | object | none | `name` (non-empty string) and `dry_matter_fraction` (0 < f ≤ 1), both required | grain, 1.0 | What the crop sells. Sold mass = harvested dry mass / `dry_matter_fraction`. |
 | `climate_overrides` | object | — | — | *(none)* | Per-climate parameter overrides (e.g. calibrated posteriors). |
 
 ### `phenology`
@@ -170,6 +182,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `senescence_flowering_fraction` | number | multiplier | ≥ 0 | 0.5 | Senescence multiplier at flowering. |
 | `senescence_grain_fill_max` | number | multiplier | ≥ 0 | 2.0 | Peak senescence multiplier at end of grain fill. |
 | `grain_fill_duration_gdd` | number | °C·day (GDD) | ≥ 0 | 900.0 | GDD span over which senescence ramps. |
+| `green_leaf_dies_at_maturity` | boolean | none | true or false | true | A determinate crop senesces all green leaf at its first MATURITY step; grape sets false ([Canopy](canopy.md)). |
 | `stress_memory_days` | integer | days | ≥ 1 | 7 | Window for running-average water stress. |
 | `wilt_stress_threshold` | number | fraction (Ta/Tp) | 0–1 | 0.3 | Water-stress onset: Ta/Tp below this triggers drought senescence. |
 | `wilt_days_for_damage` | integer | days | ≥ 1 | 5 | Tolerance lag: consecutive sub-threshold days before daily senescence begins (one-time lag, not a repeating cycle). |
@@ -180,7 +193,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `harvest_index` | number | fraction | 0–1 | 0.45 | Fixed HI (legacy path; used when `grains_per_g_source` = 0). |
 | `grains_per_g_source` | number | grains·m⁻² per g·m⁻² | ≥ 0 | 0.0 | Grain number per unit peri-anthesis assimilate (0 = fixed-HI). |
 | `grain_set_window_gdd` | number | °C·day (GDD) | ≥ 0 | 200.0 | Peri-anthesis critical window for grain set. |
-| `grain_set_floor_frac` | number | fraction | 0–1 | 0.02 | Grain-set floor: `grain_number` ≥ `grains_per_g_source` × this × biomass at window start (grains initiated on pre-anthesis spike/ear structures). |
+| `grain_set_floor_frac` | number | fraction | not in the schema | 0.02 | Grain-set floor: `grain_number` ≥ `grains_per_g_source` × this × biomass at window start (grains initiated on pre-anthesis spike/ear structures). |
 | `potential_kernel_weight_mg` | number | mg | ≥ 0 (guidance: 20–450) | 40.0 | Potential single-kernel weight; total grain sink = grain number × this (in CERES, `G3` × fill duration). |
 | `kernel_fill_rate_mg_per_grain_day` | number | mg/grain/day | ≥ 0 | 1.0 | Potential single-kernel daily fill rate. |
 | `hi_max` | number | fraction | 0–1 | 0.55 | Emergent-HI cap (cereal ceiling). |
@@ -205,6 +218,7 @@ phenology, canopy dynamics, roots, and optional per-climate overrides. A file is
 | `max_depth_cm` | number | cm | ≥ 0 (guidance: 30–300) | 120.0 | Maximum rooting depth. The root front is also capped at the soil profile's total depth (DSSAT, APSIM). |
 | `growth_rate_cm_per_day` | number | cm/day | ≥ 0 (guidance: 0.5–4) | 1.5 | Downward root-front extension rate. |
 | `distribution` | string | — | `exponential`, `uniform`, `taproot` | `exponential` | Root density profile shape. |
+| `root_allocation_fraction` | number | fraction | not in the schema | 0.2 | Below-ground share of the day's assimilate. |
 
 ---
 
@@ -225,7 +239,7 @@ each profile needs **at least 3 layers**.
 | `name` | string | — | — | *(required)* | Human-readable profile name. |
 | `layers` | array[object] | — | ≥ 3 items | *(required)* | Ordered soil layers (top→bottom). |
 
-### Layer (`layers[]`) — all fields required
+### Layer (`layers[]`)
 
 | Field | Type | Unit | Range / enum | Default | Description |
 |---|---|---|---|---|---|
@@ -240,9 +254,16 @@ each profile needs **at least 3 layers**.
 | `initial_no3_kg_ha` | number | kg N/ha | guidance: 0–100 | *(required)* | Initial nitrate-N in the layer. |
 | `initial_nh4_kg_ha` | number | kg N/ha | guidance: 0–50 | *(required)* | Initial ammonium-N in the layer. |
 | `initial_p_kg_ha` | number | kg P/ha | guidance: 0–100 | *(required)* | Initial plant-available phosphorus in the layer. |
+| `initial_s_kg_ha` | number | kg S/ha | no bound in the schema | 12.0 | Initial plant-available sulfate S in the layer. |
+| `clay_pct` | number | % (mass) | not in the schema | from texture | Clay content. When absent the loader takes it from the texture class (`TEXTURE_TO_CLAY`, `agrogame/soil/models.py`). |
+| `initial_fe_ppm` | number | ppm (DTPA) | not in the schema | 10.0 | Initial DTPA-extractable Fe (Sims & Johnson 1991). |
+| `initial_zn_ppm` | number | ppm (DTPA) | not in the schema | 1.2 | Initial DTPA-extractable Zn. |
+| `initial_mn_ppm` | number | ppm (DTPA) | not in the schema | 18.0 | Initial DTPA-extractable Mn. |
 
-Physical consistency (not enforced by the schema): expect
-`wilting_point < field_capacity < saturation`.
+The schema does not check physical consistency. The loader (`SoilLayer` and
+`SoilProfile` in `agrogame/soil/models.py`) requires
+`0 ≤ wilting_point < field_capacity < saturation ≤ 0.8` in every layer and a
+total profile depth of at least 100 cm.
 
 ---
 
@@ -253,7 +274,7 @@ A daily driver time series: a JSON **array** of per-day records. `date`,
 in which case the ET / weather engine estimates them.
 
 - **Schema:** [`weather.json`](https://github.com/gedejong/agrogame/blob/main/agrogame/config/schemas/weather.json)
-- **Model docs:** [Weather](weather.md) · [ET (PT/PM + VPD)](et.md)
+- **Model docs:** [Weather](weather.md) · [Evapotranspiration](et.md)
 
 | Field | Type | Unit | Range / enum | Default | Description |
 |---|---|---|---|---|---|
@@ -276,7 +297,10 @@ synthesise a `weather.json` series. A file is
 `{ "climates": { "<key>": { …climatePreset… } } }`.
 
 - **Schema:** [`climate.json`](https://github.com/gedejong/agrogame/blob/main/agrogame/config/schemas/climate.json)
-- **Model docs:** [Weather](weather.md) · [ET (PT/PM + VPD)](et.md)
+- **Model docs:** [Weather](weather.md) · [Evapotranspiration](et.md)
+
+One row per field. How the generator uses the monthly normals, rain normals and
+temperature anomalies is described in [Weather](weather.md#monthly-normals-adr-019).
 
 | Field | Type | Unit | Range / enum | Default | Description |
 |---|---|---|---|---|---|
@@ -366,4 +390,4 @@ price table, ledger).
 | Field | Type | Unit | Range / enum | Default | Description |
 |---|---|---|---|---|---|
 | `base_credits_per_kg` | number | credits/kg | ≥ 0 | *(required)* | Base sale price per kg of harvested product. |
-| `seasonal_multipliers` | array[number] | multiplier | exactly 4 items, each ≥ 0 | *(optional)* | Per-season price multipliers (one per season phase). |
+| `seasonal_multipliers` | array[number] | multiplier | exactly 4 items, each ≥ 0 | [1, 1, 1, 1] | Price multipliers by calendar quarter of the sale (Q1 to Q4). |

@@ -49,7 +49,7 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
     # Orchestrator wires all modules on one EventBus
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = lib.soils["loam_temperate"]
     orch = FullSimulationOrchestrator(profile)
     rec = EventRecorder(orch.event_bus)
