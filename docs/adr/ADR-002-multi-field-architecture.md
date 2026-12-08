@@ -3,7 +3,8 @@
 ## Status: Accepted
 
 Implemented on main by commit `e310c36f` (2026-03-28, `FieldManager` with
-patch support); GitHub has no pull request for it.
+patch support); `gedejong/agrogame` has no pull
+request for it.
 
 ### Note (#547), 2026-11-18: weather is farm-level, so a game has one climate
 
