@@ -33,8 +33,8 @@ calendar, and the management plan engine.
 - `agrogame.sim.management` — `ManagementPlan` / `ManagementEvent` (player
   actions scheduled per day).
 - `agrogame.sim.builder` — `build_full_from_preset(profile_name)` builds an
-  orchestrator for a soil preset; `SimulationBuilder.build(profile)` wraps
-  one and returns its calendar.
+  orchestrator for a soil preset; `SimulationBuilder.build(profile)` builds
+  one and returns a `SimulationApp` holding its calendar.
 
 ## Notes
 
