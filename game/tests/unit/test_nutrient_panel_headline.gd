@@ -5,7 +5,7 @@ extends GutTest
 ## gdlint's max-public-methods.
 
 const NutrientPanel = preload("res://scripts/nutrient_panel.gd")
-## The rows layer 0 opens on (#647), and all 14 behind Expand all, by drawn name (#742).
+## The rows layer 0 opens on (#647), and all 15 behind Expand all, by drawn name (#742).
 const HEADLINE := ["NO₃", "NH₄", "P", "Organic carbon", "Water", "pH"]
 const ALL_ROWS := [
 	"NO₃",
@@ -14,6 +14,7 @@ const ALL_ROWS := [
 	"Organic carbon",
 	"Water",
 	"pH",
+	"SO₄",
 	"Microbes",
 	"Microbe N",
 	"Fungi",
@@ -130,7 +131,7 @@ func test_title_is_sentence_case_and_every_bar_starts_at_one_x() -> void:
 				. x
 			)
 			assert_lte(text_w, width, "%s fits its column" % name_label.text)
-	assert_eq(bars.size(), 14, "every bar row and organic carbon")
+	assert_eq(bars.size(), 15, "every bar row (SO₄ since #738) and organic carbon")
 	var bars_cfg: Dictionary = NutrientPanel.NUTRIENT_BARS
 	assert_string_contains(bars_cfg["Eh"]["tooltip"], "what soil microbes breathe: O₂ (oxygen)")
 	assert_string_starts_with(bars_cfg["MWD"]["tooltip"], "Crumb size: the mean weight diameter")

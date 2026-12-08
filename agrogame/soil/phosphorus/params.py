@@ -28,13 +28,10 @@ class PhosphorusRateParams:
     ``fixation_clay_reference_pct`` clay is unchanged (multiplier 1.0); it is
     also neutral when a layer exposes no clay content.
 
+    Organic-P mineralisation has no rate here: organic P is released with the
+    SOM decomposition flux by the layer's C:P (#738, ADR-025 clause 3).
+
     Attributes:
-        mineralization_monthly_min: Lower bound of organic-P -> available-P
-            mineralization fraction per month at the reference temperature
-            (~0.5%/month; Oehl et al. 2001, SSSAJ order of magnitude).
-        mineralization_monthly_max: Upper bound of the monthly mineralization
-            fraction (~2%/month). The realized daily base rate is the mid-point
-            of the two bounds divided by 30.
         fixation_weekly_min: Weekly fixation fraction of available P at/above
             neutral pH (equilibrium regime; Barrow 1983, Sanyal & De Datta
             1991). Reduced from the older 1-5%/week to reflect that native P is
@@ -52,8 +49,6 @@ class PhosphorusRateParams:
             (heavy clay / oxide-rich soils).
     """
 
-    mineralization_monthly_min: float = 0.005
-    mineralization_monthly_max: float = 0.02
     fixation_weekly_min: float = 0.002
     fixation_weekly_max: float = 0.01
 

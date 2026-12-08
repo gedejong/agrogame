@@ -14,6 +14,9 @@ class SOMDecomposed(BaseEvent):
     pool: str  # "labile", "intermediate", "stable"
     decomposed_c_kg_ha: float
     mineralized_n_kg_ha: float
+    # (CO2 + microbial C) / pool C before decomposition; organic P and S are
+    # released by this share (#738, ADR-025 clause 3).
+    c_loss_fraction: float = 0.0
 
 
 @dataclass(frozen=True)

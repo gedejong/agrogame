@@ -58,6 +58,7 @@ const SUBSTANCE_NH4 := Color(0.15, 0.80, 0.80, 0.8)  # saturated teal — adsorb
 const SUBSTANCE_ORGANIC_N := Color(0.40, 0.68, 0.28, 0.8)  # olive green — organic N
 const SUBSTANCE_PHOSPHORUS := Color(0.60, 0.45, 0.95, 0.8)  # vivid purple — available P
 const SUBSTANCE_PHOSPHORUS_FIXED := Color(0.40, 0.30, 0.72, 0.8)  # deep purple — fixed P
+const SUBSTANCE_SULFUR := Color(0.92, 0.46, 0.68, 0.8)  # rose — dissolved sulfate (#738)
 const SUBSTANCE_CARBON := Color(0.96, 0.72, 0.10, 0.8)  # warm gold — organic C / SOM
 const SUBSTANCE_CO2 := Color(0.55, 0.55, 0.55, 0.8)  # neutral grey — gas
 const SUBSTANCE_MICROBE := Color(0.92, 0.52, 0.08, 0.8)  # orange — microbial biomass

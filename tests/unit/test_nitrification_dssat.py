@@ -16,6 +16,7 @@ import pytest
 
 from agrogame.events import EventBus
 from agrogame.soil.loader import load_soil_presets
+from agrogame.soil.microbes.events import MicrobialActivityComputed, MicrobialFBUpdated
 from agrogame.soil.models import SoilProfile
 from agrogame.soil.nitrogen import NitrogenCycle, SoilNitrogenState
 from agrogame.soil.nitrogen.params import NitrogenRateParams
@@ -170,20 +171,25 @@ def test_wet_limb_slows_nitrification() -> None:
 # --- AC3: ADR-025 independence ----------------------------------------------
 
 
-def _decouple(cycle: NitrogenCycle) -> None:
-    """Low activity, fungal dominance and a mostly anaerobic override."""
-    n = len(cycle.state.nh4)
-    cycle._env.microbe_activity_by_layer = [0.1] * n
-    cycle._env.fungal_fraction_by_layer = [0.9] * n
-    cycle.set_aerobic_fraction_override([0.2] * n)
+def _emit_microbe_signals(cycle: NitrogenCycle) -> None:
+    """Low activity and fungal dominance in every layer, on the cycle's bus.
+
+    Since #738 no nutrient cycle subscribes to either event (ADR-025 clause 2),
+    so they must leave every N rate unchanged.
+    """
+    for layer in range(len(cycle.state.nh4)):
+        cycle.event_bus.emit(
+            MicrobialActivityComputed(
+                layer=layer, activity_index=0.1, wfps=0.5, ph=6.0, temperature_c=15.0
+            )
+        )
+        cycle.event_bus.emit(MicrobialFBUpdated(layer=layer, fungal_fraction=0.9))
 
 
 def test_nitrification_reads_no_activity_fungal_share_or_aeration() -> None:
     reference, changed = _cycle(wet=True), _cycle(wet=True)
-    n = len(reference.state.nh4)
-    reference._env.microbe_activity_by_layer = [1.0] * n
-    reference._env.fungal_fraction_by_layer = [0.0] * n
-    _decouple(changed)
+    _emit_microbe_signals(changed)
+    changed.set_aerobic_fraction_override([0.2] * len(changed.state.nh4))
     denitrified = []
     for _ in range(5):
         a = reference.daily_step(temperature_c=18.0, ph_by_layer=_neutral(reference))
@@ -198,9 +204,7 @@ def test_nitrification_reads_no_activity_fungal_share_or_aeration() -> None:
 def test_self_mineralisation_reads_no_activity() -> None:
     reference = _cycle(self_mineralization=True)
     changed = _cycle(self_mineralization=True)
-    n = len(reference.state.nh4)
-    reference._env.microbe_activity_by_layer = [1.0] * n
-    changed._env.microbe_activity_by_layer = [0.1] * n
+    _emit_microbe_signals(changed)
     for _ in range(5):
         a = reference.daily_step(temperature_c=18.0, ph_by_layer=_neutral(reference))
         b = changed.daily_step(temperature_c=18.0, ph_by_layer=_neutral(changed))

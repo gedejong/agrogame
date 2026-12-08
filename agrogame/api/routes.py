@@ -298,6 +298,7 @@ def _build_soil_state(patch: Patch) -> SoilStateResponse:
         n_nh4=list(snap.n_nh4),
         n_organic=list(snap.n_organic),
         p_available=list(snap.p_available),
+        s_available=list(snap.s_available),
         ph=list(snap.ph),
         som_labile_c=list(snap.som_labile_c),
         som_intermediate_c=list(snap.som_intermediate_c),

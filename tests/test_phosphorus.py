@@ -111,11 +111,11 @@ def test_daily_step_emits_fixation_and_respects_ph() -> None:
     bus.subscribe(PhosphorusFixationOccurred, lambda e: fix_events.append(e))
 
     # Acidic pH triggers more fixation
-    flux_acid = cycle.daily_step(temperature_c=25.0, ph_by_layer=[5.0, 7.0, 7.0])
+    flux_acid = cycle.daily_step(ph_by_layer=[5.0, 7.0, 7.0])
 
     # Reset and test neutral pH yields less fixation
     state.available_p = [15.0, 0.0, 0.0]
-    flux_neutral = cycle.daily_step(temperature_c=25.0, ph_by_layer=[7.0, 7.0, 7.0])
+    flux_neutral = cycle.daily_step(ph_by_layer=[7.0, 7.0, 7.0])
 
     assert flux_acid.fixed_kg_ha >= flux_neutral.fixed_kg_ha
     assert len(fix_events) >= 1
@@ -136,7 +136,6 @@ def test_uptake_uses_root_fractions_and_ph_availability() -> None:
     # Demand focused on top layer with acidic pH reduces effective uptake
     root_fracs = [0.8, 0.15, 0.05]
     flux_acid = cycle.daily_step(
-        temperature_c=20.0,
         plant_demand_kg_ha=5.0,
         root_fractions=root_fracs,
         ph_by_layer=[5.0, 7.0, 7.0],
@@ -152,7 +151,6 @@ def test_uptake_uses_root_fractions_and_ph_availability() -> None:
         profile=cast(_PWaterProfile, profile),
     )
     flux_neutral = cycle2.daily_step(
-        temperature_c=20.0,
         plant_demand_kg_ha=5.0,
         root_fractions=root_fracs,
         ph_by_layer=[7.0, 7.0, 7.0],
@@ -244,36 +242,12 @@ def test_slow_release_schedule_releases_full_amount_over_days() -> None:
 
     # Advance 5 days with neutral pH to minimize fixation rate
     for _ in range(5):
-        cycle.daily_step(
-            temperature_c=20.0, plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0]
-        )
+        cycle.daily_step(plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0])
 
     # After full release period, total P in the profile should have increased by ~20
     # (accounting for fixation moving within pools but preserving mass)
     total_after = state.total_phosphorus_kg_ha()
     assert total_after == pytest.approx(baseline_total + 20.0)
-
-
-def test_temperature_sensitivity_increases_mineralization() -> None:
-    profile = make_profile()
-    bus = EventBus()
-    state = SoilPhosphorusState(profile)
-    water = SoilWaterState(profile)
-    cycle = PhosphorusCycle(
-        bus,
-        state,
-        water_state=cast(_PWaterState, water),
-        profile=cast(_PWaterProfile, profile),
-    )
-
-    # Lower temperature should mineralize less than higher temperature
-    cold = cycle.daily_step(
-        temperature_c=10.0, plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0]
-    )
-    warm = cycle.daily_step(
-        temperature_c=25.0, plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0]
-    )
-    assert warm.mineralized_kg_ha > cold.mineralized_kg_ha
 
 
 def test_mass_balance_conserved_without_inputs_or_outputs() -> None:
@@ -289,8 +263,6 @@ def test_mass_balance_conserved_without_inputs_or_outputs() -> None:
     )
 
     total_before = state.total_phosphorus_kg_ha()
-    _ = cycle.daily_step(
-        temperature_c=20.0, plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0]
-    )
+    _ = cycle.daily_step(plant_demand_kg_ha=0.0, ph_by_layer=[7.0, 7.0, 7.0])
     total_after = state.total_phosphorus_kg_ha()
     assert abs(total_after - total_before) < 1e-6
