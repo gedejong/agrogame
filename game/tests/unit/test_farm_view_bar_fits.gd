@@ -144,3 +144,8 @@ func test_the_bar_is_grouped() -> void:
 	var groups := ["ActiveFieldLabel", "IrrigateButton", "FertilizeButton", "TillageButton"]
 	groups.append_array(["LimeButton", "Sep2", "PlantButton", "HarvestButton", "Sep3"])
 	assert_eq(names, groups + ["SoilViewButton"])
+	# #742: sentence case, and the date and credits are not upper-cased.
+	var time: Array = [view.next_day_btn, view.ff7_btn, view.ff_all_btn, view.soil_view_btn]
+	var words: Array = time.map(func(b: Button) -> String: return b.text)
+	assert_eq(words, ["Next day", "Next 7 days", "Run season", "View soil"])
+	assert_false(view.date_label.uppercase or view.credits_label.uppercase, "no all-caps")

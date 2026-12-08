@@ -49,11 +49,11 @@ func _text(lines: Array[String]) -> String:
 func test_cereal_receipt_has_exact_values_and_no_fresh() -> void:
 	var text := _text(HarvestReceipt.lines_for(_reply([MAIZE]), "field_1"))
 	for expected: String in [
-		"2024-10-18 (Q4)",
+		"2024-10-18\n",
 		"Maize · grain · Field 1 · 0.334 ha",
 		"3.98 t/ha",
 		"Sold 1331 kg",
-		"0.22 × 1.20 (Q4) = 0.264 cr/kg",
+		"0.22 × 1.20 (Oct–Dec) = 0.264 cr/kg",
 		"Revenue 351 cr",
 		"Harvest labour −50 cr",
 		"Net 301 cr",
@@ -69,7 +69,7 @@ func test_fruit_receipt_shows_fresh_and_never_grain() -> void:
 		"Grape · fruit",
 		"0.71 t/ha dry → 2.80 t/ha fresh (25.3% dry matter)",
 		"Sold 936 kg",
-		"0.80 × 1.10 (Q4) = 0.880 cr/kg",
+		"0.80 × 1.10 (Oct–Dec) = 0.880 cr/kg",
 		"Revenue 823 cr",
 		"Net 773 cr",
 	]:
@@ -89,7 +89,9 @@ func test_immature_harvest_is_zero_and_net_negative() -> void:
 	st["sold_kg_ha"] = 0.0
 	st["sold_kg"] = 0.0
 	st["revenue_credits"] = 0
+	st["crop_key"] = "spring_wheat"
 	var text := _text(HarvestReceipt.lines_for(_reply([st]), "field_1"))
+	assert_string_contains(text, "Spring wheat · grain · Field 1")
 	assert_string_contains(text, "0.00 t/ha")
 	assert_string_contains(text, "Revenue 0 cr")
 	assert_string_contains(text, "Net −50 cr")

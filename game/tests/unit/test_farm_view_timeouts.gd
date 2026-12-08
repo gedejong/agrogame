@@ -103,8 +103,8 @@ func test_a_hung_step_or_action_times_out_and_lifts_the_bar() -> void:
 	# with the press's failure text, its reply turning up later is not applied,
 	# and the next press goes through as usual.
 	var presses: Array = [
-		["_on_next_day", "step", "Step failed — backend error"],
-		["_on_ff_all", "step", "Season failed — backend error"],
+		["_on_next_day", "step", "Could not advance the farm. Try again."],
+		["_on_ff_all", "step", "Could not run the season. Try again."],
 		["_on_irrigate", "action", "Action failed"],
 		["_on_crop_selected", "action", "Plant failed"],
 		["_on_harvest_pressed", "action", "Harvest failed"],
@@ -233,7 +233,7 @@ func test_an_action_the_server_applied_without_replying_is_reconciled() -> void:
 		await wait_process_frames(1)  # the replaced plants are queue_free'd
 		var drawn: bool = view._crop_sprites[2][0].get_child_count() > 0
 		assert_eq(drawn, not crop.is_empty(), "%s: patch 1's tiles are redrawn" % failure)
-		var reread := "%s; credits and crops re-read from the server" % failure
+		var reread := "%s. Credits and crops refreshed." % failure
 		assert_eq(view.status_label.text, reread)
 		assert_eq(view.harvest_btn.disabled, crop.is_empty(), "%s: Harvest follows" % failure)
 		assert_false(view.next_day_btn.disabled, "%s: the bar stays released" % failure)
@@ -287,7 +287,7 @@ func test_a_failed_layout_load_retries_with_backoff_until_it_loads() -> void:
 	var hung := func() -> bool: return view._load_failures == 3
 	assert_true(await wait_until(hung, 1.0), "the third load timed out")
 	assert_push_warning("game timed out")
-	assert_string_contains(view.status_label.text, "could not load game g, retrying in")
+	assert_string_contains(view.status_label.text, "Could not load your farm. Trying again in")
 	assert_true(_bar_is(view, true), "the bar stays held while the layout is missing")
 	assert_true(await wait_until(func() -> bool: return api.sends.size() == 4, 1.0), "and again")
 	var sandy := {"soil_profile_key": "sandy_subsaharan", "crop_key": "maize"}
@@ -295,7 +295,7 @@ func test_a_failed_layout_load_retries_with_backoff_until_it_loads() -> void:
 	assert_false(view.next_day_btn.disabled, "the bar is released once the layout loads")
 	assert_eq(view._tile_data[35]["soil_type"], "sandy", "the loaded layout")
 	assert_eq(view._load_failures, 0, "the backoff starts over")
-	assert_eq(view.status_label.text, "Game g loaded", "the retry notice is replaced")
+	assert_eq(view.status_label.text, "Farm loaded", "the retry notice is replaced")
 	var endpoints: Array = api.sends.map(func(s: Array) -> String: return s[0])
 	assert_eq(endpoints, ["game", "game", "game", "game"], "nothing else sent")
 	# The delays double from _load_retry_s and stop at LOAD_RETRY_MAX_S.
@@ -303,5 +303,5 @@ func test_a_failed_layout_load_retries_with_backoff_until_it_loads() -> void:
 	var shown: Array = []
 	for i in range(7):
 		view._on_game_loaded(false, {})
-		shown.append(view.status_label.text.get_slice("retrying in ", 1))
+		shown.append(view.status_label.text.get_slice("Trying again in ", 1))
 	assert_eq(shown, ["1 s", "2 s", "4 s", "8 s", "16 s", "30 s", "30 s"])

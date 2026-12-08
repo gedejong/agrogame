@@ -35,6 +35,8 @@ class ApiStub:
 	var calls: Array = []
 	var game_reply: Array = [true, {}]
 	var defer_game: bool = false
+	## False makes create_game fail, as an unreachable server does.
+	var create_ok: bool = true
 	## The forecasts asked for, as [field_id, callback], answered by the test.
 	var forecasts: Array = []
 	var _game_cb: Callable
@@ -59,7 +61,7 @@ class ApiStub:
 
 	func create_game(callback: Callable, _fields: Array = []) -> void:
 		calls.append(["create_game"])
-		callback.call(true, {"game_id": "created"})
+		callback.call(create_ok, {"game_id": "created"} if create_ok else {})
 
 	func step_day(game_id: String, days: int, _callback: Callable) -> void:
 		calls.append(["step_day", game_id, days])
@@ -189,8 +191,14 @@ func test_ensure_game_creates_only_without_handover() -> void:
 	var view := _enter("")
 	var api: ApiStub = view._api_client
 	assert_eq(api.calls, [], "nothing to fetch without a hand-over")
+	assert_eq(view.status_label.text, "Click a patch to see its crop and soil")
 	view._on_next_day()
 	assert_eq(api.calls, [["create_game"], ["step_day", "created", 1]])
+	view._game_id = ""
+	api.create_ok = false
+	view._on_next_day()
+	var down := "Could not start a game. Check that the farm simulation is running."
+	assert_eq(view.status_label.text, down, "a failed create (#742)")
 
 
 func test_one_patch_scenario_fills_all_columns() -> void:
@@ -326,7 +334,7 @@ func test_overlapping_cost_refreshes_keep_each_price_on_its_own_button() -> void
 
 func test_unreachable_backend_stays_without_new_game() -> void:
 	var view := _enter("g", [false, {}])
-	assert_string_contains(view.status_label.text, "could not load game g")
+	assert_string_contains(view.status_label.text, "Could not load your farm. Trying again in")
 	assert_eq(view._game_id, "g", "the handed-over id is kept")
 	assert_true(view.next_day_btn.disabled, "no actions without a layout")
 	var api: ApiStub = view._api_client
@@ -448,8 +456,8 @@ func test_a_failed_step_or_action_lifts_the_bar() -> void:
 	# #534 AC8: a transport error, a non-200 or a rejected send lifts the bar
 	# and shows the failure; nothing stays locked.
 	var presses: Array = [
-		["_on_next_day", "step", "Step failed — backend error"],
-		["_on_ff_all", "step", "Season failed — backend error"],
+		["_on_next_day", "step", "Could not advance the farm. Try again."],
+		["_on_ff_all", "step", "Could not run the season. Try again."],
 		["_on_irrigate", "action", "Action failed"],
 		["_on_crop_selected", "action", "Plant failed"],
 		["_on_harvest_pressed", "action", "Harvest failed"],

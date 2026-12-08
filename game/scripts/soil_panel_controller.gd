@@ -105,7 +105,7 @@ static func layers_data(soil_state: Dictionary) -> Array[Dictionary]:
 			vals[row] = values[i] if i < values.size() else ROW_KEYS[row][1]
 		var label := "Layer %d" % (i + 1)
 		if i < thickness.size():
-			label = "%d–%dcm" % [roundi(top), roundi(top + float(thickness[i]))]
+			label = "%d–%d cm" % [roundi(top), roundi(top + float(thickness[i]))]
 			top += float(thickness[i])
 		(
 			layers

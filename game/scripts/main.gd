@@ -1,6 +1,6 @@
 extends Control
 ## Main menu — minimal connectivity proof for AGRO-113.
-## "New Game" button calls POST /api/v1/games via the ApiClient.
+## "New game" button calls POST /api/v1/games via the ApiClient.
 
 const FARM_SCENE := "res://scenes/farm_view.tscn"
 
@@ -19,7 +19,6 @@ func _ready() -> void:
 	add_child(api_client)
 	_populate_scenarios()
 	new_game_button.pressed.connect(_on_new_game_pressed)
-	status_label.text = "Ready — backend at localhost:8000"
 	if ProjectSettings.get_setting("agrogame/debug/crop_preview", false):
 		get_tree().change_scene_to_file("res://scenes/crop_preview.tscn")
 		return
@@ -64,10 +63,10 @@ func _on_game_created(success: bool, data: Dictionary) -> void:
 	new_game_button.disabled = false
 	var game_id: String = data.get("game_id", "")
 	if not success or game_id.is_empty():
-		status_label.text = "Error: could not reach backend"
+		status_label.text = "Could not start a game. Check that the farm simulation is running."
 		return
 	# Hand the chosen scenario's game to the farm view, which otherwise starts a
 	# default one (#516).
 	GameState.game_id = game_id
-	status_label.text = "Game created: %s — loading farm..." % game_id
+	status_label.text = "Loading your farm..."
 	_change_scene.call(FARM_SCENE)

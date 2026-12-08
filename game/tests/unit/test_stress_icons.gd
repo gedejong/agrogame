@@ -26,7 +26,12 @@ const CASES: Array = [
 	["I6", {"fe_stress": 0.31}, "fe_deficiency", "Iron is limiting growth."],
 	["I7", {"zn_stress": 0.34}, "zn_deficiency", "Zinc is limiting growth."],
 	["I8", {"mn_stress": 0.31}, "mn_deficiency", "Manganese is limiting growth."],
-	["I9", {"p_stress": 0.5}, "p_deficiency", "Phosphorus is limiting growth. Apply TSP."],
+	[
+		"I9",
+		{"p_stress": 0.5},
+		"p_deficiency",
+		"Phosphorus is limiting growth. Apply triple superphosphate."
+	],
 	[
 		"I10",
 		{"water_ks": 0.45, "n_stress": 0.6},
