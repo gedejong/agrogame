@@ -246,10 +246,12 @@ decorative extension below it uses downloaded CC0 sets in
 
 ### Tile tops and simulated cut faces
 
-Each patch takes one of three texture classes from its soil preset key
+There are three texture classes, sandy, loam and clay, each with 512 px PNGs.
+A tile top takes its patch's class from the soil preset key
 (`FarmLayout.texture_for_soil_key`): a key containing `sand` is sandy, one
-containing `clay` is clay, and any other key is the middle class, drawn with
-the loam textures. Each class has 512 px PNGs:
+containing `clay` is clay, and any other key is loam. A cut face takes the
+class per layer from `soil_state.texture` (`SoilFaceColour.column`): `sand` is
+sandy, `clay_loam` and `clay` are clay, and every other texture is loam.
 
 | Context | View | Files | Read by |
 |---------|------|-------|---------|
@@ -272,7 +274,8 @@ The top's wet gloss follows the top layer's θ over porosity
 
 Below the simulated profile the slab's faces continue with regional layers
 that no simulation value drives (ADR-022 decision 1). `DioramaRegions.STACKS`
-lists, per climate key, each layer's depth range and the CC0 set it is drawn
+lists, for the Netherlands, Kenya highlands and Sahel climates, each layer's
+depth range and the CC0 set it is drawn
 with, and `soil_extension.gdshader` blends the sets. Sets follow the
 [downloaded-asset conventions](contributing.md#downloaded-assets):
 `game/assets/materials/<set>/<set>_diff.jpg`, `_nor_gl.jpg` and `_arm.jpg` in
