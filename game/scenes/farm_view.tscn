@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3 uid="uid://farm_view"]
+[gd_scene load_steps=14 format=3 uid="uid://farm_view"]
 
 [ext_resource type="Script" path="res://scripts/farm_view.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/camera_3d_controller.gd" id="2"]
@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/icons/icon_sun.svg" id="8"]
 [ext_resource type="Texture2D" path="res://assets/icons/icon_credits.svg" id="9"]
 [ext_resource type="Texture2D" path="res://assets/icons/icon_plant.svg" id="10"]
+[ext_resource type="Texture2D" path="res://assets/icons/icon_harvest.svg" id="13"]
 [ext_resource type="Environment" path="res://scenes/farm_environment.tres" id="12"]
 
 [node name="FarmView" type="Node3D"]
@@ -158,13 +159,12 @@ icon = ExtResource("10")
 disabled = true
 tooltip_text = "Select a patch with a standing crop to harvest"
 text = "Harvest"
-icon = ExtResource("10")
+icon = ExtResource("13")
 
 [node name="Sep3" type="VSeparator" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 
 [node name="SoilViewButton" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 text = "View soil"
-icon = ExtResource("10")
 
 [node name="ForecastPanel" type="VBoxContainer" parent="UILayer"]
 script = ExtResource("4")

@@ -22,7 +22,7 @@ const HISTORY_GAP := 8.0
 const GAUGE_DEFS: Array[Dictionary] = [
 	{
 		"key": "water",
-		"icon": "💧",
+		"icon": "res://assets/icons/icon_water.svg",
 		"label": "Water",
 		"tip":
 		(
@@ -32,7 +32,7 @@ const GAUGE_DEFS: Array[Dictionary] = [
 	},
 	{
 		"key": "nutrient",
-		"icon": "🌿",
+		"icon": "res://assets/icons/icon_fertilize.svg",
 		"label": "Nutrients",
 		"tip":
 		(
@@ -42,7 +42,7 @@ const GAUGE_DEFS: Array[Dictionary] = [
 	},
 	{
 		"key": "growth",
-		"icon": "📈",
+		"icon": "res://assets/icons/icon_growth.svg",
 		"label": "Growth",
 		"tip":
 		(
@@ -52,7 +52,7 @@ const GAUGE_DEFS: Array[Dictionary] = [
 	},
 	{
 		"key": "root_zone",
-		"icon": "🏗",
+		"icon": "res://assets/icons/icon_root_zone.svg",
 		"label": "Root zone",
 		"tip":
 		(
@@ -68,6 +68,7 @@ const GOOD_THRESHOLD := 70.0
 const WARN_THRESHOLD := 40.0
 ## ADR-017 n_stress_threshold: the N alert's condition, so card and alert agree.
 const N_ALERT_THRESHOLD := 0.90
+const WARNING_ICON := "res://assets/icons/icon_warning.svg"
 ## A gauge that does not apply shows "—".
 const NOT_SHOWN := -1.0
 const STANDING_STAGES: Array[String] = ["emerged", "vegetative", "flowering", "grain_fill"]
@@ -194,12 +195,8 @@ func _add_gauge_row(
 	row.add_theme_constant_override("separation", 8)
 	row.tooltip_text = tip
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	# Icon
-	var icon := Label.new()
-	icon.text = def["icon"]
-	icon.add_theme_font_size_override("font_size", 16)
-	icon.custom_minimum_size.x = 24
-	row.add_child(icon)
+	# Icon: a 16 px SVG centred in the 24 px column the emoji used (#747)
+	row.add_child(_icon_rect(def["icon"], Vector2(24, 16)))
 	# Label
 	var lbl := Label.new()
 	lbl.text = def["label"]
@@ -215,7 +212,12 @@ func _add_gauge_row(
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val.custom_minimum_size.x = 40
 	row.add_child(val)
-	if not mark.is_empty():
+	if mark == "⚠":
+		# The severe mark is the warning icon, tinted red; "⚠" is only a token (#747)
+		var warn_icon := _icon_rect(WARNING_ICON, Vector2(14, 14))
+		warn_icon.modulate = color
+		row.add_child(warn_icon)
+	elif not mark.is_empty():
 		var warn := Label.new()
 		warn.text = " " + mark
 		warn.add_theme_font_size_override("font_size", 14)
@@ -223,6 +225,16 @@ func _add_gauge_row(
 		row.add_child(warn)
 	_gauge_labels[def["key"]] = val
 	parent.add_child(row)
+
+
+## An SVG icon drawn at `box`, whatever size the texture was imported at.
+static func _icon_rect(path: String, box: Vector2) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = load(path)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = box
+	return icon
 
 
 ## Gauge values 0-100 from one tile, NOT_SHOWN where a gauge does not apply
