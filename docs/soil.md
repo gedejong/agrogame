@@ -9,7 +9,7 @@ key_classes: []
 key_events: []
 primary_tests:
   - tests/test_soil_water.py
-  - tests/test_nitrogen.py
+  - tests/test_soil_nitrogen.py
   - tests/integration/test_realism.py
 related_adrs: [ADR-002, ADR-006, ADR-020]
 ---
@@ -112,9 +112,3 @@ Mineral weathering (about +0.001 to +0.006 pH/yr for a 25-30 cm topsoil) and
 base-cation removal in harvested product are left out and bounded in the ADR.
 `DayTick.target_ph` and `step_day(target_ph=...)` remain but no longer drive
 soil pH.
-
-## Notes
-
-Several sub-packages are still pre-canonical (`*Runtime` not yet
-orchestrator-wired) — see `docs/conventions.md` §1 "Documented exceptions"
-for the current state. Wiring deferred to **#284**.

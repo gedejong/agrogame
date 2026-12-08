@@ -1,4 +1,4 @@
-"""FastAPI routes for the game API (ADR-005, AGRO-111)."""
+"""FastAPI routes for the game API (ADR-005)."""
 
 from __future__ import annotations
 
@@ -128,9 +128,8 @@ def _charge_seed(s: GameSession, day: int = 0) -> None:
 def _quarter_of(day: date) -> int:
     """Calendar quarter (1-4) of ``day``.
 
-    The harvest quarter selects the crop's seasonal price multiplier (ADR-003).
-    Settlement used to hard-code the ``quarter=3`` default, leaving the Q1/Q2/Q4
-    multipliers inert (#508).
+    The harvest quarter selects the crop's seasonal price multiplier (ADR-003,
+    #508).
     """
     return (day.month - 1) // 3 + 1
 
@@ -291,7 +290,7 @@ def _build_soil_state(patch: Patch) -> SoilStateResponse:
     ksat_mm_day, porosity = _dynamic_soil_properties(patch)
     root_state = patch.orch.root_state
     root_fracs = list(root_state.layer_fractions) if root_state.layer_fractions else []
-    # redox_state is always present on FullSimulationOrchestrator (AGRO-73)
+    # redox_state is always present on FullSimulationOrchestrator
     redox_acceptors = [a.value for a in patch.orch.redox_state.dominant_acceptor]
     return SoilStateResponse(
         water_theta=list(snap.water_theta),
@@ -478,14 +477,14 @@ def _validate_field_patches(fc: FieldConfigRequest, keys: _PresetKeys) -> None:
 def _validate_create_request(req: CreateGameRequest) -> None:
     """Reject a ``POST /games`` body the session could not hold (#547, #552).
 
-    A repeated ``field_id``, a field with no patches, patch area fractions that
-    do not sum to 1, and an unknown ``climate_key``, ``crop_key`` or
-    ``soil_profile_key`` used to reach ``FieldManager`` and surface as a 500.
-    An empty ``fields`` list used to create a session that ``/forecast`` then
-    failed on, and a patch area outside (0, 1] was accepted whenever the field
-    still summed to 1. Weather is farm-level (ADR-002 note, 2026-11-18): one
-    series is generated from the first patch's climate, so a second
-    ``climate_key`` was accepted and then silently ignored.
+    Without this check, a repeated ``field_id``, a field with no patches, patch
+    area fractions that do not sum to 1, or an unknown ``climate_key``,
+    ``crop_key`` or ``soil_profile_key`` would reach ``FieldManager`` and
+    surface as a 500; an empty ``fields`` list would create a session that
+    ``/forecast`` fails on; and a patch area outside (0, 1] would pass whenever
+    the field still sums to 1. Weather is farm-level (ADR-002 note,
+    2026-11-18): one series is generated from the first patch's climate, so a
+    second, different ``climate_key`` is rejected rather than silently ignored.
 
     Raises:
         HTTPException: 422 naming the offending field id, request member, or
@@ -782,8 +781,7 @@ def _compute_action_cost(
 
     Raises:
         ValueError: If a fertiliser type or crop has no price entry. There is no
-            fallback price: an unpriced input used to cost 1 cr/kg, which made
-            sulfur effectively free (#508).
+            fallback price (#508).
     """
     if action == "irrigate":
         per_mm = prices.input_costs.get("irrigation_per_mm", 2)
@@ -1275,7 +1273,7 @@ def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
 def _replace_turn_manager(s: GameSession, tm: GameTurnManager | None) -> None:
     """Retire the session's current turn manager, then install ``tm`` (#486).
 
-    Since #470 the manager holds no bus subscription, so ``close()`` releases
+    The manager holds no bus subscription (#470), so ``close()`` releases
     nothing; every replacement still goes through this one retirement point.
     """
     if s.turn_manager is not None and s.turn_manager is not tm:
@@ -1961,7 +1959,10 @@ def _yield_grade(ratio: float) -> str:
 
 @router.get("/games/{game_id}/report", response_model=HarvestReportResponse)
 def get_harvest_report(game_id: str) -> HarvestReportResponse:
-    """End-of-season harvest report with yield, GYGA grade, and P&L."""
+    """Harvest report with yield, GYGA grade, and P&L.
+
+    Each request settles the first field's still-standing grain.
+    """
     s = _get_session(game_id)
     if not s.turn_manager or not s.turn_manager.result:
         raise HTTPException(

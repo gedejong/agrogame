@@ -16,7 +16,7 @@ nav:
       - Weather: weather.md
   - Quick Context:
       - Water: water.md
-      - ET (PT/PM + VPD): et.md
+      - Evapotranspiration: et.md
       - Evaporation & Residue: evaporation-residue.md
       - Interception: interception.md
       - Nitrogen: nitrogen.md
@@ -64,6 +64,8 @@ nav:
       - Realism Seed Panel: adr/ADR-024-realism-seed-panel.md
       - Environmental Response Factor Ownership: adr/ADR-025-environmental-response-factor-ownership.md
   - Validation: validation.md
+  - Sensitivity: sensitivity.md
+  - Calibration: calibration.md
   - Configuration: configuration.md
   - Contributing: contributing.md
 theme:

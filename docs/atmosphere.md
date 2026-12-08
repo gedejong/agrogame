@@ -2,31 +2,32 @@
 module: agrogame.atmosphere
 doc_type: module
 references:
-  - "FAO-56 (Allen et al. 1998) — Penman-Monteith reference evapotranspiration"
-  - "Priestley & Taylor 1972 — radiation-driven ET"
+  - "Priestley & Taylor 1972: reference ET in the simulation"
+  - "FAO-56 (Allen et al. 1998): Penman-Monteith reference ET, dashboard, plots and two diagnostic scripts only"
 key_classes: []
 key_events: []
 primary_tests:
-  - tests/test_et.py
-  - tests/test_evaporation.py
-related_adrs: [ADR-002]
+  - tests/test_evapotranspiration.py
+  - tests/test_root_zone_uptake.py
+related_adrs: [ADR-002, ADR-014, ADR-023]
 ---
 
 # Atmosphere
 
-Atmospheric drivers and reference evapotranspiration. Currently a thin wrapper
-that exposes the `et/` sub-package implementing FAO-56 Penman-Monteith and a
-Priestley-Taylor fallback.
+Atmospheric drivers and evapotranspiration. The package holds one sub-package,
+`et/`.
 
 ## Sub-packages
 
-- `agrogame.atmosphere.et` — reference ET (`ETPenmanMonteith`, `ETPriestleyTaylor`)
-  and ET module wiring.
+- `agrogame.atmosphere.et`: `Evapotranspiration` (Priestley-Taylor reference
+  ET, which the simulation uses; Penman-Monteith, which only the dashboard, the
+  plots and two diagnostic scripts use; the potential E/T partition; Ritchie soil evaporation;
+  water-stressed transpiration), `EtParams`, `EvapotranspirationComputed`, and
+  `ETRuntime` (`et/runtime.py`), which wires it to the day tick.
 
-See [ET (PT/PM + VPD)](et.md) for the equation reference.
+See [Evapotranspiration](et.md) for the equations.
 
 ## Public API
 
-The top-level package re-exports nothing today — import directly from
-`agrogame.atmosphere.et`. This is tracked as a small cleanup in conventions
-audit umbrella **#280**.
+The top-level package re-exports nothing; import from
+`agrogame.atmosphere.et`.

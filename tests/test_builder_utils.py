@@ -23,6 +23,6 @@ def test_generate_temp_par_patterns() -> None:
 
 
 def test_build_full_from_preset_smoke() -> None:
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     orch = build_full_from_preset("loam_temperate")
     assert orch.profile.name == lib.soils["loam_temperate"].name

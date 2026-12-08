@@ -1620,12 +1620,11 @@ def test_full_field_equals_sum_of_patches_unequal_areas(client) -> None:
 
 
 def test_end_of_season_settles_only_standing_after_partial_harvest(client) -> None:
-    """End-of-season /report settles standing patches once; total == harvest-all (#371).
+    """/report settles standing patches once; total == harvest-all (#371).
 
-    After a partial staggered harvest (patch 0 only), the end-of-season path
-    settles the still-standing patches 1/2 exactly once — patch 0 is not
-    re-settled — and the season total equals a full-field harvest of the same
-    grain state.
+    After a partial staggered harvest (patch 0 only), /report settles the
+    still-standing patches 1/2 exactly once (patch 0 is not re-settled), and
+    the season total equals a full-field harvest of the same grain state.
     """
     game_id = _create_multi_patch_game(client)
     client.post(f"/api/v1/games/{game_id}/step?days=150&seed=42")
@@ -1636,7 +1635,7 @@ def test_end_of_season_settles_only_standing_after_partial_harvest(client) -> No
     ).json()
     assert r0["status"] == "executed"
 
-    # /report is the end-of-season trigger: it settles standing patches 1/2.
+    # /report settles the standing patches 1/2.
     report = client.get(f"/api/v1/games/{game_id}/report").json()
     season_total = report["revenue_credits"]
     assert (

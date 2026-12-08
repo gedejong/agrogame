@@ -1,4 +1,21 @@
-### Bayesian parameter calibration (AGRO-92)
+# Bayesian parameter calibration (#91)
+
+!!! note "Results from before ADR-014"
+    The posteriors on this page were fitted in March 2026 (#91, #101), before
+    [ADR-014](adr/ADR-014-radiation-convention.md) (August 2026) put RUE on a
+    per-intercepted-PAR basis. What `data/crops/presets.yaml` carries now:
+
+    - Maize base preset: the NL posteriors for `extinction_coefficient_k`
+      (0.54), `temp_opt_c` (26.4), `flowering_gdd` (759), `maturity_gdd`
+      (1830) and `remobilization_fraction` (0.037), and RUE 3.56, now read as
+      per intercepted PAR. SLA stays at the default 0.02 (note 1).
+    - Maize `kenya_highlands` override: it sets RUE 3.5 and k 0.68 (ADR-014
+      Phase 3), not the Kenya posteriors in the table below; `temp_opt_c`, SLA
+      and the GDD values are still the Kenya posteriors.
+    - `pt_alpha` is not a preset field, so the simulation runs the default
+      1.26 (`EtParams.pt_alpha`), not the posterior 1.09.
+
+    A refit on station-normal weather is #580.
 
 We use Markov Chain Monte Carlo (MCMC) to calibrate the 8 most influential
 crop model parameters, replacing hand-tuned literature defaults with
@@ -8,7 +25,7 @@ statistically inferred posterior distributions.
 
 **Sampler**: emcee affine-invariant ensemble sampler (Foreman-Mackey et al. 2013).
 
-**Priors**: Uniform distributions bounded by literature ranges (from AGRO-90
+**Priors**: Uniform distributions bounded by literature ranges (from the #89
 Morris sensitivity analysis):
 
 | Parameter                 | Prior [lo, hi]   | Default | Posterior median |
@@ -36,10 +53,10 @@ trajectories (subsampled every 10 days to reduce temporal autocorrelation):
 - LAI: sigma = 0.5 m²/m² (typical LAI-2200 instrument error)
 
 **Target scenario**: Maize x Netherlands temperate, 150-day season from
-April 1, using DSSAT CERES-Maize reference trajectories from AGRO-91.
+April 1, using DSSAT CERES-Maize reference trajectories from #90.
 
-**Note**: The NL-only posteriors below are used as the maize base preset.
-Per-climate overrides for Kenya and Sahel are in AGRO-102 (see below).
+**Note**: The NL-only posteriors below became the maize base preset.
+Per-climate overrides for Kenya and Sahel came from #101 (see below).
 
 ### Configuration
 
@@ -77,7 +94,7 @@ uncertainty quantification.
    LAI per unit biomass, aligning peak LAI timing with reference.
 
 4. **Flowering advances** from 900 to 759 GDD — addresses the LAI timing
-   discrepancy identified in AGRO-91 (Netherlands LAI peaked 12 days early).
+   discrepancy identified in #90 (Netherlands LAI peaked 12 days early).
 
 5. **Maturity extends** from 1700 to 1830 GDD — longer grain fill period
    increases grain yield.
@@ -111,9 +128,9 @@ The calibration script produces:
 
 ---
 
-## Multi-climate calibration (AGRO-102)
+## Multi-climate calibration (#101)
 
-AGRO-92 calibrated for Netherlands maize only. AGRO-102 extends calibration
+#91 calibrated for Netherlands maize only. #101 extended calibration
 to Kenya, Sahel, and sorghum using the same MCMC infrastructure.
 
 ### Approach: per-climate preset overrides
@@ -152,7 +169,7 @@ and Sahel that apply per-climate RUE, temp_opt, SLA, and phenology.
 
 ### GYGA yield ratios (post-calibration)
 
-| Scenario          | Pre-AGRO-102 | Post-AGRO-102 | GYGA | Status       |
+| Scenario          | Before #101  | After #101    | GYGA | Status       |
 |-------------------|-------------|---------------|------|--------------|
 | maize NL          |        0.30 |          0.36 | 11.0 | within range |
 | maize Kenya       |        0.75 |          0.90 | 7.0  | within range |

@@ -103,8 +103,7 @@ const NUTRIENT_BARS := {
 	{
 		"name": "Microbe N",
 		"color": UiTheme.SUBSTANCE_MICROBE,
-		"icon": "",
-		"icon_glyph": "N",
+		"icon": "res://assets/icons/icon_microbe.svg",
 		"max": 40.0,
 		"opt_min": 5.0,
 		"opt_max": 40.0,
@@ -117,8 +116,7 @@ const NUTRIENT_BARS := {
 	{
 		"name": "Fungi",
 		"color": Color(0.60, 0.50, 0.30, 0.8),
-		"icon": "",
-		"icon_glyph": "⚘",
+		"icon": "res://assets/icons/icon_fungi.svg",
 		"max": 1.0,
 		"opt_min": 0.35,
 		"opt_max": 0.75,
@@ -136,7 +134,6 @@ const NUTRIENT_BARS := {
 		"name": "Fe",
 		"color": Color(0.75, 0.45, 0.20, 0.8),
 		"icon": "",
-		"icon_glyph": "Fe",
 		"max": 20.0,
 		"opt_min": 4.5,
 		"opt_max": 20.0,
@@ -149,7 +146,6 @@ const NUTRIENT_BARS := {
 		"name": "Zn",
 		"color": Color(0.45, 0.55, 0.70, 0.8),
 		"icon": "",
-		"icon_glyph": "Zn",
 		"max": 5.0,
 		"opt_min": 0.8,
 		"opt_max": 5.0,
@@ -162,7 +158,6 @@ const NUTRIENT_BARS := {
 		"name": "Mn",
 		"color": Color(0.50, 0.35, 0.60, 0.8),
 		"icon": "",
-		"icon_glyph": "Mn",
 		"max": 50.0,
 		"opt_min": 1.0,
 		"opt_max": 50.0,
@@ -174,8 +169,7 @@ const NUTRIENT_BARS := {
 	{
 		"name": "Redox",
 		"color": UiTheme.SUBSTANCE_REDOX,
-		"icon": "",
-		"icon_glyph": "\u26a1",
+		"icon": "res://assets/icons/icon_eh.svg",
 		"max": 450.0,
 		"opt_min": 200.0,
 		"opt_max": 450.0,
@@ -194,8 +188,7 @@ const NUTRIENT_BARS := {
 	{
 		"name": "Crumb size",
 		"color": UiTheme.SUBSTANCE_AGGREGATE,
-		"icon": "",
-		"icon_glyph": "\u2b22",
+		"icon": "res://assets/icons/icon_aggregate.svg",
 		"max": 2.5,
 		"opt_min": 1.5,
 		"opt_max": 2.5,
@@ -430,6 +423,8 @@ func _add_bar_row(
 		var icon := TextureRect.new()
 		icon.texture = load(icon_path)
 		icon.custom_minimum_size = Vector2(14, 14)
+		# Drawn at 14 px whatever the import scale (icon_eh's is 4x: 64 px) (#747)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_container.add_child(icon)
 	elif cfg.get("icon_glyph", ""):

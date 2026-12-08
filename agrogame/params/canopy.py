@@ -57,7 +57,7 @@ class CanopyParams:
     temp_base_c: float = 8.0  # below this, temp_factor = 0
     temp_opt_c: float = 30.0  # at this, temp_factor = 1
     temp_max_c: float = 42.0  # above this, temp_factor = 0
-    # Water stress feedback (AGRO-82)
+    # Water stress feedback
     vpd_rue_ref_kpa: float = 1.5  # VPD above which RUE is reduced
     vpd_rue_slope: float = 0.1  # fractional RUE reduction per kPa above ref
     # Graded drought senescence (#373). Replaces the old discrete N-day,
@@ -164,7 +164,7 @@ class CanopyParams:
     # (total biomass unchanged); sink-capped. Opt-in per crop; used only by
     # the sink-source model. Defaults to 0.
     leaf_remob_fraction: float = 0.0
-    # Extreme weather damage thresholds (AGRO-34)
+    # Extreme weather damage thresholds
     # Frost: LAI loss when tmin < threshold during EMERGED-FLOWERING.
     # Severity-proportional: loss = LAI * frac * clamp((thresh-tmin)/|thresh|)
     # DSSAT CERES: maize 0C, wheat -2C (Hatfield & Prueger 2015)

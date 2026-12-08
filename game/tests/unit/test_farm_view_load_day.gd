@@ -8,6 +8,7 @@ extends GutTest
 
 const FarmViewScene = preload("res://scenes/farm_view.tscn")
 const ActiveTest = preload("res://tests/unit/test_farm_view_active.gd")
+const QuickStatusTest = preload("res://tests/unit/test_quick_status_card.gd")
 
 const SOIL := {
 	"water_theta": [0.08, 0.09, 0.1],
@@ -173,7 +174,7 @@ func _gauge(view: Node3D, key: String) -> String:
 	var row := val.get_parent()
 	var text := val.text
 	if val.get_index() + 1 < row.get_child_count():
-		text += " " + (row.get_child(val.get_index() + 1) as Label).text.strip_edges()
+		text += " " + QuickStatusTest.mark_text(row.get_child(val.get_index() + 1))
 	return text
 
 
