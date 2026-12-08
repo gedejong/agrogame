@@ -84,8 +84,8 @@ min(water, nutrient) (`CanopyModule.calculate_biomass_growth`).
   the topsoil concentration (`MicronutrientCycle`).
 
 The factors scale growth with the same weight at every stage; there is no
-stage-dependent sensitivity. Stress lowers grain number only through lower
-growth in the grain-set window (below). Drought senescence reads the day's
+stage-dependent sensitivity. Water and nutrient stress lower grain number
+only through lower growth in the grain-set window (below). Drought senescence reads the day's
 Ta/Tp directly (`wilt_stress_threshold`, see
 [Configuration](configuration.md#canopy)).
 

@@ -8,8 +8,8 @@ Morris one-at-a-time screening (Morris 1991) across 18 simulation parameters, us
     radiation convention and recalibrated the crops. Re-run the script below
     for current values. In the current engine the simulation's ET does not
     read `vpd_sensitivity` (only Penman-Monteith and the dashboard's VPD
-    partition do, see [Evapotranspiration](et.md)), so it has no effect on
-    these outputs.
+    partition do, see [Evapotranspiration](et.md)), so a re-run would show
+    no effect of it on these outputs.
 
 ## Method
 

@@ -9,9 +9,9 @@
       (0.54), `temp_opt_c` (26.4), `flowering_gdd` (759), `maturity_gdd`
       (1830) and `remobilization_fraction` (0.037), and RUE 3.56, now read as
       per intercepted PAR. SLA stays at the default 0.02 (note 1).
-    - Maize `kenya_highlands` override: RUE 3.5 and k 0.68 replace the
-      posteriors (ADR-014 Phase 3); `temp_opt_c`, SLA and the GDD values are
-      still the Kenya posteriors.
+    - Maize `kenya_highlands` override: it sets RUE 3.5 and k 0.68 (ADR-014
+      Phase 3), not the Kenya posteriors in the table below; `temp_opt_c`, SLA
+      and the GDD values are still the Kenya posteriors.
     - `pt_alpha` is not a preset field, so the simulation runs the default
       1.26 (`EtParams.pt_alpha`), not the posterior 1.09.
 

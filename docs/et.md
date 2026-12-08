@@ -13,7 +13,7 @@ runs these steps:
    [ADR-014](adr/ADR-014-radiation-convention.md). Without temperatures T is
    18 °C; without shortwave Rn is 12 MJ m⁻² d⁻¹.
 2. **Reference ET: Priestley-Taylor** (Priestley & Taylor 1972):
-   \(ET_0 = \alpha \cdot \frac{\Delta}{\Delta + \gamma} \cdot R_n / \lambda\),
+   ET0 = α · Δ / (Δ + γ) · Rn / λ,
    with α = 1.26 (`EtParams.pt_alpha`), Δ the slope of the saturation vapour
    pressure curve at T (FAO-56 Eq. 13), γ = 0.067 kPa/°C and λ = 2.45 MJ/kg.
    It has no wind or vapour-pressure-deficit term, so it is not the FAO-56
@@ -42,10 +42,14 @@ The `/forecast` projection uses the same Priestley-Taylor ET0 on 0.6·Rs
 `Evapotranspiration.penman_monteith` implements the FAO-56 daily
 reference-crop equation (Eq. 6) with aerodynamic resistance ra = 208/u2,
 surface resistance rs = 70 s/m (`EtParams.rs_min_s_m`), γ from elevation
-(Eqs. 7-8) and actual vapour pressure ea = es(T)·RH. It departs from FAO-56 in
-one respect: rs rises with VPD above `EtParams.vpd_ref_kpa`,
-rs = `rs_min_s_m` / max(0.2, 1 − `vpd_sensitivity`·(VPD − `vpd_ref_kpa`)),
-so on dry days it returns less than the FAO-56 ET0.
+(Eqs. 7-8) and actual vapour pressure ea = es(T)·RH. It departs from FAO-56
+in two ways:
+
+- es is taken at the mean temperature T, not as the mean of es(Tmax) and
+  es(Tmin) (FAO-56 Eq. 12).
+- rs rises with VPD above `EtParams.vpd_ref_kpa`,
+  rs = `rs_min_s_m` / max(0.2, 1 − `vpd_sensitivity`·(VPD − `vpd_ref_kpa`)),
+  so on dry days it returns less than with the fixed 70 s/m.
 
 `Evapotranspiration.potential_components_with_vpd` scales Tp by the same
 stomatal factor, max(0.2, 1 − `vpd_sensitivity`·max(0, VPD − `vpd_ref_kpa`)).
