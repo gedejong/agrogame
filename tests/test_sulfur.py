@@ -15,7 +15,6 @@ from agrogame.soil.sulfur import (
     SoilSulfurState,
     SulfurAdsorbed,
     SulfurCycle,
-    SulfurMineralized,
     SulfurRateParams,
 )
 from agrogame.soil.sulfur.constants import DEFAULT_SOIL_PH
@@ -140,44 +139,6 @@ def test_organic_s_pool_scales_to_upper_band_at_5pct_om() -> None:
     assert 330.0 <= top_mg_kg <= 400.0, f"5% OM organic-S = {top_mg_kg:.0f} mg/kg"
 
 
-def test_mineralization_net_annual_flux_5_to_20_kg_ha() -> None:
-    """Net organic-S mineralization is 5-20 kg S/ha/yr in a temperate season.
-
-    This replaces the old ``1-3%/month at 25 °C`` assertion, which hard-coded
-    a lab-incubation rate that compensated for the (then 25x too-small) pool
-    (#386). The literature *field* net flux is 5-20 kg S/ha/yr (Eriksen 2009;
-    Scherer 2001). Drive a full year of realistic seasonal soil temperatures
-    (mean 12 °C, amplitude 10 °C) and sum the emergent flux on the corrected
-    pool; moisture/microbe factors held at 1.0 to isolate the rate law.
-    """
-    import math
-
-    profile = make_profile(organic_matter_pct=3.0)
-    bus = EventBus()
-    cycle, _ = _cycle(profile, bus, with_water=False)
-
-    events: list[SulfurMineralized] = []
-    bus.subscribe(SulfurMineralized, events.append)
-
-    annual = 0.0
-    for day in range(365):
-        temp_c = 12.0 + 10.0 * math.sin(2.0 * math.pi * (day - 100) / 365.0)
-        flux = cycle.daily_step(temperature_c=temp_c, ph_by_layer=[7.0, 7.0, 7.0])
-        annual += flux.mineralized_kg_ha
-
-    assert 5.0 <= annual <= 20.0, f"annual net S mineralization = {annual:.1f} kg/ha/yr"
-    assert events  # SulfurMineralized emitted
-
-
-def test_temperature_increases_mineralization() -> None:
-    profile = make_profile()
-    bus = EventBus()
-    cycle, _ = _cycle(profile, bus, with_water=False)
-    cold = cycle.daily_step(temperature_c=10.0, ph_by_layer=[7.0, 7.0, 7.0])
-    warm = cycle.daily_step(temperature_c=25.0, ph_by_layer=[7.0, 7.0, 7.0])
-    assert warm.mineralized_kg_ha > cold.mineralized_kg_ha
-
-
 # --- Adsorption -------------------------------------------------------------
 def test_acidic_ph_increases_net_adsorption() -> None:
     profile = make_profile(organic_matter_pct=0.0)  # isolate adsorption
@@ -188,11 +149,11 @@ def test_acidic_ph_increases_net_adsorption() -> None:
     adsorb_events: list[SulfurAdsorbed] = []
     bus.subscribe(SulfurAdsorbed, adsorb_events.append)
 
-    acid = cycle.daily_step(temperature_c=20.0, ph_by_layer=[4.5, 7.0, 7.0])
+    acid = cycle.daily_step(ph_by_layer=[4.5, 7.0, 7.0])
 
     state.available_s = [20.0, 0.0, 0.0]
     state.adsorbed_s = [0.0, 0.0, 0.0]
-    neutral = cycle.daily_step(temperature_c=20.0, ph_by_layer=[7.0, 7.0, 7.0])
+    neutral = cycle.daily_step(ph_by_layer=[7.0, 7.0, 7.0])
 
     assert acid.adsorbed_kg_ha > neutral.adsorbed_kg_ha
     assert acid.adsorbed_kg_ha > 0.0
@@ -205,7 +166,7 @@ def test_initial_adsorbed_pool_is_in_kinetic_equilibrium() -> None:
     bus = EventBus()
     cycle, state = _cycle(profile, bus)
     available_before = list(state.available_s)
-    flux = cycle.daily_step(temperature_c=20.0, ph_by_layer=[DEFAULT_SOIL_PH] * 3)
+    flux = cycle.daily_step(ph_by_layer=[DEFAULT_SOIL_PH] * 3)
     assert flux.adsorbed_kg_ha == pytest.approx(0.0, abs=1e-9)
     assert state.available_s == pytest.approx(available_before)
 
@@ -217,7 +178,7 @@ def test_adsorption_is_reversible_desorbs_from_loaded_pool() -> None:
     # Large adsorbed pool, no solution S: net movement is desorption (negative).
     state.available_s = [0.0, 0.0, 0.0]
     state.adsorbed_s = [50.0, 0.0, 0.0]
-    flux = cycle.daily_step(temperature_c=20.0, ph_by_layer=[7.0, 7.0, 7.0])
+    flux = cycle.daily_step(ph_by_layer=[7.0, 7.0, 7.0])
     assert flux.adsorbed_kg_ha < 0.0
     assert state.available_s[0] > 0.0
 
@@ -230,7 +191,6 @@ def test_uptake_follows_root_fractions_and_reduces_available() -> None:
     state.available_s = [10.0, 10.0, 10.0]
     before = sum(state.available_s) + sum(state.adsorbed_s)
     flux = cycle.daily_step(
-        temperature_c=20.0,
         plant_demand_kg_ha=6.0,
         root_fractions=[0.7, 0.2, 0.1],
         ph_by_layer=[7.0, 7.0, 7.0],
@@ -250,7 +210,6 @@ def test_uptake_limited_by_availability_at_extreme_ph() -> None:
     cycle, state = _cycle(profile, bus, with_water=False)
     state.available_s = [10.0, 0.0, 0.0]
     low = cycle.daily_step(
-        temperature_c=20.0,
         plant_demand_kg_ha=8.0,
         root_fractions=[1.0, 0.0, 0.0],
         ph_by_layer=[3.5, 7.0, 7.0],
@@ -259,7 +218,6 @@ def test_uptake_limited_by_availability_at_extreme_ph() -> None:
     state2.available_s = [10.0, 0.0, 0.0]
     cycle2 = SulfurCycle(bus, state2)
     ok = cycle2.daily_step(
-        temperature_c=20.0,
         plant_demand_kg_ha=8.0,
         root_fractions=[1.0, 0.0, 0.0],
         ph_by_layer=[7.0, 7.0, 7.0],
@@ -335,7 +293,7 @@ def test_adsorbed_sulfate_is_mobile_only_after_desorption() -> None:
     bus.emit(pulse)
     assert state.available_s == [0.0, 0.0, 0.0]
     assert state.adsorbed_s[0] == 70.0
-    cycle.daily_step(temperature_c=25.0, plant_demand_kg_ha=0.0)
+    cycle.daily_step(plant_demand_kg_ha=0.0)
     released = state.available_s[0]
     assert released > 0.0
     bus.emit(pulse)
@@ -362,7 +320,7 @@ def test_elemental_s_releases_full_amount_over_days() -> None:
     # Total conserved immediately (immediate + pending both counted).
     assert cycle._total_s() == pytest.approx(baseline + 30.0)
     for _ in range(10):
-        cycle.daily_step(temperature_c=20.0, ph_by_layer=[7.0, 7.0, 7.0])
+        cycle.daily_step(ph_by_layer=[7.0, 7.0, 7.0])
     assert cycle._total_s() == pytest.approx(baseline + 30.0)
     # No pending schedule remains.
     assert all(not s for s in cycle._slow_release_schedules)
@@ -374,7 +332,7 @@ def test_mass_balance_conserved_without_inputs_or_outputs() -> None:
     bus = EventBus()
     cycle, state = _cycle(profile, bus)
     before = state.total_sulfur_kg_ha()
-    cycle.daily_step(temperature_c=20.0, ph_by_layer=[6.5, 6.5, 6.5])
+    cycle.daily_step(ph_by_layer=[6.5, 6.5, 6.5])
     # Mineralization + adsorption are internal transfers; total is conserved.
     assert abs(state.total_sulfur_kg_ha() - before) < 1e-9
 
@@ -404,7 +362,6 @@ def test_mass_balance_across_two_cycles_with_inputs_and_outputs() -> None:
         inputs += 15.0
         for day in range(30):
             flux = cycle.daily_step(
-                temperature_c=22.0,
                 plant_demand_kg_ha=0.4,
                 root_fractions=[0.7, 0.2, 0.1],
                 ph_by_layer=[6.0, 6.5, 6.8],
@@ -454,36 +411,6 @@ def test_runtime_emits_sulfur_stress_on_nutrients_phase() -> None:
     )
     s = [e for e in stresses if e.nutrient == "S"]
     assert s and s[0].stress == pytest.approx(0.0)
-
-
-def test_runtime_mineralizes_at_daytick_temperature() -> None:
-    """Soil temperature follows the tick's mean air temperature, 18 C without one."""
-    from datetime import date
-
-    from agrogame.events.calendar import DayTick
-    from agrogame.soil.sulfur.runtime import SulfurRuntime
-
-    def mineralized_for(tmin: float | None, tmax: float | None) -> float:
-        profile = make_profile()
-        bus = EventBus()
-        cycle, _ = _cycle(profile, bus, with_water=False)
-        SulfurRuntime(bus, cycle)
-        events: list[SulfurMineralized] = []
-        bus.subscribe(SulfurMineralized, events.append)
-        bus.emit(
-            DayTick(
-                sim_date=date(2026, 6, 1),
-                phase="nutrients",
-                tmin_c=tmin,
-                tmax_c=tmax,
-            )
-        )
-        return sum(e.amount_kg_ha for e in events)
-
-    cold = mineralized_for(5.0, 15.0)
-    warm = mineralized_for(25.0, 35.0)
-    fallback = mineralized_for(None, None)
-    assert 0.0 < cold < fallback < warm
 
 
 def test_daytick_carries_plant_s_demand() -> None:
