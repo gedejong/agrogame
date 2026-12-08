@@ -122,8 +122,10 @@ potentials (source: yieldgap.org):
 
 ### Calibration priorities
 
-The calibration priorities from the sensitivity analysis and this benchmark
-are in [Sensitivity](sensitivity.md#calibration-priority).
+The calibration priorities from the sensitivity analysis are in
+[Sensitivity](sensitivity.md#calibration-priority). The timing offsets and the
+arid-climate ET overestimate above were this benchmark's input to the
+calibration that followed ([Calibration](calibration.md)).
 
 ### References
 
@@ -140,8 +142,8 @@ are in [Sensitivity](sensitivity.md#calibration-priority).
 ## Realism matrix sweep
 
 `scripts/validate_realism_matrix.py` runs the engine outside the game for
-every crop × soil × climate preset combination (7 crops × 9 soils × 3
-climates = 189 normal-weather seasons) plus drought, wet and hot weather
+every crop × soil combination on three of the four climate presets
+(7 crops × 9 soils × 3 climates = 189 normal-weather seasons) plus drought, wet and hot weather
 scenarios on a stress subset (3 crops × 3 soils × 3 climates × 3 scenarios
 = 81 seasons): 270 seasons in about half a minute. Each season is graded
 against literature bands on its season scalars (biomass, grain, harvest
