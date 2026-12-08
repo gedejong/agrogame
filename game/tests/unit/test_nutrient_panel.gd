@@ -181,7 +181,7 @@ func test_so4_row_is_first_in_details_without_a_band() -> void:
 	assert_eq(keys[keys.find("P") + 1], "SO₄", "configured directly after P")
 	var cfg: Dictionary = NutrientPanel.NUTRIENT_BARS["SO₄"]
 	assert_false(cfg.has("opt_min") or cfg.has("opt_max"), "no cited band (#513)")
-	assert_eq(cfg["icon_glyph"], "S")
+	assert_false(cfg.has("icon_glyph"), "no text glyph as a row icon (#747 C8)")
 	var saved: Variant = ProjectSettings.get_setting("agrogame/display/mass_unit")
 	for unit: String in [UiTheme.MASS_UNIT_GM2, UiTheme.MASS_UNIT_KGHA]:
 		ProjectSettings.set_setting("agrogame/display/mass_unit", unit)
@@ -192,6 +192,9 @@ func test_so4_row_is_first_in_details_without_a_band() -> void:
 		panel.show_layers(layers)
 		var row: HBoxContainer = panel._layer_details[0].get_child(0)
 		assert_eq((row.get_child(1) as Label).text, "SO₄", "first Details row (%s)" % unit)
+		var column: Control = row.get_child(0)
+		assert_eq(column.get_child_count(), 0, "the label names it; no icon")
+		assert_eq(column.custom_minimum_size, Vector2(14, 14), "keeps the 14 px column")
 		var want := "3.5 g/m²" if unit == UiTheme.MASS_UNIT_GM2 else "35.0 kg/ha"
 		var value: Label = row.get_child(3)
 		assert_eq(value.text, want)

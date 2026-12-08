@@ -54,8 +54,8 @@ const NUTRIENT_BARS := {
 	{
 		"name": "SO₄",
 		"color": UiTheme.SUBSTANCE_SULFUR,
+		# No icon, like Fe, Zn and Mn: icon_s_deficiency marks a shortage (#747).
 		"icon": "",
-		"icon_glyph": "S",
 		"max": 60.0,
 		"mass_type": "mass",
 		"tooltip":
