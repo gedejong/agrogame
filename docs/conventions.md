@@ -255,8 +255,8 @@ under `agrogame/` requires either a docs page or an allowlist entry.
 
 ## 9. Pre-commit and CI
 
-Hooks, CI gates and the commands to run them locally are in
-[Quality bar](quality-bar.md).
+The enforced gates, where each runs (pre-commit or CI), and the commands to
+run them locally are in [Quality bar](quality-bar.md).
 
 ## 10. Where things live
 
