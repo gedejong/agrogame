@@ -91,8 +91,8 @@ cutaway. Ready looks like this in the log:
 [API] step response: 1676911 bytes, code=200
 ```
 
-`Error: could not reach backend` in the status label means the API is not
-up on port 8000.
+`Could not start a game. Check that the farm simulation is running.` in the
+status label means the API is not up on port 8000.
 
 Godot prints `ERROR: Condition "det == 0" is true.` with
 `at: invert (core/math/basis.cpp:47)` about 14 times per launch. The source
