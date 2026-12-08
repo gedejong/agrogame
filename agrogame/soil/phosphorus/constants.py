@@ -26,8 +26,6 @@ PH_AVAILABILITY_ANCHORS: tuple[tuple[float, float], ...] = (
     (9.0, 0.0),
 )
 
-# Weekly fixation fraction bounds moved to ``PhosphorusRateParams`` (#320).
-
 # Heavy drainage threshold for minimal P movement (mm/day)
 HEAVY_DRAINAGE_MM: float = 50.0
 

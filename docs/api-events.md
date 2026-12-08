@@ -87,7 +87,7 @@ payload.
 | Event | Key Fields | Description |
 |-------|-----------|-------------|
 | `NitrificationOccurred` | `layer: int`, `amount_kg_ha: float` | NH4 converted to NO3 |
-| `MineralizationOccurred` | `layer: int`, `amount_kg_ha: float` | Organic N released as mineral N |
+| `MineralizationOccurred` | `layer: int`, `amount_kg_ha: float` | Organic N released as mineral N by a standalone N cycle. Not emitted in the game, which builds the cycle with `enable_self_mineralization=False`; SOM mineralisation arrives as `SOMDecomposed` |
 | `DenitrificationOccurred` | `layer: int`, `amount_kg_ha: float` | NO3 lost as N2 gas (anaerobic) |
 | `VolatilizationOccurred` | `layer: int`, `amount_kg_ha: float` | NH3 lost to atmosphere |
 | `NutrientLeached` | `nutrient: str`, `amount_kg_ha: float`, `layer: int` | Nutrient lost below root zone |
@@ -179,15 +179,15 @@ only types and `data` fields it reads, apart from the rows marked "none
 |-------|--------------------|--------|--------|
 | `NutrientStressComputed` | `nutrient`, `stress` | `farm_tiles.gd`, `quick_status_card.gd`, `stress_icons.gd` | Crop stress visuals, the Quick Status Nutrients gauge (minimum over all six nutrients, N, P, S, Fe, Zn and Mn, naming the limiting one) and its advice, deficiency icons (`stress` < 0.5) |
 | `WaterStressComputed` | `stress` (the last one of the day) | `farm_tiles.gd`, `quick_status_card.gd`, `stress_icons.gd` | The Quick Status Water gauge (today's Ks, #660) and its advice, drought icon (`stress` < 0.5) |
-| `FrostDamageApplied` | `severity`, `lai_loss` (snapshots: summed per crop), `threshold_c` (latest, for the row's wording) | `farm_tiles.gd`, `stress_icons.gd` | Crop frost visuals and icon |
-| `HeatDamageApplied` | presence (the heat icon and tint show whenever the event appears, #664), and `threshold_c` (snapshots: days counted per crop, latest threshold). A missing `threshold_c` drops the threshold clause from the status row | `farm_tiles.gd`, `stress_icons.gd` | Crop heat visuals and icon |
+| `FrostDamageApplied` | `severity`, `lai_loss` (snapshots: summed per crop), `threshold_c` (latest, for the row's wording) | `farm_tiles.gd` (`severity`), `stress_icons.gd` (presence), `crop_status.gd` (the snapshot tally) | Crop frost visuals and icon, the crop-status damage row |
+| `HeatDamageApplied` | presence (the heat icon and tint show whenever the event appears, #664), and `threshold_c` (snapshots: days counted per crop, latest threshold). A missing `threshold_c` drops the threshold clause from the status row | `farm_tiles.gd`, `stress_icons.gd` (presence), `crop_status.gd` (the snapshot tally) | Crop heat visuals and icon, the crop-status damage row |
 | `WaterloggingDetected` | none; its presence shows the icon | `stress_icons.gd` | Waterlogging icon |
 | `RedoxChanged` | `eh_mv` | `stress_icons.gd` | Anaerobic icon (`eh_mv` < −100) |
 | `WaterInfiltrated` | none | none (client) | nothing since #647 |
 | `WaterDrained` | none | none (client) | nothing since #647 |
 | `TranspirationByLayer` | none | none (client) | nothing since #647 |
 | `EvaporationTaken`, `RunoffGenerated` | none | none (client) | nothing since #647 |
-| `NitrificationOccurred`, `MineralizationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached` | none | none (client) | nothing since #647 |
+| `NitrificationOccurred`, `MineralizationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached` | none | none (client) | nothing since #647; the game does not emit `MineralizationOccurred` |
 | `PhosphorusFixationOccurred` | none | none (client) | nothing since #647 |
 | `SOMDecomposed` | none | none (client) | nothing since #647 |
 | `CO2Respired` | none | none (client) | nothing since #647 |

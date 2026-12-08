@@ -1,14 +1,15 @@
 """Nitrogen cycle processes wired to water events.
 
-Implements daily nitrogen transformations and leaching in line with
-AGRO-17 acceptance criteria:
+Daily nitrogen transformations and leaching (#17):
 - Track NO3⁻ and NH4⁺ pools per layer
-- Temperature-dependent mineralization (organic N → NH4⁺)
+- SOM-driven mineralization from ``SOMDecomposed`` (organic N → NH4⁺); the
+  cycle's own temperature- and moisture-driven mineralization of
+  ``organic_n`` runs only when ``enable_self_mineralization`` is True, which
+  the orchestrator turns off (#351)
 - Nitrification (NH4⁺ → NO3⁻), DSSAT-CSM ``SOILNI`` (#730, ADR-025)
 - Plant uptake allocated by demand and root distribution
 - Water-event-driven nitrate leaching during cascade
 - Denitrification under anaerobic (near-saturated) conditions
-- Mass-balance check within a small tolerance
 - Fertilizer additions (urea, ammonium nitrate)
 - Per-layer proton budget of the transformations above (#492, ADR-020)
 """
@@ -134,7 +135,7 @@ class NitrogenCycle(RuntimeMemory):
             initial_ph=7.0,
             normalize_root_fractions=True,
         )
-        # SOM-driven N mineralization (AGRO-79)
+        # SOM-driven N mineralization (#78)
         self._som_mineralized_n: list[float] = [0.0] * self._n_layers
         from agrogame.soil.som.events import SOMDecomposed
 
@@ -272,7 +273,7 @@ class NitrogenCycle(RuntimeMemory):
             )
 
     def _on_infiltrated(self, event: WaterInfiltrated) -> None:
-        """Placeholder infiltration hook (no-op for now)."""
+        """Ignore infiltration; the cycle moves NO3 on ``WaterDrained``."""
         return
 
     def _on_transpiration_by_layer(self, event: TranspirationByLayer) -> None:
@@ -308,7 +309,7 @@ class NitrogenCycle(RuntimeMemory):
             )
 
     def _on_som_decomposed(self, event: SOMDecomposed) -> None:
-        """Inject SOM-mineralized N into the NH4 pool (AGRO-79)."""
+        """Inject SOM-mineralized N into the NH4 pool (#78)."""
         if not (0 <= event.layer < self._n_layers):
             return
         if event.mineralized_n_kg_ha > 0:
@@ -379,15 +380,12 @@ class NitrogenCycle(RuntimeMemory):
         plant_uptake = self._take_up_plant(max(0.0, plant_demand_kg_ha), root_fractions)
         self._plant_uptake_kg_ha = plant_uptake
 
-        # Mass balance: inputs - outputs should match Δstorage
+        # This block checks nothing: the condition's result is discarded and
+        # nothing is raised or logged.
         after = self._total_n()
-        # After already updated; compute Δstorage from pools
         delta_storage = after - before_total_n
-        outputs = denitrified + volatilized + plant_uptake  # leaching via events
-        # We cannot know cross-day water leaching totals here; keep balance local
-        # Validate small numerical drift only
+        outputs = denitrified + volatilized + plant_uptake
         if abs(delta_storage + outputs - mineralized + 0.0 - nitrified) > 0.01:
-            # Best-effort guard without raising in production use
             _ = (delta_storage, outputs, mineralized, nitrified)
 
         return NitrogenFluxes(
@@ -722,8 +720,7 @@ class NitrogenCycle(RuntimeMemory):
         CERES ``XMIN`` (DSSAT-CSM ``MZ_NUPTAK.for:211-214``). A shortfall is
         not passed on to other layers. Only uptake is floored; leaching,
         denitrification, nitrification and volatilisation are not, as in
-        DSSAT. A cycle built without a profile has no residual and takes up
-        N exactly as it did before #694.
+        DSSAT. A cycle built without a profile has no residual.
         """
         if total_demand <= 0.0:
             return 0.0

@@ -1,7 +1,6 @@
 """Phosphorus cycle processes wired to water and root events.
 
-Implements daily phosphorus transformations and minimal leaching in line with
-AGRO-25 acceptance criteria:
+Daily phosphorus transformations and minimal leaching (#25):
 - Track plant-available P per layer
 - pH effect on availability (optimal near 6.5–7.0)
 - Fixation rate moving available → fixed P
@@ -81,8 +80,7 @@ class PhosphorusCycle(RuntimeMemory):
         event_bus.subscribe(WaterDrained, self._on_water_drained)
         # Shared per-layer environmental cache (#322): pH and root fractions
         # and their handlers. Phosphorus defaults pH to 6.8 and stores root
-        # fractions without renormalising (only padding), matching the
-        # historical behaviour.
+        # fractions without renormalising (only padding).
         self._env = EnvironmentalCache(
             event_bus,
             self._n_layers,
