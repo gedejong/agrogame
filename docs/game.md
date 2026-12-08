@@ -7,10 +7,10 @@ references:
 key_classes: []
 key_events: []
 primary_tests:
-  - tests/test_economic_ledger.py
-  - tests/test_game_field.py
+  - tests/test_economy.py
+  - tests/test_field_manager.py
   - tests/test_game_turn.py
-related_adrs: [ADR-002, ADR-003, ADR-017]
+related_adrs: [ADR-002, ADR-003, ADR-017, ADR-018]
 ---
 
 # Game

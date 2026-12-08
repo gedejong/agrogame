@@ -1,6 +1,6 @@
 site_name: AgroGame Docs
-repo_url: https://github.com/databuildcompany/agrogame
-repo_name: databuildcompany/agrogame
+repo_url: https://github.com/gedejong/agrogame
+repo_name: gedejong/agrogame
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
@@ -30,21 +30,13 @@ nav:
       - Diagnostics & Plots: plots.md
       - Dashboard: dashboard.md
       - API Events Reference: api-events.md
-      - Architecture (compressed): architecture.md
       - Quality Bar: quality-bar.md
   - Conventions: conventions.md
   - Architecture:
       - Overview: architecture/overview.md
       - Soil Module: architecture/soil-module.md
       - Water Model Abstraction: architecture/water_model_abstraction.md
-      - Plant Module: architecture/plant-module.md
-      - Data Flow: architecture/data-flow.md
       - Ports & Events: architecture/ports-and-events.md
-      - Event-driven Scheduling: architecture/event-driven-scheduling.md
-  - Models:
-      - Water Balance: models/water-balance.md
-      - Nutrient Cycle: models/nutrient-cycle.md
-      - Crop Growth: models/crop-growth.md
   - ADRs:
       - Game State Persistence: adr/ADR-001-game-state-persistence.md
       - Multi-field Architecture: adr/ADR-002-multi-field-architecture.md
@@ -72,7 +64,6 @@ nav:
       - Realism Seed Panel: adr/ADR-024-realism-seed-panel.md
       - Environmental Response Factor Ownership: adr/ADR-025-environmental-response-factor-ownership.md
   - Validation: validation.md
-  - Research: research-correctness.md
   - Configuration: configuration.md
   - Contributing: contributing.md
 theme:

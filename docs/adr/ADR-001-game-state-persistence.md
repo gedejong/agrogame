@@ -1,6 +1,8 @@
 # ADR-001: Game State Format and Persistence
 
-## Status: Proposed
+## Status: Accepted
+
+Implemented by PR #202 (#36, save and load with disk persistence).
 
 ## Context
 

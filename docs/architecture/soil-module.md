@@ -2,7 +2,7 @@
 
 The soil module defines soil profiles and layers and integrates with the soil water model abstraction.
 
-- Profiles are defined in `soils/presets.yaml` and loaded via `agrogame.soil.loader`.
+- Profiles are defined in `data/soils/presets.yaml` and loaded via `agrogame.soil.loader`.
 - Water balance is implemented through a pluggable interface; see [Water Model Abstraction](water_model_abstraction.md).
 
 Key responsibilities:
