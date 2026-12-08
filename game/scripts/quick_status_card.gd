@@ -234,6 +234,7 @@ static func _icon_rect(path: String, box: Vector2) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = box
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE  # the row shows the tooltip
 	return icon
 
 
