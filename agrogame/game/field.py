@@ -1,4 +1,4 @@
-"""Field→Patch→Orchestrator hierarchy (ADR-002, AGRO-108).
+"""Field→Patch→Orchestrator hierarchy (ADR-002).
 
 FieldManager manages N fields, each with M patches. Each patch wraps
 a FullSimulationOrchestrator with its own soil profile, crop, and

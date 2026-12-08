@@ -537,11 +537,11 @@ class FullSimulationOrchestrator(RuntimeMemory):
         # Chemistry — per-layer pH; emits SoilPHUpdated used by N/P (#288)
         self.chem_params = ChemistryParams()
         self.chem_state = ChemistryState.from_layers(n_layers, self.chem_params.base_ph)
-        # Redox dynamics — Eh computation, CH4 production (AGRO-73)
+        # Redox dynamics: Eh computation, CH4 production
         self.redox_state = RedoxState.from_layers(n_layers)
-        # Micronutrients — Fe, Zn, Mn pH-dependent availability (AGRO-214)
+        # Micronutrients: Fe, Zn, Mn pH-dependent availability
         self.micro_state = MicronutrientState.from_profile(profile)
-        # Soil aggregation — aggregate size distribution (AGRO-218)
+        # Soil aggregation: aggregate size distribution
         self.agg_state = SoilAggregationState.from_layers(n_layers)
 
     def _build_soil_modules(self) -> None:
@@ -1328,6 +1328,11 @@ class FullSimulationOrchestrator(RuntimeMemory):
         demand is exactly the deficit to critical, which is 0 while shoot DM
         is at or below 1 kg/ha (before emergence) and 0 whenever the stock is
         at or above critical. It is 0 at MATURITY (#539).
+
+        The one exception is an orchestrator that has no crop preset and is
+        not fallow (``_current_crop is None``): one built with ``crop=None`` and
+        ``fallow=False``, or one between :meth:`harvest` and
+        :meth:`reset_crop`. It returns a fixed 0.1 kg N/ha/day.
         """
         if self._fallow:
             return 0.0

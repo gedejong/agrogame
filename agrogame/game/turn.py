@@ -475,8 +475,8 @@ class GameTurnManager:
     """Season phase, management plan and result for one season (ADR-017).
 
     Days are stepped by the API's single ``/step`` loop (#487) and alerts are
-    raised by :class:`PauseDetector`; this class no longer runs a loop of its
-    own, and subscribes to nothing on the orchestrator's bus.
+    raised by :class:`PauseDetector`; this class runs no loop of its own and
+    subscribes to nothing on the orchestrator's bus.
     """
 
     def __init__(
@@ -497,9 +497,9 @@ class GameTurnManager:
     def close(self) -> None:
         """Retire this manager when the session replaces it (#486).
 
-        Since #470 the manager holds no bus subscription (pause detection reads
-        each patch's day record instead), so there is nothing left to release.
-        Kept so every replacement still goes through one retirement point.
+        The manager holds no bus subscription (pause detection reads each
+        patch's day record), so there is nothing to release. The method exists
+        so every replacement goes through one retirement point.
         """
 
     def revise_plan(self, from_day: int, new_events: list[ManagementEvent]) -> None:
