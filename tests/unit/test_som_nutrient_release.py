@@ -205,7 +205,9 @@ def test_microbial_activity_and_fb_share_change_nothing(element: str) -> None:
             for layer in range(3):
                 bus.emit(_event(layer, 1e-3))
             released.append(before - sum(pools))
-            flux = step(plant_demand_kg_ha=2.0, root_fractions=[0.6, 0.3, 0.1])
+            # Demand above the available stock, so availability limits uptake
+            # and any factor on availability changes the amount taken up.
+            flux = step(plant_demand_kg_ha=500.0, root_fractions=[0.6, 0.3, 0.1])
             uptake.append(flux.plant_uptake_kg_ha)
         return released, uptake
 
