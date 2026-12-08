@@ -108,18 +108,18 @@ def test_ph_events_flow_into_n_and_p_cycles() -> None:
     seen: list[SoilPHUpdated] = []
     bus.subscribe(SoilPHUpdated, lambda e: seen.append(e))
 
-    # Emit a daily buffering update and ensure handlers receive pH
+    # daily_step emits SoilPHUpdated per layer; it ignores target_ph (ADR-020 (b))
     chem.daily_step(target_ph=5.5)
     assert seen, "Expected SoilPHUpdated events to be emitted"
 
     # Now run steps without explicitly passing pH; should use cached values
     _ = chem.ph_by_layer  # ensure property works
-    # After acidifying, nitrification should be reduced vs neutral
+    # target_ph is ignored, so both steps below run at the same pH 7.0
     from copy import deepcopy
 
     # Snapshot
     nstate2 = deepcopy(nstate)
-    # Step with acidic pH
+    # First step
     from agrogame.soil.nitrogen.cycle import NitrogenCycle as NC
 
     nc_acid = NC(
@@ -130,7 +130,7 @@ def test_ph_events_flow_into_n_and_p_cycles() -> None:
     )
     flux_acid = nc_acid.daily_step(temperature_c=25.0)
 
-    # Reset and set neutral pH via buffering then step
+    # Emit pH again (target_ph ignored) and step from the same snapshot
     chem.daily_step(target_ph=7.0)
     nstate3 = deepcopy(nstate)
     nc_neutral = NC(

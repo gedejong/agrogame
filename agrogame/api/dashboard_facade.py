@@ -1,10 +1,9 @@
 """Public façade between ``agrogame.dashboard`` and the simulation engine.
 
-The Streamlit dashboard used to import directly from
-``agrogame.{soil,plant,weather,atmosphere,sim}.*`` — concrete cycles,
-event types, profile dataclasses, and the orchestrator. That gripped the
-engine's internal types and made every refactor risk dashboard breakage
-(see #309 / ADR-011).
+The Streamlit dashboard does not import from
+``agrogame.{soil,plant,weather,atmosphere,sim}.*`` (concrete cycles, event
+types, profile dataclasses, the orchestrator), so an engine refactor does
+not break it (ADR-011).
 
 This module is the *only* surface the dashboard talks to. Everything
 exported here is stable contract: rename a re-export and the dashboard

@@ -435,7 +435,7 @@ class CanopyModule:
         share drives leaf/stem/grain partitioning and LAI. The below-ground
         share is returned on ``CanopyFluxes.root_increment_g_m2`` for the
         caller to route to the root module. ``root_allocation_fraction``
-        defaults to 0.0, which reproduces the pre-#337 shoot-only behaviour.
+        defaults to 0.0, which sends the whole pool to the shoot.
 
         Refs: DSSAT CERES root:shoot; WOFOST FR fraction-to-roots (Boogaard
         et al. 2014); APSIM stage-dependent biomass partitioning.
