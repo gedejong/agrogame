@@ -112,7 +112,8 @@ func test_title_is_sentence_case_and_every_bar_starts_at_one_x() -> void:
 	assert_false((titles[0] as Label).uppercase)
 	var body: VBoxContainer = panel._layer_bodies[0]
 	var bars := {}
-	for row: Node in body.get_children() + body.get_node("Details").get_children():
+	var carbon: Node = body.get_node("OrganicCarbonSummary/TotalRow")
+	for row: Node in body.get_children() + body.get_node("Details").get_children() + [carbon]:
 		if row is HBoxContainer:
 			var name_label: Label = row.get_child(1)
 			var width: float = name_label.get_combined_minimum_size().x
@@ -129,7 +130,7 @@ func test_title_is_sentence_case_and_every_bar_starts_at_one_x() -> void:
 				. x
 			)
 			assert_lte(text_w, width, "%s fits its column" % name_label.text)
-	assert_eq(bars.size(), 13, "every bar row")
+	assert_eq(bars.size(), 14, "every bar row and organic carbon")
 	var bars_cfg: Dictionary = NutrientPanel.NUTRIENT_BARS
 	assert_string_contains(bars_cfg["Eh"]["tooltip"], "what soil microbes breathe: O₂ (oxygen)")
 	assert_string_starts_with(bars_cfg["MWD"]["tooltip"], "Crumb size: the mean weight diameter")
