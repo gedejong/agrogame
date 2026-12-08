@@ -68,7 +68,7 @@ preserving unit-test and standalone-cycle behaviour) the cycle still runs its
 own `organic_n` mineralization and step 4's `MicrobialActivityComputed`
 modulation applies as described.
 
-See also: [events](mdc:docs/events.md), [nitrogen](mdc:docs/nitrogen.md), [water](mdc:docs/water.md), and extracted notes under [Soil Microbiology](mdc:docs/soil-microbiology/index.md).
+See also: [events](mdc:docs/events.md), [nitrogen](mdc:docs/nitrogen.md), and [water](mdc:docs/water.md).
 
 
 ### Initial pool sizing
