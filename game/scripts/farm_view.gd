@@ -1,8 +1,10 @@
 extends Node3D
-## 3D farm view — Phase 2 of 2D→3D migration (ADR-007).
-## Renders 6x6 tile grid as MeshInstance3D with soil PBR shader.
-## Crop billboard sprites (Sprite3D) per tile.
-## Raycast click detection, SOM/moisture shader updates from API.
+## 3D farm view (ADR-007, ADR-022).
+## Renders a GRID_COLS x GRID_ROWS tile grid as MeshInstance3D with the soil
+## tile shader. FarmLayout assigns each tile its field and patch from the
+## game's field list. Crops are meshes built by CropRenderer3D and the
+## per-crop renderers. Raycast click detection; soil colour and moisture
+## shader updates from API.
 
 const CropRenderer3D = preload("res://scripts/crop_renderer_3d.gd")
 
@@ -62,7 +64,7 @@ var _wind_dir: Vector2 = Vector2(0.7, 0.7)
 var _debug_console: DebugConsole = null
 var _debug := FarmViewDebug.new()
 ## Per-patch history: keyed by FarmLayout.patch_key, each an Array[Dictionary].
-## Capped at FarmViewHistory.MAX_HISTORY_DAYS. Cleared on season reset.
+## Capped at FarmViewHistory.MAX_HISTORY_DAYS; never cleared.
 var _daily_history: Dictionary = {}
 var _layout: Array = []  # every field, [{field_id, patches}], as laid out (#516, #600)
 ## Scene changer and title-return delay, swappable so tests can observe them.
@@ -898,7 +900,7 @@ func _take_soil(fields: Dictionary) -> void:
 
 
 func _on_season_complete(success: bool, data: Dictionary) -> void:
-	_on_step_complete(success, data)  # final /step result: show end-of-season state
+	_on_step_complete(success, data)  # show the final result of the run
 	status_label.text = "Season complete" if success else "Could not run the season. Try again."
 
 

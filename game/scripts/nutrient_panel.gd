@@ -427,12 +427,6 @@ func _add_bar_row(
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_container.add_child(icon)
-	elif cfg.get("icon_glyph", ""):
-		var glyph := Label.new()
-		glyph.text = cfg["icon_glyph"]
-		glyph.add_theme_font_size_override("font_size", 11)
-		glyph.add_theme_color_override("font_color", cfg.get("color", Color.WHITE))
-		icon_container.add_child(glyph)
 	row.add_child(icon_container)
 	# Label — nutrient name
 	var lbl := Label.new()
@@ -595,9 +589,9 @@ static func _stress_color(key: String, val: float, opt_min: float, opt_max: floa
 
 func _build_biomass_row(parent: VBoxContainer, biomass: Dictionary) -> void:
 	## Plant biomass (g/m²) proportion bar (#317).
-	## The root portion is only drawn once root biomass is actually reported; the
-	## orchestrator currently supplies root_g_m2 == 0 (tracked in #330), so until
-	## then we render stem-only rather than ship a visibly-wrong "R 0" split.
+	## The root portion is drawn only when root_g_m2 (soil_state's
+	## root_biomass_g_m2, mapped by the soil panel controller) is above 0;
+	## otherwise the bar is stem only.
 	var root_g: float = biomass.get("root_g_m2", 0.0)
 	var stem_g: float = biomass.get("stem_g_m2", 0.0)
 	var has_root: bool = root_g > 0.0
