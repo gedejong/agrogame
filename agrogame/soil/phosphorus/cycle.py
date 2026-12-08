@@ -7,18 +7,19 @@ AGRO-25 acceptance criteria:
 - Fixation rate moving available → fixed P
 - Plant uptake allocated by root distribution
 - Subscribe to water events; tiny P movement under heavy drainage
-- Mass-balance check within a small tolerance
-- Include temperature effects on mineralization
+- Organic P released with the SOM decomposition flux by the layer's C:P
+  (#738, ADR-025 clause 3; :mod:`agrogame.soil.nutrients.som_release`)
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from agrogame.events import EventBus
 from agrogame.soil.water.events import WaterDrained
 from agrogame.soil.nutrients import EnvironmentalCache
+from agrogame.soil.nutrients.som_release import som_release_kg_ha
 
 from agrogame.soil.nitrogen.events import NutrientLeached
 from agrogame.params.memory import RuntimeMemory
@@ -33,6 +34,9 @@ from .constants import (
     HEAVY_DRAINAGE_MM,
     HEAVY_DRAINAGE_P_FRACTION,
 )
+
+if TYPE_CHECKING:
+    from agrogame.soil.som.events import SOMDecomposed
 
 
 # One pending slow-release application in one layer. Defined before the cycle
@@ -75,16 +79,21 @@ class PhosphorusCycle(RuntimeMemory):
 
         # Subscribe to water movement events (minimal P movement)
         event_bus.subscribe(WaterDrained, self._on_water_drained)
-        # Shared per-layer environmental cache (#322): pH, root fractions,
-        # microbe activity and fungal fraction + their handlers. Phosphorus
-        # defaults pH to 6.8 and stores root fractions without renormalising
-        # (only padding), matching the historical behaviour.
+        # Shared per-layer environmental cache (#322): pH and root fractions
+        # and their handlers. Phosphorus defaults pH to 6.8 and stores root
+        # fractions without renormalising (only padding), matching the
+        # historical behaviour.
         self._env = EnvironmentalCache(
             event_bus,
             self._n_layers,
             initial_ph=6.8,
             normalize_root_fractions=False,
         )
+        # Organic P is released with the SOM C flux (#738). Subscribed after
+        # NitrogenCycle, which the orchestrator constructs first.
+        from agrogame.soil.som.events import SOMDecomposed
+
+        event_bus.subscribe(SOMDecomposed, self._on_som_decomposed)
 
     # --- Event handlers -------------------------------------------------
     def _on_water_drained(self, event: WaterDrained) -> None:
@@ -105,10 +114,20 @@ class PhosphorusCycle(RuntimeMemory):
             NutrientLeached(nutrient="P", amount_kg_ha=moved, layer=from_idx)
         )
 
+    def _on_som_decomposed(self, event: SOMDecomposed) -> None:
+        """Release organic P by the layer's SOM C loss (ADR-025 clause 3)."""
+        if not (0 <= event.layer < self._n_layers):
+            return
+        released = som_release_kg_ha(
+            self.state.organic_p[event.layer], event.c_loss_fraction
+        )
+        if released > 0.0:
+            self.state.organic_p[event.layer] -= released
+            self.state.available_p[event.layer] += released
+
     # --- Daily update ---------------------------------------------------
     def daily_step(
         self,
-        temperature_c: float,
         plant_demand_kg_ha: float = 0.0,
         root_fractions: list[float] | None = None,
         ph_by_layer: list[float] | None = None,
@@ -124,30 +143,15 @@ class PhosphorusCycle(RuntimeMemory):
         if ph_by_layer is None:
             ph_by_layer = self._env.ph_by_layer
 
-        temp_factor = 2.0 ** ((temperature_c - 25.0) / 10.0)
-
-        before_total = self._total_p()
-
-        mineralized = 0.0
         fixed = 0.0
-
         for i in range(self._n_layers):
-            moisture_factor = self._moisture_factor(i)
-            mineralized += self._mineralize_layer(i, temp_factor, moisture_factor)
             fixed += self._fix_layer(i, ph_by_layer[i])
 
         plant_uptake = self._take_up_plant(
             max(0.0, plant_demand_kg_ha), root_fractions, ph_by_layer
         )
 
-        after_total = self._total_p()
-        delta_storage = after_total - before_total
-        outputs = fixed + plant_uptake
-        if abs(delta_storage + outputs - mineralized) > 0.02:
-            _ = (delta_storage, outputs, mineralized)
-
         return PhosphorusFluxes(
-            mineralized_kg_ha=mineralized,
             fixed_kg_ha=fixed,
             plant_uptake_kg_ha=plant_uptake,
             leached_kg_ha=0.0,
@@ -196,15 +200,6 @@ class PhosphorusCycle(RuntimeMemory):
         mult = 1.0 + sensitivity * (clay_pct - reference_pct) / reference_pct
         return max(min_mult, min(max_mult, mult))
 
-    def _moisture_factor(self, idx: int) -> float:
-        if self._water_state is None or self._profile is None:
-            return 1.0
-        layer = self._profile.layers[idx]
-        theta = self._water_state.theta[idx]
-        if layer.field_capacity <= 0:
-            return 1.0
-        return max(0.3, min(1.0, theta / layer.field_capacity))
-
     @staticmethod
     def _ph_availability(ph: float) -> float:
         # Piecewise-linear interpolation on anchors
@@ -219,24 +214,6 @@ class PhosphorusCycle(RuntimeMemory):
                 t = (ph - x0) / max(1e-9, (x1 - x0))
                 return y0 + t * (y1 - y0)
         return anchors[-1][1]
-
-    def _mineralize_layer(
-        self, idx: int, temp_factor: float, moisture_factor: float
-    ) -> float:
-        # Monthly mineralization bounds → per-day midpoint (÷30), scaled by
-        # temperature, moisture and microbial activity (dampening only).
-        base_daily_min = self._params.mineralization_monthly_min / 30.0
-        base_daily_max = self._params.mineralization_monthly_max / 30.0
-        activity = self._env.microbe_activity_by_layer[idx]
-        rate = (
-            0.5 * (base_daily_min + base_daily_max) * temp_factor * moisture_factor
-        ) * activity
-        om = self.state.organic_p[idx]
-        m = max(0.0, min(om, om * rate))
-        if m > 0.0:
-            self.state.organic_p[idx] -= m
-            self.state.available_p[idx] += m
-        return m
 
     def _fix_layer(self, idx: int, ph: float) -> float:
         # Weekly fixation fraction, converted to daily (~1/7). Scaled by acidity
@@ -278,13 +255,8 @@ class PhosphorusCycle(RuntimeMemory):
         for i, want in enumerate(wants):
             if want <= 0.0:
                 continue
-            # Fungi can enhance P acquisition via enzymes/mycorrhizae;
-            # apply modest boost with fungal share
-            fb_boost = 1.0 + 0.15 * self._env.fungal_fraction_by_layer[i]
-            avail_eff = (
-                self.state.available_p[i]
-                * self._ph_availability(ph_by_layer[i])
-                * fb_boost
+            avail_eff = self.state.available_p[i] * self._ph_availability(
+                ph_by_layer[i]
             )
             take_p = min(avail_eff, want)
             self.state.available_p[i] -= take_p

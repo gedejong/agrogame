@@ -57,15 +57,14 @@ class MicronutrientCycle(RuntimeMemory):
         self._n_layers = n_layers
         # Shared per-layer environmental cache (#322). Micronutrients only
         # need the pH signal (default 6.8); it does not consume root
-        # fractions or microbe signals, so those handlers are not
-        # subscribed. ``_ph_by_layer`` aliases the cache's list so existing
-        # readers (and test hooks) keep working via in-place mutation.
+        # fractions, so that handler is not subscribed. ``_ph_by_layer``
+        # aliases the cache's list so existing readers (and test hooks) keep
+        # working via in-place mutation.
         self._env = EnvironmentalCache(
             event_bus,
             n_layers,
             initial_ph=6.8,
             subscribe_roots=False,
-            subscribe_microbes=False,
         )
         self._ph_by_layer: list[float] = self._env.ph_by_layer
         self._som_c_by_layer: list[float] = [0.0] * n_layers

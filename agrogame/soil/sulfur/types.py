@@ -15,7 +15,6 @@ class SulfurFluxes:
     and surfaces via :class:`NutrientLeached`, mirroring nitrate.
     """
 
-    mineralized_kg_ha: float
     adsorbed_kg_ha: float
     plant_uptake_kg_ha: float
     leached_kg_ha: float

@@ -146,6 +146,7 @@ class SOMRuntime(RuntimeMemory):
                     pool="all",
                     decomposed_c_kg_ha=fluxes.decomposed_c_kg_ha,
                     mineralized_n_kg_ha=fluxes.mineralized_n_kg_ha,
+                    c_loss_fraction=fluxes.c_loss_fraction,
                 )
             )
         if fluxes.co2_c_kg_ha > 0:
