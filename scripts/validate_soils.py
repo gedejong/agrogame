@@ -14,7 +14,7 @@ KSAT_RANGE: tuple[float, float] = (0.5, 200.0)  # mm/h
 
 
 def main() -> int:
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     violations = []
     for soil_id, profile in lib.soils.items():
         if len(profile.layers) < 3:

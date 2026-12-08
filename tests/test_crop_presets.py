@@ -124,7 +124,7 @@ def test_orchestrator_accepts_crop_preset() -> None:
 
     _load_crop_presets_cached.cache_clear()
     lib = load_crop_presets(Path("data/crops/presets.yaml"))
-    soil_lib = load_soil_presets(Path("soils/presets.yaml"))
+    soil_lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = soil_lib.soils["loam_temperate"]
 
     for crop_name in ["maize", "winter_wheat", "spring_wheat", "grape"]:

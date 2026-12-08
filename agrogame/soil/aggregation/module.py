@@ -100,9 +100,8 @@ class AggregationModule:
         So a layer wholly inside the plow zone gets full destruction, a layer
         wholly below it is untouched, and a layer straddling the plow line is
         destroyed in proportion to its overlap. This matches
-        ``BioporeModule.apply_tillage`` (#215) — both modules treat tillage
-        depth identically, so a single moldboard pass no longer over-destroys
-        the subsoil portion of a straddling layer.
+        ``BioporeModule.apply_tillage`` (#215): both modules treat tillage
+        depth identically.
 
         Ref: Six et al. 2000, SSSAJ — tillage destroys 30–70% of
              macroaggregates in the plow layer.
