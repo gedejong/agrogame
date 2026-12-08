@@ -14,16 +14,24 @@ Targets (typical):
 
 How to run:
 ```bash
-poetry run pytest -k benchmarks -q
-# Compare two CSV series
-poetry run python scripts/compare_series.py --obs tests/data/observed_biomass.csv --sim out/built_crops.yaml --key date --obs-col biomass --sim-col biomass
+poetry run pytest -k benchmarks -q --no-cov
+# Compare an observed and a simulated CSV series that share a key column
+# (no script writes the simulated file; supply your own)
+poetry run python scripts/compare_series.py --obs tests/data/observed_biomass.csv --sim path/to/simulated.csv --key date --obs-col biomass --sim-col biomass
 # Run DSSAT/APSIM trajectory benchmark and GYGA yield comparison
 poetry run python scripts/benchmark_trajectories.py --outdir out/benchmarks
 ```
 
 ---
 
-## DSSAT/APSIM trajectory benchmark (AGRO-91)
+## DSSAT/APSIM trajectory benchmark (#90)
+
+!!! note "Results from before ADR-014"
+    The tables in this section were produced in March 2026 (#90), before
+    [ADR-014](adr/ADR-014-radiation-convention.md) (August 2026) changed the
+    radiation convention and recalibrated the crops. They do not describe the
+    current presets; the [realism matrix sweep](#realism-matrix-sweep) below
+    grades the current ones.
 
 We compare AgroGame daily trajectories against DSSAT CERES-Maize literature-derived
 reference curves for maize across three climates. Reference trajectories use
@@ -85,7 +93,7 @@ Peak timing comparison between DSSAT reference and AgroGame simulation:
 - **Sahel**: LAI peaks ~38 days early. This is the largest discrepancy. Water
   stress triggers early senescence in our model before the reference's peak.
   The `ritchie_coef` and `senescence_rate_per_day` parameters (identified as
-  influential in AGRO-90 sensitivity analysis) are calibration targets.
+  influential in the #89 sensitivity analysis) are calibration targets.
 - **Biomass** peak timing matches well across all climates (0-3 days offset).
 
 ### GYGA yield comparison
@@ -112,15 +120,12 @@ potentials (source: yieldgap.org):
   Close to GYGA water-limited yield, suggesting the water stress module
   is appropriately limiting production in arid conditions.
 
-### Calibration priorities (from AGRO-90 + AGRO-91)
+### Calibration priorities
 
-Combined sensitivity analysis and benchmarking results suggest this calibration order:
-
-1. `flowering_gdd` / `maturity_gdd` — align LAI peak timing per climate (largest discrepancies)
-2. `rue_g_per_mj` — dominates biomass variance (AGRO-90); NL yield gap suggests room to increase
-3. `temp_opt_c` — reduce for Sahel to increase heat stress penalty
-4. `pt_alpha` — tune ET magnitude (currently overestimates in arid climates)
-5. `extinction_coefficient_k` — fine-tune light interception
+The calibration priorities from the sensitivity analysis are in
+[Sensitivity](sensitivity.md#calibration-priority). The timing offsets and the
+arid-climate ET overestimate above were this benchmark's input to the
+calibration that followed ([Calibration](calibration.md)).
 
 ### References
 
@@ -137,8 +142,8 @@ Combined sensitivity analysis and benchmarking results suggest this calibration 
 ## Realism matrix sweep
 
 `scripts/validate_realism_matrix.py` runs the engine outside the game for
-every crop × soil × climate preset combination (7 crops × 9 soils × 3
-climates = 189 normal-weather seasons) plus drought, wet and hot weather
+every crop × soil combination on three of the four climate presets
+(7 crops × 9 soils × 3 climates = 189 normal-weather seasons) plus drought, wet and hot weather
 scenarios on a stress subset (3 crops × 3 soils × 3 climates × 3 scenarios
 = 81 seasons): 270 seasons in about half a minute. Each season is graded
 against literature bands on its season scalars (biomass, grain, harvest
