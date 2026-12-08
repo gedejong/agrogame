@@ -20,7 +20,7 @@ from agrogame.analysis.stats import r2, nse
 
 
 def _run_simple_season(days: int = 60) -> tuple[list[float], list[float]]:
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = lib.soils["loam_temperate"]
     phen = PhenologyModule(
         CropPhenologyParams(
@@ -86,7 +86,7 @@ def test_biomass_time_series_quality() -> None:
     assert nse(expected, biomass) > 0.8
 
 
-@pytest.mark.skip(reason="Benchmark datasets not yet added")
+@pytest.mark.skip(reason="covered by tests/test_benchmarks.py")
 def test_yield_and_phenology_against_benchmark() -> None:
-    # Placeholder for real scenarios (e.g., maize Iowa)
+    # Placeholder; tests/test_benchmarks.py runs the maize Iowa benchmark
     ...

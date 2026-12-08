@@ -32,7 +32,7 @@ def diagnose(
     planting_lai: float | None = None,
     soil_id: str | None = None,
 ) -> None:
-    lib = load_soil_presets(Path("soils/presets.yaml"))
+    lib = load_soil_presets(Path("data/soils/presets.yaml"))
     sid = soil_id or "loam_temperate"
     profile = lib.soils.get(sid) or lib.soils["loam_temperate"]
     bus = EventBus()

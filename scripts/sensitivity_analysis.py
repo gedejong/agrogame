@@ -157,7 +157,7 @@ def run_model(
     # Load defaults (YAML is cached; params are overridden via replace())
     crops = load_crop_presets(Path("data/crops/presets.yaml"))
     climates = load_climate_presets(Path("data/climate/presets.yaml"))
-    soil_lib = load_soil_presets(Path("soils/presets.yaml"))
+    soil_lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = soil_lib.soils["loam_temperate"]
     base_crop = crops.crops[crop_name]
     climate = climates.climates[climate_name]

@@ -19,7 +19,7 @@ def _make_orch(
 ) -> FullSimulationOrchestrator:
     crops = load_crop_presets(Path("data/crops/presets.yaml"))
     climates = load_climate_presets(Path("data/climate/presets.yaml"))
-    soil_lib = load_soil_presets(Path("soils/presets.yaml"))
+    soil_lib = load_soil_presets(Path("data/soils/presets.yaml"))
     profile = soil_lib.soils["loam_temperate"]
     climate = climates.climates["netherlands_temperate"]
     return FullSimulationOrchestrator(
