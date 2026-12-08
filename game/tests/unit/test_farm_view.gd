@@ -35,6 +35,8 @@ class ApiStub:
 	var calls: Array = []
 	var game_reply: Array = [true, {}]
 	var defer_game: bool = false
+	## False makes create_game fail, as an unreachable server does.
+	var create_ok: bool = true
 	## The forecasts asked for, as [field_id, callback], answered by the test.
 	var forecasts: Array = []
 	var _game_cb: Callable
@@ -59,7 +61,7 @@ class ApiStub:
 
 	func create_game(callback: Callable, _fields: Array = []) -> void:
 		calls.append(["create_game"])
-		callback.call(true, {"game_id": "created"})
+		callback.call(create_ok, {"game_id": "created"} if create_ok else {})
 
 	func step_day(game_id: String, days: int, _callback: Callable) -> void:
 		calls.append(["step_day", game_id, days])
@@ -189,8 +191,14 @@ func test_ensure_game_creates_only_without_handover() -> void:
 	var view := _enter("")
 	var api: ApiStub = view._api_client
 	assert_eq(api.calls, [], "nothing to fetch without a hand-over")
+	assert_eq(view.status_label.text, "Click a patch to see its crop and soil")
 	view._on_next_day()
 	assert_eq(api.calls, [["create_game"], ["step_day", "created", 1]])
+	view._game_id = ""
+	api.create_ok = false
+	view._on_next_day()
+	var down := "Could not start a game. Check that the farm simulation is running."
+	assert_eq(view.status_label.text, down, "a failed create (#742)")
 
 
 func test_one_patch_scenario_fills_all_columns() -> void:

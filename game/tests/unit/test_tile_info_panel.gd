@@ -210,3 +210,16 @@ func test_n_available_and_grain_in_kg_ha_mode() -> void:
 		var texts := _mass_texts(UiTheme.MASS_UNIT_KGHA, update)
 		assert_eq(texts[0], "N available: 22.7 kg/ha", "already kg/ha")
 		assert_eq(texts[1], "Grain: 5000 kg/ha", "g/m² × 10; main read 500 kg/ha")
+
+
+## #742: the empty History names the button to press, and the title is the
+## crop's display name in sentence case.
+func test_empty_history_names_the_next_day_button() -> void:
+	var panel := PanelContainer.new()
+	panel.set_script(TileInfoPanel)
+	add_child_autofree(panel)
+	panel.show_history([], "Sandy - Temperate", "spring_wheat")
+	var texts: Array = panel.find_children("*", "Label", true, false).map(
+		func(l: Label) -> String: return l.text
+	)
+	assert_eq(texts, ["Spring wheat · Sandy - Temperate", "Press Next day to see history"])

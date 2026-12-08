@@ -202,6 +202,8 @@ func test_view_soil_explains_why_it_cannot_open() -> void:
 	view._deselect()
 	view.soil_view_btn.pressed.emit()
 	assert_eq(view.status_label.text, "Select a patch to view its soil")
+	view._on_plant_pressed()
+	assert_eq(view.status_label.text, "Select a patch to plant")
 	view._last_step_data = {}
 	view._select_tile(1, 3)
 	view.soil_view_btn.pressed.emit()
