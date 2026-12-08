@@ -115,14 +115,14 @@ func test_the_cards_refresh_after_a_step_a_plant_and_a_harvest() -> void:
 	var step := {"day_number": 2, "date": "d", "weather": {}}
 	step["patches"] = {"field_1": [maize], "field_2": [wheat]}
 	view._on_step_complete(true, step)
-	assert_eq(_texts(view)[0], "Field 1 · maize\nvegetative · OK")
+	assert_eq(_texts(view)[0], "Field 1 · maize\nvegetative")
 	assert_eq(_texts(view)[1], "Field 2 · spring wheat\nvegetative · Water 32")
 	var reply := {"cost_credits": 40, "balance_credits": 900}
 	view._on_harvest_complete(true, reply, "spring_wheat", "field_2", 0)
-	assert_eq(_texts(view)[1], "Field 2 · bare\nOK", "Harvest bares it")
+	assert_eq(_texts(view)[1], "Field 2 · bare", "Harvest bares it")
 	view._on_plant_complete(true, reply, "sorghum", "field_2", 0)
-	assert_eq(_texts(view)[1], "Field 2 · sorghum\nplanted · OK", "Plant sows it")
-	assert_eq(_texts(view)[0], "Field 1 · maize\nvegetative · OK", "field_1 is untouched")
+	assert_eq(_texts(view)[1], "Field 2 · sorghum\nplanted", "Plant sows it")
+	assert_eq(_texts(view)[0], "Field 1 · maize\nvegetative", "field_1 is untouched")
 
 
 func test_the_strip_clears_the_status_line_and_the_quick_status_card() -> void:
@@ -146,7 +146,7 @@ func test_the_loaded_scenarios_crops_show_before_any_step() -> void:
 	for tile: Dictionary in view._tile_data:
 		var crop: String = "maize" if tile["field_id"] == "field_1" else "spring_wheat"
 		assert_eq([tile["crop_key"], tile["crop_stage"], tile["crop_stage_name"]], [crop, 1, ""])
-	var planted := ["Field 1 · maize\nplanted · OK", "Field 2 · spring wheat\nplanted · OK"]
+	var planted := ["Field 1 · maize\nplanted", "Field 2 · spring wheat\nplanted"]
 	assert_eq(_texts(view), planted)
 	assert_true(view._quick_status._tile_label.text.begins_with("Maize"), "the card names it")
 	assert_eq(view._quick_status._recommendation_label.text, "Sown, not yet emerged.")
@@ -168,4 +168,4 @@ func test_a_bare_patch_stays_bare_and_only_sown_tiles_are_redrawn() -> void:
 		assert_eq(view._tile_data[i]["crop_key"], "maize" if sown else "", "tile %d" % i)
 		var marker: Node = (view._crop_sprites[i][0] as Node3D).get_child(0)
 		assert_eq(marker.is_queued_for_deletion(), sown, "tile %d redrawn only if sown" % i)
-	assert_eq(_texts(view)[1], "Field 2 · bare\nOK")
+	assert_eq(_texts(view)[1], "Field 2 · bare")

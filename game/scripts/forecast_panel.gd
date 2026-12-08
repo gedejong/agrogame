@@ -12,9 +12,11 @@ const ICON_RAIN := "res://assets/icons/icon_rain.svg"
 const WATER_STRESS_WARN := 0.6
 ## Names both projected quantities and their units (#689).
 const PROJECTION_TOOLTIP := (
-	"W: projected transpiration as % of its potential (Ta/Tp).\n"
-	+ "N: projected root-zone mineral N (NO3 + NH4) in kg/ha, at today's rates."
+	"W: the water the crop is projected to use, as a share of what it would use with ample water.\n"
+	+ "N: projected nitrate and ammonium in the root zone, in kg/ha, at today's rates."
 )
+## Says what W and N mean on screen, under the header (#742).
+const LEGEND := "W: crop water supply. N: soil nitrogen, kg/ha."
 
 var _days: Array = []
 
@@ -42,11 +44,16 @@ func _rebuild_display() -> void:
 	add_child(bg)
 
 	var header := Label.new()
-	header.text = "5-Day Outlook"
-	header.uppercase = true
+	header.text = "5-day outlook"
 	header.add_theme_font_size_override("font_size", 12)
 	header.add_theme_color_override("font_color", UiTheme.HEADER_COLOR)
 	content.add_child(header)
+	if not _days.is_empty():
+		var legend := Label.new()
+		legend.text = LEGEND
+		legend.add_theme_font_size_override("font_size", 9)
+		legend.add_theme_color_override("font_color", UiTheme.MUTED_COLOR)
+		content.add_child(legend)
 
 	for day: Dictionary in _days:
 		var row := HBoxContainer.new()

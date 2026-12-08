@@ -38,7 +38,7 @@ func show_pools(pools: Dictionary) -> void:
 		child.queue_free()
 	add_theme_constant_override("separation", 2)
 	tooltip_text = (
-		"Total organic carbon in this layer. Expand the arrow to see the three SOM pools.\n"
+		"Total organic carbon in this layer. Expand the arrow to see its three pools.\n"
 		+ "Gold segments show labile / intermediate / stable shares, not soil health.\n"
 		+ "Carbon stock is not total organic matter mass."
 	)
@@ -60,7 +60,7 @@ func show_pools(pools: Dictionary) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(icon)
 	var label := Label.new()
-	label.text = "C total"
+	label.text = "Organic carbon"
 	label.custom_minimum_size.x = 40
 	label.add_theme_font_size_override("font_size", 10)
 	label.add_theme_color_override("font_color", UiTheme.SUBSTANCE_CARBON)

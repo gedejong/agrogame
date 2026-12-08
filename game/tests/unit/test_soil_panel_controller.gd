@@ -90,8 +90,8 @@ func test_tile_info_panel_opens_where_it_is_told() -> void:
 
 func test_depth_labels_come_from_layer_thickness() -> void:
 	# sandy_subsaharan and clay_temperate, data/soils/presets.yaml (#646).
-	assert_eq(_labels(_soil([20.0, 40.0, 50.0])), ["0–20cm", "20–60cm", "60–110cm"])
-	assert_eq(_labels(_soil([30.0, 35.0, 40.0])), ["0–30cm", "30–65cm", "65–105cm"])
+	assert_eq(_labels(_soil([20.0, 40.0, 50.0])), ["0–20 cm", "20–60 cm", "60–110 cm"])
+	assert_eq(_labels(_soil([30.0, 35.0, 40.0])), ["0–30 cm", "30–65 cm", "65–105 cm"])
 	var no_thickness := {"n_no3": [1.0, 2.0, 3.0]}
 	assert_eq(_labels(no_thickness), ["Layer 1", "Layer 2", "Layer 3"])
 

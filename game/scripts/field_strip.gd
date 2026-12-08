@@ -10,7 +10,9 @@ extends PanelContainer
 ## (QuickStatusCard.advised_gauge, which compute_recommendation also calls), with
 ## the value the card shows, so the strip and the card cannot disagree (#472 G3;
 ## #602 amendment of 2026-11-25). Growth never appears: a field whose only
-## problem is growth behind potential reads OK, as its advice asks for no action.
+## problem is growth behind potential shows no attention, as its advice asks for
+## no action. A healthy field's card says nothing more (#742 D2): a badge shows a
+## non-default state only.
 
 ## Emitted when the player presses `field_id`'s card.
 signal field_pressed(field_id: String)
@@ -91,13 +93,14 @@ func cards() -> Array[Button]:
 
 
 ## "Field 2 · maize" over "vegetative · Water 32": the field, its crop, its stage
-## (left out on a bare field) and its attention.
+## (left out on a bare or mixed field) and its attention (left out when no advice
+## asks for an action). With neither, the card is the first line alone.
 static func card_text(field_id: String, tiles: Array) -> String:
-	var status := attention_text(tiles)
-	var stage := stage_text(tiles)
-	if not stage.is_empty():
-		status = stage + SEP + status
-	return "%s%s%s\n%s" % [ActiveField.display_name(field_id), SEP, crop_text(tiles), status]
+	var parts := [stage_text(tiles), attention_text(tiles)].filter(
+		func(p: String) -> bool: return not p.is_empty()
+	)
+	var head := "%s%s%s" % [ActiveField.display_name(field_id), SEP, crop_text(tiles)]
+	return head if parts.is_empty() else head + "\n" + SEP.join(parts)
 
 
 ## The tiles of `tile_data` laid out as `field_id`, in tile order.
@@ -105,24 +108,22 @@ static func tiles_of_field(field_id: String, tile_data: Array) -> Array:
 	return tile_data.filter(func(t: Dictionary) -> bool: return t.get("field_id", "") == field_id)
 
 
-## The field's one crop ("spring wheat"), "mixed" when its tiles carry more than
-## one crop (a bare patch beside a crop counts as one), or "bare" when none has one.
+## The field's one crop ("spring wheat"), "mixed crops" when its tiles carry more
+## than one crop (a bare patch beside a crop counts as one), or "bare" when none has one.
 static func crop_text(tiles: Array) -> String:
 	var crops := _distinct(tiles.map(func(t: Dictionary) -> String: return t.get("crop_key", "")))
 	if crops.size() > 1:
-		return "mixed"
+		return "mixed crops"
 	if crops.is_empty() or String(crops[0]).is_empty():
 		return "bare"
 	return String(crops[0]).replace("_", " ")
 
 
-## The field's one engine stage ("grain fill"), "mixed" when its tiles differ, or
-## "" on a bare field. A crop sown but not yet stepped is "planted", as on the card.
+## The field's one engine stage ("grain fill"), or "" when its tiles differ or on
+## a bare field. A crop sown but not yet stepped is "planted", as on the card.
 static func stage_text(tiles: Array) -> String:
 	var stages := _distinct(tiles.map(func(t: Dictionary) -> String: return _stage_of(t)))
-	if stages.size() > 1:
-		return "mixed"
-	return "" if stages.is_empty() else String(stages[0]).replace("_", " ")
+	return "" if stages.size() != 1 else String(stages[0]).replace("_", " ")
 
 
 static func _stage_of(tile: Dictionary) -> String:
@@ -133,7 +134,7 @@ static func _stage_of(tile: Dictionary) -> String:
 
 
 ## The gauge the card advises on, over the field's `tiles`, as "<label> <int>"
-## ("Water 32") with the card's label and displayed value, else "OK" when no
+## ("Water 32") with the card's label and displayed value, else "" when no
 ## tile's advice asks for an action. Water or Nutrients come before Root zone,
 ## as in the card's advice; within that the lowest value wins, a tie going to
 ## Water, then to the earlier tile.
@@ -149,7 +150,7 @@ static func attention_text(tiles: Array) -> String:
 			best_key = key
 			best = score
 	if best_key.is_empty():
-		return "OK"
+		return ""
 	return "%s %d" % [_label_of(best_key), floori(best + 1e-6)]  # the card's rounding
 
 

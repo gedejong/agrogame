@@ -7,6 +7,15 @@ const FarmViewScene = preload("res://scenes/farm_view.tscn")
 const FarmViewTest = preload("res://tests/unit/test_farm_view.gd")
 
 
+## The status-line assertions read the debug tile readout (#742 D1), so it is on here.
+func before_each() -> void:
+	ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, true)
+
+
+func after_each() -> void:
+	ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, null)
+
+
 func test_root_zone_gauge_ignores_som_and_surface_theta() -> void:
 	# #629: SOM is not an input. #660: nor is the uncited surface-theta optimum;
 	# the gauge reads available over total available water in the root zone.
@@ -35,7 +44,7 @@ func test_card_title_uses_the_given_soil_name() -> void:
 	var card := QSC.new()
 	add_child_autofree(card)
 	card.show_status({"crop_key": "maize", "crop_stage": 0}, "Loam - Temperate")
-	assert_eq(card._tile_label.text, "Maize — Loam - Temperate")
+	assert_eq(card._tile_label.text, "Maize · Loam - Temperate")
 
 
 func test_status_line_shows_soil_name_and_som_with_unit() -> void:
@@ -70,7 +79,7 @@ func test_status_line_shows_soil_name_and_som_with_unit() -> void:
 	)
 	view._select_tile(0, 0)
 	assert_eq(view.status_label.text, "[0,0] Loam - Temperate | maize | SOM 7,345 gC/m² | θ 0.11")
-	assert_eq(view._quick_status._tile_label.text, "Maize — Loam - Temperate")
+	assert_eq(view._quick_status._tile_label.text, "Maize · Loam - Temperate")
 	view._on_quick_status_history()
 	var panel: PanelContainer = view._soil_panel._tile_info_panel
 	var titles: Array = panel.find_children("*", "Label", true, false).filter(

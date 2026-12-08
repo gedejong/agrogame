@@ -26,15 +26,19 @@ const GAUGE_DEFS: Array[Dictionary] = [
 		"label": "Water",
 		"tip":
 		(
-			"Water supply today: actual over potential transpiration (Ks)."
-			+ " The drought alert fires below 40."
+			"Water the crop can use today, as a share of what it would use with ample water."
+			+ " The drought alert goes off below 40."
 		),
 	},
 	{
 		"key": "nutrient",
 		"icon": "🌿",
 		"label": "Nutrients",
-		"tip": "Scarcest nutrient today (N, P, S, Fe, Zn, Mn), the one limiting growth.",
+		"tip":
+		(
+			"The scarcest nutrient today, the one limiting growth: nitrogen, phosphorus,"
+			+ " sulfur, iron, zinc or manganese."
+		),
 	},
 	{
 		"key": "growth",
@@ -52,8 +56,8 @@ const GAUGE_DEFS: Array[Dictionary] = [
 		"label": "Root zone",
 		"tip":
 		(
-			"Plant-available water left in the root zone. '!' once the crop's"
-			+ " readily available water (FAO-56) is used up."
+			"Plant-available water left in the root zone. '!' once the water the crop"
+			+ " takes up easily is used up."
 		),
 	},
 ]
@@ -102,11 +106,10 @@ func show_status(tile_data: Dictionary, soil_type: String) -> void:
 	# Tile header
 	_tile_label = Label.new()
 	var crop_key: String = tile_data.get("crop_key", "")
-	var crop_text: String = crop_key.capitalize() if not crop_key.is_empty() else "Empty"
-	_tile_label.text = "%s — %s" % [crop_text, soil_type]
+	var crop_text := CropStatus.display_name(crop_key) if not crop_key.is_empty() else "No crop"
+	_tile_label.text = "%s · %s" % [crop_text, soil_type]
 	_tile_label.add_theme_font_size_override("font_size", 12)
 	_tile_label.add_theme_color_override("font_color", UiTheme.TEXT_PRIMARY)
-	_tile_label.uppercase = true
 	_tile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # a long soil name wraps (#630)
 	vbox.add_child(_tile_label)
@@ -148,7 +151,7 @@ func show_status(tile_data: Dictionary, soil_type: String) -> void:
 	history_btn.pressed.connect(func() -> void: history_requested.emit())
 	btn_row.add_child(history_btn)
 	var soil_btn := Button.new()
-	soil_btn.text = "View Soil"
+	soil_btn.text = "View soil"
 	soil_btn.add_theme_font_size_override("font_size", 10)
 	UiTheme.style_button(soil_btn)
 	soil_btn.pressed.connect(func() -> void: soil_view_requested.emit())
@@ -367,7 +370,7 @@ static func _nutrient_advice(name: String, stage: String) -> String:
 			# days into grain fill.
 			return "Nitrogen is limiting growth, but fertilizer this late adds little yield."
 		"phosphorus":
-			return "Phosphorus is limiting growth. Apply TSP."
+			return "Phosphorus is limiting growth. Apply triple superphosphate."
 	# No S product is priced until #509.
 	return "%s is limiting growth." % name.capitalize()
 

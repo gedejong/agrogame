@@ -24,7 +24,7 @@ extends RefCounted
 const NO_VALUE := "—"
 const HEAT_KEY := "HeatDamageApplied"
 const FROST_KEY := "FrostDamageApplied"
-const DVS_NOTE := "DVS 0 = sowing, 1 = flowering, 2 = maturity."
+const DVS_NOTE := "Development runs from 0 (sowing) through 1 (flowering) to 2 (maturity)."
 
 ## Per engine stage: [cereal label, grape label, cereal BBCH, grape BBCH].
 const STAGES := {
@@ -37,8 +37,16 @@ const STAGES := {
 }
 
 
-## The stage row: "<label> · DVS 1.62", a label alone at maturity or when no DVS
-## is known yet, "Sown" for a crop not yet stepped, and "—" for a bare tile.
+## A crop's name for the player (#742): "Spring wheat" for "spring_wheat", the
+## first letter upper-cased only. Lower-case it inside a sentence.
+static func display_name(crop_key: String) -> String:
+	var words := crop_key.replace("_", " ")
+	return words.left(1).to_upper() + words.substr(1)
+
+
+## The stage row: "<label> · development 1.62", a label alone at maturity or when
+## no development stage is known yet, "Sown" for a crop not yet stepped, and "—"
+## for a bare tile. The figure is the WOFOST development stage (DVS).
 static func stage_text(stage_name: String, dev_stage: float, crop_key: String) -> String:
 	if crop_key.is_empty():
 		return NO_VALUE
@@ -48,16 +56,19 @@ static func stage_text(stage_name: String, dev_stage: float, crop_key: String) -
 	var label: String = STAGES[name][_col(crop_key)]
 	if name == "maturity" or dev_stage < 0.0:
 		return label
-	return "%s · DVS %.2f" % [label, dev_stage]
+	return "%s · development %.2f" % [label, dev_stage]
 
 
-## The stage row's tooltip: the stage's BBCH range and the DVS scale.
+## The stage row's tooltip: the stage's BBCH range and the development scale.
 static func stage_tooltip(stage_name: String, crop_key: String) -> String:
 	var name := "planted" if stage_name.is_empty() else stage_name
 	if crop_key.is_empty() or not STAGES.has(name):
 		return DVS_NOTE
 	var row: Array = STAGES[name]
-	return "%s: BBCH %s. %s" % [row[_col(crop_key)], row[2 + _col(crop_key)], DVS_NOTE]
+	var bbch: String = row[2 + _col(crop_key)]
+	return (
+		"%s: BBCH %s on the standard growth-stage scale. %s" % [row[_col(crop_key)], bbch, DVS_NOTE]
+	)
 
 
 ## "Roots 108 cm", or "Roots —" for a bare tile or a depth of zero.
@@ -101,7 +112,7 @@ static func damage_lines(tile: Dictionary) -> Array[Dictionary]:
 					"kind": "frost",
 					"text":
 					(
-						"%s: %s%s, LAI −%.2f"
+						"%s: %s%s, leaf area index −%.2f"
 						% [word, _days(frost_days), _clause("below", limit), loss]
 					),
 				}
