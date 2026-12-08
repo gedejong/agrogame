@@ -17,9 +17,11 @@ should fail CI on a PR. Updated as part of #297 (Phase 4 of #293).
 | Cyclomatic complexity | `xenon` | B/B/C (`--max-average B --max-modules B --max-absolute C`) | CI + pre-commit (manual) |
 | Import contracts | `import-linter` | `.importlinter` — all 11 contracts (see [Import-linter contracts](#import-linter-contracts)) | CI + pre-commit (manual) |
 | Test suite | `pytest --cov` | Coverage floor 92% (`pyproject.toml` `[tool.pytest.ini_options]`) | CI + pre-commit (manual) |
+| Benchmarks | `AGRO_BENCH=1 pytest -q -k benchmarks --no-cov` | `.github/workflows/benchmarks.yml`; hook `bench-pre-push` | CI (Benchmarks) + pre-commit (manual) |
 | Realism (literature) | `pytest tests/integration/test_realism.py -n 4 --no-cov -o addopts=""` | Literature-cited ranges per assertion, on the seed panel 42-51 ([ADR-024](adr/ADR-024-realism-seed-panel.md)) | CI (second step of the `test` job) |
 | Dead code | `vulture` (#297) | `--min-confidence 80` against `vulture-whitelist.py` | CI + pre-commit (manual) |
-| Dependency hygiene | `deptry` | `[tool.deptry]` allowlist | CI |
+| Defensive coding | `scripts/check_defensive_coding.py agrogame` | Flags bare `except:` and `except Exception`/`BaseException` whose body is only `pass`; hook `defensive-coding` | pre-commit (manual) only; not run in CI |
+| Dependency hygiene | `deptry` | `[tool.deptry]` allowlist | CI + pre-commit (manual) |
 | KB ↔ package binding | `scripts/check_docs_coverage.py` | Allowlist in script + `docs/knowledge-base-schema.json` | CI + pre-commit (manual) |
 | Canonical class docstrings | `scripts/check_class_docstrings.py` | 100% on `*Params`/`*State`/`*Module`/`*Runtime` | CI + pre-commit (manual) |
 | Internal-link integrity | `scripts/check_docs_coverage.py` | Bundled with KB check | CI + pre-commit (manual) |
@@ -28,6 +30,7 @@ should fail CI on a PR. Updated as part of #297 (Phase 4 of #293).
 | Docs build | `mkdocs build --strict` | `mkdocs.yml` | CI |
 | GDScript lint | `gdlint` | `gdtoolkit` defaults | pre-commit + CI |
 | GDScript format | `gdformat --check` | `gdtoolkit` defaults | pre-commit + CI |
+| GDScript tests | GUT (`make test-game`) | `game/.gutconfig.json`; hook `gut-tests` skips when `godot` is not on `PATH` | CI (Godot CI, on changes under `game/`) + pre-commit (manual) |
 | GDScript test coverage | `game/tests/check_coverage.sh 100` | 100% file coverage | pre-commit + CI |
 
 ## Mypy strictness roadmap
@@ -118,7 +121,12 @@ poetry run xenon --max-average B --max-modules B --max-absolute C \
 poetry run lint-imports --config .importlinter
 poetry run vulture agrogame vulture-whitelist.py --min-confidence 80
 poetry run deptry agrogame
+poetry run python scripts/check_defensive_coding.py agrogame
 poetry run pytest --cov
+AGRO_BENCH=1 poetry run pytest -q -k benchmarks --no-cov
+
+# Godot
+make test-game
 
 # Documentation
 poetry run mkdocs build --strict

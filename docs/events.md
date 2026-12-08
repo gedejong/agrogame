@@ -7,7 +7,7 @@ key_classes: [BaseEvent, EventBus, EventHandlerError]
 key_events: []
 primary_tests:
   - tests/test_event_bus.py
-  - tests/test_events.py
+  - tests/test_event_recorder.py
 related_adrs: [ADR-002]
 ---
 

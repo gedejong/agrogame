@@ -1,6 +1,10 @@
 # ADR-003: Economic Model Scope
 
-## Status: Proposed
+## Status: Accepted
+
+Implemented on main by commit `faae6b43` (2026-03-28, economic ledger with
+costs, revenue and settlement); `gedejong/agrogame` has no pull
+request for it.
 
 Amended by [ADR-018](ADR-018-continuous-simulation.md) (2026-11-18): there is
 no season-end settlement or season reset, revenue arises only at Harvest, and
