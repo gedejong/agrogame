@@ -1,7 +1,11 @@
 # ADR-007: Migration from 2D Sprites to 3D Rendering with 2.5D Appearance
 
 ## Status
-Proposed
+Accepted
+
+Implemented by PRs #168 (phase 0), #169 (phase 1), #170 (phase 2), #171
+(phase 3), #173 (phase 4), #176 (phase 6) and #184 (legacy 2D scene
+removed). Phase 5, the surrounding terrain, is issue #161, which is open.
 
 Item 4 (soil cutaway) is amended by [ADR-022](ADR-022-diorama-presentation.md)
 (accepted, 2026-11-25): the pit cutaway is retired in favour of the diorama slab's

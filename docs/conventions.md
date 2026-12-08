@@ -2,8 +2,7 @@
 
 Concise reference for AgroGame Python conventions. Aimed at someone landing a
 new module: read this in five minutes, then go build. Documents what the
-codebase already does — not aspirational future state. Drift fixes are tracked
-under audit umbrella **#280**.
+codebase already does — not aspirational future state.
 
 For frontend (Godot/GDScript) conventions, see
 [CLAUDE.md](https://github.com/gedejong/agrogame/blob/main/CLAUDE.md) §
@@ -33,7 +32,7 @@ modules: `agrogame/soil/micronutrients/`, `agrogame/soil/redox/`.
 |--------|-----------|--------|
 | `agrogame/sim/` | Flat (`orchestrator.py`, `engine.py`, `builder.py`, `calendar.py`, `management.py`) | Composition root — no domain state of its own |
 | `agrogame/soil/som/` | `pools.py` instead of `state.py` | Three-pool RothC names the pool, not generic state |
-| `agrogame/soil/microbes/` | `biomass.py` + `responses.py` | Pre-canonical; rename tracked in #288 |
+| `agrogame/soil/microbes/` | `biomass.py` + `responses.py` | Pre-canonical |
 | `agrogame/soil/water/` | Adds `models/` sub-package, `legacy.py`, `scs.py`, `constants.py`, `types.py` | Multiple water-balance implementations + SCS curve number table |
 | `agrogame/soil/canopy/`, `phenology/`, `agrogame/plant/roots/` | `types.py` replaces `state.py`; extra `factory.py` builds the module from presets | Older convention from before the canonical shape was agreed; rename optional |
 | `agrogame/atmosphere/` | Only contains `et/` | Single-child wrapper — collapse if no second child appears |
@@ -54,7 +53,7 @@ add a row to the table above.
 
 The runtime suffix may be plural (`BioporesRuntime`) when the domain itself
 is plural and the singular form looks awkward — `*Module` and `*Params` stay
-singular regardless. Ad-hoc and not worth a rename; flagged for review under #282.
+singular regardless. Ad-hoc and not worth a rename.
 
 ### Pydantic vs dataclass
 
@@ -134,8 +133,8 @@ Past-tense for **state changes**: `WaterDrained`, `RootDepthChanged`,
 `WaterStressComputed`, `NutrientStressComputed`, `MicrobialActivityComputed`.
 
 Some legacy events still use the present tense (`PoreNetworkComputed`,
-`LAIUpdated`, `AggregateStructureUpdated`, `SoilPHUpdated`). These are
-flagged for renaming in **#283**; new events must follow this rule.
+`LAIUpdated`, `AggregateStructureUpdated`, `SoilPHUpdated`). New events must
+follow this rule.
 
 When in doubt: did the event signal a side-effect on a `*State` instance?
 → past tense (`*Updated`, `*Occurred`). Did the event carry a value derived
@@ -144,6 +143,14 @@ from current state? → `*Computed`.
 Events are frozen `@dataclass` subclasses of `agrogame.events.BaseEvent`.
 Payloads must be lightweight (lists/tuples of primitives, not whole state
 objects).
+
+Event handlers:
+- are fast, with no blocking I/O;
+- take minimal payloads with validated types;
+- do not mutate another module's state.
+
+`EventBus.emit` debug-logs every event. An exception a handler raises
+propagates out of `EventBus.emit`; see [Events](events.md).
 
 ## 5. Variable naming
 
@@ -188,6 +195,10 @@ Use `tests/conftest.py` fixtures for anything cross-cutting. Local helpers
 (like `_loam_profile()`) duplicated across test modules should be promoted —
 extraction tracked in **#286**.
 
+Tests that need an optional extra (`api` for FastAPI, `dashboard` for
+Streamlit and Plotly) skip when it is absent, with `pytest.importorskip`
+(for example `tests/test_dashboard_import.py`).
+
 ## 7. Coverage exclusions
 
 `.coveragerc` currently excludes (verbatim):
@@ -205,8 +216,7 @@ Criterion when proposing a new exclusion: is the code a thin wrapper around
 an optional dep, or a CLI bootstrap that's exercised by smoke tests but not
 worth full coverage? If yes, add to `.coveragerc` and note here.
 
-The base coverage threshold is **92%** (was 97% before optional-extras
-exclusions; current effective coverage hovers around 95%).
+The base coverage threshold is **92%**; see [Quality bar](quality-bar.md).
 
 ## 8. Knowledge-base pages
 
@@ -245,17 +255,8 @@ under `agrogame/` requires either a docs page or an allowlist entry.
 
 ## 9. Pre-commit and CI
 
-Pre-commit (fast, ~5 s): `black`, `ruff`, `flake8`, `gdlint`, `gdformat`,
-file-coverage check.
-
-Manual stage (CI mirror): `mypy`, `xenon`, `importlinter`, `deptry`, full
-`pytest`, GUT (Godot tests). Run with
-`pre-commit run --hook-stage manual --all-files`.
-
-`vulture --min-confidence 80` runs in CI (`quality.yml`) but **not** in
-pre-commit by design — false positives on dataclass fields and event
-payloads make the local hook noisy. Safe to add later if a config tightens
-the false-positive rate.
+Hooks, CI gates and the commands to run them locally are in
+[Quality bar](quality-bar.md).
 
 ## 10. Where things live
 
@@ -271,5 +272,5 @@ the false-positive rate.
 | Architecture decisions | `docs/adr/ADR-*.md` |
 
 When you find code that violates these conventions, first check the
-exception table in §1. If it's not there, file an audit follow-up issue
-labelled `audit:#280` with a clear "what / why / where".
+exception table in §1. If it's not there, file an issue with a clear
+"what / why / where".
