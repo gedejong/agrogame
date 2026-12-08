@@ -11,7 +11,7 @@ const PANEL_NAME := "SoilAnalysisPanel"
 const WIDTH := 260.0
 const MARGIN := 16.0  # from the screen's top and right edges and the bottom bar
 ## Row label -> the soil_state array it reads, and the value shown where a
-## layer lacks one (as the cutaway's column builder showed them).
+## layer lacks one.
 const ROW_KEYS := {
 	"NO₃": ["n_no3", 0.0],
 	"NH₄": ["n_nh4", 0.0],
