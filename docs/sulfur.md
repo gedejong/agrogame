@@ -21,7 +21,7 @@ primary_tests:
   - tests/test_sulfur.py
   - tests/test_sulfur_growth_stress.py
   - tests/integration/test_realism.py
-related_adrs: [ADR-002, ADR-010, ADR-025]
+related_adrs: [ADR-002, ADR-010]
 ---
 
 ## Sulfur cycle
