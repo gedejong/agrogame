@@ -107,8 +107,8 @@ static func create_leaf_material(
 	mat.set_shader_parameter("stress_heat", stresses.get("heat", 0.0))
 	mat.set_shader_parameter("hanging", LEAF_HANGING.get(crop_key, 0.0))
 	# Wind: phase offset desyncs leaf flutter. Use golden ratio for spread.
-	# TODO: per-leaf materials are expensive (~500 at 36 tiles). Consider
-	# shared materials with per-instance data for LOD at scale.
+	# Every leaf gets its own material, which is expensive on a full field.
+	# Shared materials with per-instance data would scale better.
 	mat.set_shader_parameter("wind_phase", fmod(leaf_height * 2.399, TAU))
 	return mat
 
