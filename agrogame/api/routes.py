@@ -1960,7 +1960,7 @@ def _yield_grade(ratio: float) -> str:
 def get_harvest_report(game_id: str) -> HarvestReportResponse:
     """Harvest report with yield, GYGA grade, and P&L.
 
-    Each request settles any still-standing grain.
+    Each request settles the first field's still-standing grain.
     """
     s = _get_session(game_id)
     if not s.turn_manager or not s.turn_manager.result:
