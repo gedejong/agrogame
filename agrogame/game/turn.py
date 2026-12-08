@@ -497,8 +497,8 @@ class GameTurnManager:
     def close(self) -> None:
         """Retire this manager when the session replaces it (#486).
 
-        The manager holds no bus subscription (pause detection reads each
-        patch's day record), so there is nothing to release. The method exists
+        The manager holds no bus subscription (#470; pause detection reads
+        each patch's day record), so there is nothing to release. The method exists
         so every replacement goes through one retirement point.
         """
 

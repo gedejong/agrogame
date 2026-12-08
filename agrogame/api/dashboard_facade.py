@@ -3,7 +3,7 @@
 The Streamlit dashboard does not import from
 ``agrogame.{soil,plant,weather,atmosphere,sim}.*`` (concrete cycles, event
 types, profile dataclasses, the orchestrator), so an engine refactor does
-not break it (ADR-011).
+not break it (ADR-011, #309).
 
 This module is the *only* surface the dashboard talks to. Everything
 exported here is stable contract: rename a re-export and the dashboard

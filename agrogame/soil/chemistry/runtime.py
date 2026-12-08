@@ -31,8 +31,8 @@ class ChemistryRuntime:
     """Bind ``SoilChemistryModule`` to the event bus.
 
     Holds the event subscriptions (lime, proton load, day tick) so
-    ``SoilChemistryModule`` stays pure logic. pH moves only with the N-cycle
-    proton load and lime (ADR-020).
+    ``SoilChemistryModule`` stays pure logic (#288). pH moves only with the
+    N-cycle proton load and lime (ADR-020, #492).
     """
 
     event_bus: EventBus
