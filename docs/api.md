@@ -71,7 +71,7 @@ external automation. In-memory game sessions are keyed by `game_id`.
   by mass: 100 × (labile + intermediate + stable kg C/ha) / (bulk density
   g/cm³ × thickness cm × 1e5), the inverse of the OM % to kg C/ha conversion
   in `SOMPools.initialize_from_profile`. The slab reads these, and the Soil
-  Analysis panel (View Soil) labels each layer's depth from
+  Analysis panel (View soil) labels each layer's depth from
   `layer_thickness_cm`: the Sahel profile's 20/40/50 cm layers read 0–20,
   20–60 and 60–110 cm. A payload without it shows "Layer 1" and so on (#647).
 - `POST /api/v1/games/{game_id}/action` — apply a management action (plant,
@@ -136,7 +136,7 @@ external automation. In-memory game sessions are keyed by `game_id`.
   order, the field `/forecast` projects without `field_id`), the same
   `ForecastDayResponse` rows `/forecast` returns for it, built by the same
   helper, over `min(5, days left)` days; `[]` once the season's series is
-  exhausted (day 200), and no refill. The client fills its 5-Day Outlook from
+  exhausted (day 200), and no refill. The client fills its 5-day outlook from
   it on load, so the load stays one request. Unlike `/forecast`, these reads
   change nothing: before the game's first `/step` there is no series yet, so
   the outlook previews the default-seed (42) series without storing it, and a
