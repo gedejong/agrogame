@@ -7,6 +7,16 @@ extends RefCounted
 ## turns a (cost, balance) pair into button labels, affordability and
 ## explanatory tooltips so an expensive click is never blind.
 
+## The status line's verb for a done field action (#742): "Irrigated" for
+## "irrigate"; an action without one reads as its key, capitalised.
+const PAST_TENSE := {
+	"irrigate": "Irrigated", "fertilize": "Fertilized", "tillage": "Tilled", "lime": "Limed"
+}
+
+
+static func past_tense(action: String) -> String:
+	return PAST_TENSE.get(action, action.capitalize())
+
 
 static func is_affordable(cost: int, balance: int) -> bool:
 	"""True when the current balance covers the action's cost."""

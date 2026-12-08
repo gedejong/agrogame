@@ -37,10 +37,10 @@ func test_card_shows_stage_roots_and_damage_rows() -> void:
 		"frost_threshold": 0.0,
 	}
 	var texts := _texts(_show(tile))
-	assert_has(texts, "Vegetative · DVS 0.14")
+	assert_has(texts, "Vegetative · development 0.14")
 	assert_has(texts, "Roots 13 cm")
 	assert_has(texts, "Heat: 24 days above 35 °C during flowering or grain fill")
-	assert_has(texts, "Frost: 2 days below 0 °C, LAI −0.40")
+	assert_has(texts, "Frost: 2 days below 0 °C, leaf area index −0.40")
 
 
 func test_card_for_a_bare_tile_reads_dashes_and_no_damage_row() -> void:

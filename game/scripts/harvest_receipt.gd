@@ -14,6 +14,8 @@ const NODE_NAME: String = "HarvestReceipt"
 const WIDTH: float = 380.0
 const MARGIN: float = 16.0
 const FALLBACK_BAR_HEIGHT: float = 66.0
+## The calendar quarter's months, as routes._quarter_of numbers them (Q1 Jan–Mar).
+const QUARTER_MONTHS: Array[String] = ["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"]
 
 var _lines: Array[String] = []
 
@@ -26,7 +28,7 @@ static func lines_for(reply: Dictionary, field_id: String) -> Array[String]:
 		return lines
 	var cost: int = int(reply.get("cost_credits", 0))
 	var revenue: int = 0
-	lines.append("%s (Q%d)" % [reply.get("date", ""), int(settlements[0].get("quarter", 1))])
+	lines.append(str(reply.get("date", "")))
 	for st: Dictionary in settlements:
 		revenue += int(st.get("revenue_credits", 0))
 		lines.append_array(_block(st, field_id))
@@ -45,7 +47,7 @@ static func _block(st: Dictionary, field_id: String) -> Array[String]:
 			(
 				"%s · %s · %s · %.3f ha"
 				% [
-					str(st.get("crop_key", "")).capitalize(),
+					CropStatus.display_name(str(st.get("crop_key", ""))),
 					st.get("product", ""),
 					ActiveField.display_name(field_id),
 					float(st.get("area_ha", 0.0)),
@@ -67,11 +69,11 @@ static func _block(st: Dictionary, field_id: String) -> Array[String]:
 		block
 		. append(
 			(
-				"%.2f × %.2f (Q%d) = %.3f cr/kg"
+				"%.2f × %.2f (%s) = %.3f cr/kg"
 				% [
 					float(st.get("base_credits_per_kg", 0.0)),
 					float(st.get("seasonal_multiplier", 1.0)),
-					int(st.get("quarter", 1)),
+					QUARTER_MONTHS[clampi(int(st.get("quarter", 1)), 1, 4) - 1],
 					float(st.get("price_credits_per_kg", 0.0)),
 				]
 			)

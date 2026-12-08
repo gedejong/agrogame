@@ -70,14 +70,14 @@ func test_the_card_follows_a_harvest_over_two_seasons() -> void:
 		view._select_tile(0, 0)
 		assert_true(_header(view).begins_with("Maize"), "season %d: standing crop" % season)
 		view._on_harvest_complete(true, {"balance_credits": 1300}, "maize", "field_1", 0)
-		assert_true(_header(view).begins_with("Empty"), "season %d: bare after harvest" % season)
+		assert_true(_header(view).begins_with("No crop"), "season %d: bare after harvest" % season)
 
 
 func test_the_card_follows_a_reconcile_that_clears_or_sows_the_tile() -> void:
 	var view := _view()
 	var releases: int = view._releases
 	view._on_reconciled(true, _game(1300, ""), "Harvest failed", releases)
-	assert_true(_header(view).begins_with("Empty"), "the server harvested it")
+	assert_true(_header(view).begins_with("No crop"), "the server harvested it")
 	view._on_reconciled(true, _game(1233, "sorghum"), "Plant failed", releases)
 	assert_true(_header(view).begins_with("Sorghum"), "the server planted sorghum")
 
@@ -95,7 +95,7 @@ func test_the_card_follows_a_step() -> void:
 	var before: String = view._quick_status._recommendation_label.text
 	patch = {"crop_key": "", "crop_stage": "", "lai": 0.0}
 	view._apply_patch_data({"field_1": [patch, patch, patch]})
-	assert_true(_header(view).begins_with("Empty"), "the step cleared the crop")
+	assert_true(_header(view).begins_with("No crop"), "the step cleared the crop")
 	assert_ne(view._quick_status._recommendation_label.text, before, "and the advice follows")
 
 

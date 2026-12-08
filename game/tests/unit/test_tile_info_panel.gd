@@ -26,6 +26,17 @@ func test_graphs_backward_compat() -> void:
 	assert_true(TileInfoPanel.GRAPHS.has("theta_surface"), "GRAPHS has theta")
 	assert_true(TileInfoPanel.GRAPHS.has("mn_available_surface"), "GRAPHS has Mn")
 	assert_true(TileInfoPanel.GRAPHS.has("agg_mwd_surface"), "GRAPHS has MWD")
+	# #742: History labels in words, the chemical symbol kept in brackets.
+	var labels: Array = TileInfoPanel.TABS.values().reduce(
+		func(acc: Array, tab: Array) -> Array:
+			return acc + tab.map(func(g: Dictionary) -> String: return g["label"]),
+		[]
+	)
+	for label: String in [
+		"Leaf area index", "Iron (Fe)", "Zinc (Zn)", "Manganese (Mn)", "Crumb size", "Redox"
+	]:
+		assert_has(labels, label)
+		assert_true(TileInfoPanel.GRAPHS.values().has({"label": label}), "GRAPHS: " + label)
 
 
 func test_extract_series_empty() -> void:
@@ -199,3 +210,16 @@ func test_n_available_and_grain_in_kg_ha_mode() -> void:
 		var texts := _mass_texts(UiTheme.MASS_UNIT_KGHA, update)
 		assert_eq(texts[0], "N available: 22.7 kg/ha", "already kg/ha")
 		assert_eq(texts[1], "Grain: 5000 kg/ha", "g/m² × 10; main read 500 kg/ha")
+
+
+## #742: the empty History names the button to press, and the title is the
+## crop's display name in sentence case.
+func test_empty_history_names_the_next_day_button() -> void:
+	var panel := PanelContainer.new()
+	panel.set_script(TileInfoPanel)
+	add_child_autofree(panel)
+	panel.show_history([], "Sandy - Temperate", "spring_wheat")
+	var texts: Array = panel.find_children("*", "Label", true, false).map(
+		func(l: Label) -> String: return l.text
+	)
+	assert_eq(texts, ["Spring wheat · Sandy - Temperate", "Press Next day to see history"])

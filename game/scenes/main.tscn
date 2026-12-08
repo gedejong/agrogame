@@ -27,12 +27,6 @@ text = "AgroGame"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 48
 
-[node name="Subtitle" type="Label" parent="VBoxContainer"]
-layout_mode = 2
-text = "Soil-Plant-Atmosphere Farming Simulation"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 16
-
 [node name="Spacer" type="Control" parent="VBoxContainer"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 30)
@@ -48,7 +42,7 @@ layout_mode = 2
 
 [node name="NewGameButton" type="Button" parent="VBoxContainer"]
 layout_mode = 2
-text = "New Game"
+text = "New game"
 
 [node name="StatusLabel" type="Label" parent="VBoxContainer"]
 layout_mode = 2

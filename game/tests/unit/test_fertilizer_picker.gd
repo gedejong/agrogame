@@ -117,9 +117,7 @@ func test_every_offered_type_is_priced_and_has_a_nutrient() -> void:
 func test_label_shows_type_amount_and_cost() -> void:
 	# TSP at first tier (25 kg P/ha) → 50 + 4.73*25 = 168.25 → 168 cr.
 	var label: String = FertilizerPicker.label_for(2 * FertilizerPicker.AMOUNTS_KG_HA.size())
-	assert_string_contains(label, "TSP")
-	assert_string_contains(label, "25 kg P/ha")
-	assert_string_contains(label, "168 cr")
+	assert_eq(label, "Triple superphosphate 25 kg P/ha · 168 cr")
 
 
 func test_label_names_nitrogen_for_n_fertilizers() -> void:

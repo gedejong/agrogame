@@ -17,8 +17,8 @@ const TYPES: Array[String] = ["urea", "ammonium_nitrate", "tsp"]
 ## Human-readable product names shown in the picker.
 const LABELS := {
 	"urea": "Urea",
-	"ammonium_nitrate": "Ammonium Nitrate",
-	"tsp": "TSP",
+	"ammonium_nitrate": "Ammonium nitrate",
+	"tsp": "Triple superphosphate",
 }
 ## Nutrient element each product supplies — mirrors routes._FERTILIZER_NUTRIENT.
 const NUTRIENTS := {
@@ -113,7 +113,7 @@ static func is_affordable(option_id: int, balance: int) -> bool:
 	return balance >= cost_for(fert_type, amount_for(option_id))
 
 
-## Picker label, e.g. "Urea  50 kg N/ha — 123 cr". Empty when out of range.
+## Picker label, e.g. "Urea 50 kg N/ha · 123 cr". Empty when out of range.
 static func label_for(option_id: int) -> String:
 	var fert_type: String = type_for(option_id)
 	if fert_type.is_empty():
@@ -121,7 +121,7 @@ static func label_for(option_id: int) -> String:
 	var amount: float = amount_for(option_id)
 	var cost: int = cost_for(fert_type, amount)
 	var name: String = LABELS.get(fert_type, fert_type)
-	return "%s  %d %s — %d cr" % [name, int(amount), unit_for(fert_type), cost]
+	return "%s %d %s · %d cr" % [name, int(amount), unit_for(fert_type), cost]
 
 
 ## True when a new type group begins at this option id (for menu separators).

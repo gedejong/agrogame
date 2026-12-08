@@ -19,11 +19,11 @@ const _A_CASES: Array = [
 			"root_zone_water_fraction": 0.9,
 			"depletion_fraction_p": 0.55
 		},
-		"OK",
+		"",
 		_NONE,
 	],
 	["A3", {"n_stress": 0.2}, "Nutrients 80", _UREA],
-	["A4", {"crop_stage_name": "grain_fill", "n_stress": 0.2}, "OK", _NONE],
+	["A4", {"crop_stage_name": "grain_fill", "n_stress": 0.2}, "", _NONE],
 	[
 		"A5",
 		{
@@ -43,7 +43,7 @@ const _A_CASES: Array = [
 			"root_zone_water_fraction": 0.9,
 			"depletion_fraction_p": 0.55
 		},
-		"OK",
+		"",
 		"Growth is behind its potential after earlier stress or damage.",
 	],
 	[
@@ -52,7 +52,7 @@ const _A_CASES: Array = [
 		"Root zone 40",
 		"Root zone is drying. Irrigate before the crop shows stress.",
 	],
-	["A8", {"root_zone_water_fraction": 0.50, "depletion_fraction_p": 0.55}, "OK", _NONE],
+	["A8", {"root_zone_water_fraction": 0.50, "depletion_fraction_p": 0.55}, "", _NONE],
 	[
 		"A9",
 		{
@@ -73,22 +73,22 @@ const _A_CASES: Array = [
 			"root_zone_water_fraction": 0.05,
 			"depletion_fraction_p": 0.55,
 		},
-		"OK",
+		"",
 		"Mature: ready to harvest.",
 	],
 	[
 		"A11",
 		{"crop_key": "", "crop_stage_name": "", "root_zone_water_fraction": 0.45},
-		"OK",
+		"",
 		"No crop planted. Consider planting.",
 	],
 	[
 		"A12",
 		{"crop_stage_name": "planted", "water_ks": 0.1, "n_stress": 0.9},
-		"OK",
+		"",
 		"Sown, not yet emerged.",
 	],
-	["A13", {"water_ks": 0.70}, "OK", _NONE],
+	["A13", {"water_ks": 0.70}, "", _NONE],
 ]
 
 
@@ -116,7 +116,7 @@ func _texts(strip: FieldStrip) -> Array:
 func test_one_card_per_field_in_layout_order() -> void:
 	var strip := _strip()
 	strip.lay_out(_fields(["field_1"]), [], "field_1")
-	assert_eq(_texts(strip), ["Field 1%sbare\nOK" % SEP])
+	assert_eq(_texts(strip), ["Field 1%sbare" % SEP])
 	strip.lay_out(_fields(["field_1", "field_2"]), [], "field_1")
 	var heads: Array = _texts(strip).map(func(t: String) -> String: return t.get_slice(SEP, 0))
 	assert_eq(heads, ["Field 1", "Field 2"], "two cards, in layout order")
@@ -145,13 +145,14 @@ func test_each_card_reads_only_its_own_fields_tiles() -> void:
 	assert_eq(
 		_texts(strip),
 		[
-			"Field 1%smaize\nvegetative%sOK" % [SEP, SEP],
+			"Field 1%smaize\nvegetative" % SEP,
 			"Field 2%sspring wheat\ngrain fill%sWater 32" % [SEP, SEP],
 		]
 	)
 	tiles[0]["crop_key"] = "rice"
 	strip.refresh(tiles)
-	assert_string_contains(strip.cards()[0].text, "mixed", "a refresh rereads the tiles")
+	var mixed := "Field 1%smixed crops\nvegetative" % SEP
+	assert_eq(strip.cards()[0].text, mixed, "a refresh rereads the tiles")
 
 
 func test_crop_names_the_single_crop_or_says_mixed_or_bare() -> void:
@@ -160,20 +161,20 @@ func test_crop_names_the_single_crop_or_says_mixed_or_bare() -> void:
 	var bare := _tile("f", "", "")
 	assert_eq(FieldStrip.crop_text([maize, maize]), "maize")
 	assert_eq(FieldStrip.crop_text([wheat]), "spring wheat")
-	assert_eq(FieldStrip.crop_text([maize, wheat]), "mixed")
+	assert_eq(FieldStrip.crop_text([maize, wheat]), "mixed crops")
 	assert_eq(FieldStrip.crop_text([bare, bare]), "bare")
-	assert_eq(FieldStrip.crop_text([maize, bare]), "mixed", "a bare patch beside a crop")
+	assert_eq(FieldStrip.crop_text([maize, bare]), "mixed crops", "a bare patch beside a crop")
 	assert_eq(FieldStrip.crop_text([]), "bare")
 
 
-func test_stage_names_the_single_stage_or_says_mixed() -> void:
+func test_stage_names_the_single_stage_or_none_when_mixed() -> void:
 	var veg := _tile("f", "maize", "vegetative")
 	var fill := _tile("f", "maize", "grain_fill")
 	var bare := _tile("f", "", "")
 	assert_eq(FieldStrip.stage_text([veg, veg]), "vegetative")
 	assert_eq(FieldStrip.stage_text([fill]), "grain fill")
-	assert_eq(FieldStrip.stage_text([veg, fill]), "mixed")
-	assert_eq(FieldStrip.stage_text([veg, bare]), "mixed")
+	assert_eq(FieldStrip.stage_text([veg, fill]), "", "a mixed stage is left out")
+	assert_eq(FieldStrip.stage_text([veg, bare]), "")
 	assert_eq(FieldStrip.stage_text([bare, bare]), "", "a bare field has no stage")
 	assert_eq(FieldStrip.stage_text([_tile("f", "rice", "")]), "planted", "sown, not stepped")
 
@@ -184,7 +185,7 @@ func test_attention_names_the_gauge_the_cards_advice_acts_on() -> void:
 		assert_eq(FieldStrip.attention_text([tile]), case[2], "%s attention" % case[0])
 		assert_eq(QuickStatusCard.compute_recommendation(tile), case[3], "%s advice" % case[0])
 	var bare := _tile("f", "maize", "vegetative", _A_CASES[10][1])
-	assert_eq(FieldStrip.card_text("field_1", [bare]), "Field 1%sbare\nOK" % SEP, "A11 card")
+	assert_eq(FieldStrip.card_text("field_1", [bare]), "Field 1%sbare" % SEP, "A11 card")
 
 
 ## Vegetative maize tiles for the B cases.
@@ -207,7 +208,7 @@ func test_a_fields_attention_ranks_its_tiles_advice() -> void:
 		["B3", [dry_root, {"n_stress": 0.2}], "Nutrients 80"],
 		["B4", [mature, {"water_ks": 0.6}], "Water 60"],
 		["B5", [{"growth_vs_potential": 0.2}, drying], "Root zone 30"],
-		["B6", [], "OK"],
+		["B6", [], ""],
 	]
 	for case: Array in cases:
 		var tiles: Array = (case[1] as Array).map(_veg)
@@ -219,7 +220,19 @@ func test_card_text_leaves_the_stage_out_on_a_bare_field() -> void:
 	assert_eq(
 		FieldStrip.card_text("field_2", [rice]), "Field 2%srice\nvegetative%sWater 32" % [SEP, SEP]
 	)
-	assert_eq(FieldStrip.card_text("field_1", [_tile("f", "", "")]), "Field 1%sbare\nOK" % SEP)
+	assert_eq(FieldStrip.card_text("field_1", [_tile("f", "", "")]), "Field 1%sbare" % SEP)
+	var healthy := _tile("f", "maize", "vegetative")
+	assert_eq(FieldStrip.card_text("field_1", [healthy]), "Field 1%smaize\nvegetative" % SEP)
+
+
+## #742 D2 and E2: no "OK" on a healthy card, and a mixed field drops its stage.
+func test_a_mixed_field_names_mixed_crops_and_shows_only_its_attention() -> void:
+	var maize := _tile("f", "maize", "vegetative")
+	var wheat := _tile("f", "spring_wheat", "grain_fill", {"water_ks": 0.0})
+	var mixed := "Field 1%smixed crops" % SEP
+	assert_eq(FieldStrip.card_text("field_1", [maize, wheat]), mixed + "\nWater 0")
+	wheat.erase("water_ks")
+	assert_eq(FieldStrip.card_text("field_1", [maize, wheat]), mixed, "healthy: one line")
 
 
 func _pressed(strip: FieldStrip) -> Array:

@@ -74,7 +74,7 @@ func test_style_label_types() -> void:
 	add_child_autofree(h)
 	ThemeRef.style_label(h, "header")
 	assert_eq(h.get_theme_color("font_color"), ThemeRef.TEXT_PRIMARY)
-	assert_true(h.uppercase, "Header should be uppercase")
+	assert_false(h.uppercase, "a header is sentence case (#742)")
 	var b := Label.new()
 	add_child_autofree(b)
 	ThemeRef.style_label(b, "body")
