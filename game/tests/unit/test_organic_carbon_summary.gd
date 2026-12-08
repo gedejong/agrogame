@@ -34,6 +34,8 @@ func _pool_label_text(summary: VBoxContainer, pool: String) -> String:
 func test_total_is_sum_of_all_three_pools() -> void:
 	var summary := _make_summary({"Labile": 100.0, "Intermediate": 200.0, "Stable": 700.0})
 	assert_eq(summary.get_node("TotalRow/TotalCarbonValue").text, "100.0 gC/m²")
+	assert_eq((summary.get_node("TotalRow").get_child(1) as Label).text, "Organic carbon")
+	assert_false(summary.tooltip_text.contains("SOM"), "no model abbreviation (#742)")
 	assert_eq(summary.get_node("PoolBreakdown/Labile/Value").text, "10.0 gC/m²")
 	assert_eq(summary.get_node("PoolBreakdown/Intermediate/Value").text, "20.0 gC/m²")
 	assert_eq(summary.get_node("PoolBreakdown/Stable/Value").text, "70.0 gC/m²")

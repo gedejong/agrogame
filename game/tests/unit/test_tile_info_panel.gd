@@ -26,6 +26,17 @@ func test_graphs_backward_compat() -> void:
 	assert_true(TileInfoPanel.GRAPHS.has("theta_surface"), "GRAPHS has theta")
 	assert_true(TileInfoPanel.GRAPHS.has("mn_available_surface"), "GRAPHS has Mn")
 	assert_true(TileInfoPanel.GRAPHS.has("agg_mwd_surface"), "GRAPHS has MWD")
+	# #742: History labels in words, the chemical symbol kept in brackets.
+	var labels: Array = TileInfoPanel.TABS.values().reduce(
+		func(acc: Array, tab: Array) -> Array:
+			return acc + tab.map(func(g: Dictionary) -> String: return g["label"]),
+		[]
+	)
+	for label: String in [
+		"Leaf area index", "Iron (Fe)", "Zinc (Zn)", "Manganese (Mn)", "Crumb size", "Redox"
+	]:
+		assert_has(labels, label)
+		assert_true(TileInfoPanel.GRAPHS.values().has({"label": label}), "GRAPHS: " + label)
 
 
 func test_extract_series_empty() -> void:

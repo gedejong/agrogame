@@ -101,7 +101,7 @@ func test_view_soil_opens_the_panel_and_moves_nothing_in_the_world() -> void:
 	var panel: Control = view.get_node("UILayer/SoilAnalysisPanel")
 	assert_same(panel, _panel(view))
 	assert_true(panel.visible)
-	assert_eq(_headers(view), ["▾ 0–25cm", "▸ 25–60cm", "▸ 60–100cm"], "the sandy patch")
+	assert_eq(_headers(view), ["▾ 0–25 cm", "▸ 25–60 cm", "▸ 60–100 cm"], "the sandy patch")
 
 
 func test_another_tile_shows_its_own_patch_at_its_own_depths() -> void:
@@ -109,7 +109,7 @@ func test_another_tile_shows_its_own_patch_at_its_own_depths() -> void:
 	view.soil_view_btn.pressed.emit()
 	view._select_tile(4, 1)
 	assert_true(view._soil_panel.is_open(), "the panel follows the selection")
-	assert_eq(_headers(view), ["▾ 0–30cm", "▸ 30–65cm", "▸ 65–105cm"], "the clay patch")
+	assert_eq(_headers(view), ["▾ 0–30 cm", "▸ 30–65 cm", "▸ 65–105 cm"], "the clay patch")
 
 
 func test_the_panel_stays_above_the_bottom_bar_and_scrolls_when_expanded() -> void:
@@ -177,13 +177,33 @@ func test_view_soil_toggles_and_esc_or_a_deselect_closes_it() -> void:
 	assert_null(view.get_node_or_null("UILayer/SoilAnalysisPanel"), "and frees it")
 
 
+## #742 D1: with the tile readout off (the default), a selection empties the
+## status line and the backtick opens no debug console; on, both are back.
+func test_the_tile_readout_and_debug_console_follow_their_setting() -> void:
+	var view := _enter()
+	var backtick := InputEventKey.new()
+	backtick.pressed = true
+	backtick.keycode = KEY_QUOTELEFT
+	for on: bool in [false, true, false]:
+		ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, true if on else null)
+		view.status_label.text = "Select a patch to plant"
+		view._select_tile(1, 3)
+		var readout: String = view.status_label.text
+		assert_eq(readout.begins_with("[1,3] "), on, "readout %s" % on)
+		assert_eq(readout.is_empty(), not on, "nothing lingers %s" % on)
+		view._debug_console.visible = false
+		view._unhandled_input(backtick)
+		assert_eq(view._debug_console.visible, on, "console %s" % on)
+	ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, null)
+
+
 func test_view_soil_explains_why_it_cannot_open() -> void:
 	var view := _enter()
 	view._deselect()
 	view.soil_view_btn.pressed.emit()
-	assert_eq(view.status_label.text, "Select a tile first to view soil")
+	assert_eq(view.status_label.text, "Select a patch to view its soil")
 	view._last_step_data = {}
 	view._select_tile(1, 3)
 	view.soil_view_btn.pressed.emit()
-	assert_eq(view.status_label.text, "Step at least 1 day to see soil data")
+	assert_eq(view.status_label.text, "Press Next day to see the soil")
 	assert_false(view._soil_panel.is_open())

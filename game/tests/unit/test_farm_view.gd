@@ -326,7 +326,7 @@ func test_overlapping_cost_refreshes_keep_each_price_on_its_own_button() -> void
 
 func test_unreachable_backend_stays_without_new_game() -> void:
 	var view := _enter("g", [false, {}])
-	assert_string_contains(view.status_label.text, "could not load game g")
+	assert_string_contains(view.status_label.text, "Could not load your farm. Trying again in")
 	assert_eq(view._game_id, "g", "the handed-over id is kept")
 	assert_true(view.next_day_btn.disabled, "no actions without a layout")
 	var api: ApiStub = view._api_client
@@ -448,8 +448,8 @@ func test_a_failed_step_or_action_lifts_the_bar() -> void:
 	# #534 AC8: a transport error, a non-200 or a rejected send lifts the bar
 	# and shows the failure; nothing stays locked.
 	var presses: Array = [
-		["_on_next_day", "step", "Step failed — backend error"],
-		["_on_ff_all", "step", "Season failed — backend error"],
+		["_on_next_day", "step", "Could not advance the farm. Try again."],
+		["_on_ff_all", "step", "Could not run the season. Try again."],
 		["_on_irrigate", "action", "Action failed"],
 		["_on_crop_selected", "action", "Plant failed"],
 		["_on_harvest_pressed", "action", "Harvest failed"],

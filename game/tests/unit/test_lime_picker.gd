@@ -63,5 +63,4 @@ func test_is_affordable_reflects_option_cost() -> void:
 
 func test_label_shows_rate_in_tonnes_and_cost() -> void:
 	var label: String = LimePicker.label_for(1)
-	assert_string_contains(label, "2.5 t/ha")
-	assert_string_contains(label, "238 cr")
+	assert_eq(label, "Lime 2.5 t/ha · 238 cr")

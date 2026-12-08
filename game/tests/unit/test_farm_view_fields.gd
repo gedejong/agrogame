@@ -162,7 +162,8 @@ func test_a_layout_that_does_not_fit_holds_the_bar_and_hides_no_field() -> void:
 	for case: Array in cases:
 		var view := _enter(case[0])
 		var why: String = case[1]
-		assert_eq(view.status_label.text, "Error: game g does not fit the map: %s" % why)
+		var unfit := "This farm has more fields or patches than the map can show"
+		assert_eq(view.status_label.text, unfit, why)
 		for btn: String in FarmViewTest._BAR:
 			assert_true(view.get(btn).disabled, "%s held: %s" % [btn, why])
 		# Nothing of the game is laid out, so no field is shown cut short.
@@ -305,7 +306,7 @@ func test_the_soil_panel_reads_its_tiles_own_field_and_patch() -> void:
 	patches["field_2"] = []
 	view._select_tile(0, 4)
 	assert_false(view._soil_panel.is_open(), "no fallback")
-	assert_eq(view.status_label.text, "No soil data available")
+	assert_eq(view.status_label.text, "No soil readings for this patch yet")
 	ProjectSettings.set_setting("agrogame/display/mass_unit", unit)
 
 
@@ -322,7 +323,7 @@ func test_a_reconcile_changing_field_2_updates_its_rows_only() -> void:
 		view._on_reconciled(true, game, "Plant failed", view._releases)
 		assert_eq(_grid(view, "crop_key"), _bands("maize", crop), "field_2 now %s" % crop)
 		assert_eq(_grid(view, "lai"), _bands(2.0, 0.0), "field_1 keeps its growth")
-		var reread := "Plant failed; credits and crops re-read from the server"
+		var reread := "Plant failed. Credits and crops refreshed."
 		assert_eq(view.status_label.text, reread)
 
 
