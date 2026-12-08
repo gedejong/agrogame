@@ -48,10 +48,16 @@ func _lines(tile: Dictionary) -> Array:
 	return CropStatus.damage_lines(tile).map(func(l: Dictionary) -> String: return l["text"])
 
 
+func test_display_name_is_sentence_case_without_underscores() -> void:
+	assert_eq(CropStatus.display_name("spring_wheat"), "Spring wheat")
+	assert_eq(CropStatus.display_name("maize"), "Maize")
+	assert_eq(CropStatus.display_name(""), "")
+
+
 func test_stage_text_exact_strings() -> void:
-	assert_eq(CropStatus.stage_text("grain_fill", 1.621, "maize"), "Grain fill · DVS 1.62")
+	assert_eq(CropStatus.stage_text("grain_fill", 1.621, "maize"), "Grain fill · development 1.62")
 	assert_eq(CropStatus.stage_text("maturity", 2.0, "maize"), "Mature — ready to harvest")
-	assert_eq(CropStatus.stage_text("grain_fill", 1.5, "grape"), "Berry growth · DVS 1.50")
+	assert_eq(CropStatus.stage_text("grain_fill", 1.5, "grape"), "Berry growth · development 1.50")
 	assert_eq(CropStatus.stage_text("maturity", 2.0, "grape"), "Ripe — ready to harvest")
 	assert_eq(CropStatus.stage_text("", -1.0, ""), "—")
 	assert_eq(CropStatus.stage_text("planted", -1.0, "maize"), "Sown")
@@ -70,7 +76,8 @@ func test_every_stage_has_both_labels_and_a_tooltip() -> void:
 
 func test_stage_tooltip_gives_the_bbch_range_and_the_dvs_scale() -> void:
 	var tip := CropStatus.stage_tooltip("grain_fill", "maize")
-	assert_eq(tip, "Grain fill: BBCH 71–85. DVS 0 = sowing, 1 = flowering, 2 = maturity.")
+	var scale := "Development runs from 0 (sowing) through 1 (flowering) to 2 (maturity)."
+	assert_eq(tip, "Grain fill: BBCH 71–85 on the standard growth-stage scale. " + scale)
 	assert_string_contains(CropStatus.stage_tooltip("maturity", "grape"), "BBCH 89")
 	assert_string_contains(CropStatus.stage_tooltip("vegetative", "grape"), "BBCH 11–57")
 	assert_string_contains(CropStatus.stage_tooltip("", "maize"), "BBCH 00–08", "unstepped crop")
@@ -116,7 +123,7 @@ func test_grape_heat_reads_fruit_growth() -> void:
 func test_frost_sums_lai_loss_and_both_rows_can_show() -> void:
 	var tile := _tile()
 	CropStatus.tally_step(_days(7, {2: _frost(0.25), 6: _frost(0.15)}), [tile])
-	assert_eq(_lines(tile), ["Frost: 2 days below 0 °C, LAI −0.40"])
+	assert_eq(_lines(tile), ["Frost: 2 days below 0 °C, leaf area index −0.40"])
 	CropStatus.tally_step(_days(1, {8: _heat()}, 8), [tile])
 	assert_eq(_lines(tile).size(), 2, "heat and frost rows together")
 	assert_eq(CropStatus.damage_lines(tile)[0]["kind"], "heat")
@@ -167,16 +174,16 @@ func test_tiles_sharing_a_patch_share_its_tally() -> void:
 func test_frost_and_cold_wording_follows_the_threshold() -> void:
 	var wheat := _tile()
 	CropStatus.tally_step(_days(1, {1: _frost(0.1, -2.0)}), [wheat])
-	assert_eq(_lines(wheat), ["Frost: 1 day below −2 °C, LAI −0.10"])
+	assert_eq(_lines(wheat), ["Frost: 1 day below −2 °C, leaf area index −0.10"])
 	var rice := _tile()
 	var events: Dictionary = {}
 	for d in range(1, 8):
 		events[d] = _frost(0.08, 10.0)
 	CropStatus.tally_step(_days(7, events), [rice])
-	assert_eq(_lines(rice), ["Cold: 7 days below 10 °C, LAI −0.56"])
+	assert_eq(_lines(rice), ["Cold: 7 days below 10 °C, leaf area index −0.56"])
 	var sorghum := _tile()
 	CropStatus.tally_step(_days(1, {1: _frost(0.2, 2.0)}), [sorghum])
-	assert_eq(_lines(sorghum), ["Cold: 1 day below 2 °C, LAI −0.20"])
+	assert_eq(_lines(sorghum), ["Cold: 1 day below 2 °C, leaf area index −0.20"])
 
 
 func test_a_missing_threshold_drops_the_clause_and_invents_none() -> void:
@@ -185,7 +192,7 @@ func test_a_missing_threshold_drops_the_clause_and_invents_none() -> void:
 	assert_eq(_lines(tile), ["Heat: 2 days during flowering or grain fill"])
 	var cold := _tile()
 	CropStatus.tally_step(_days(1, {1: _frost(0.3, null)}), [cold])
-	assert_eq(_lines(cold), ["Frost: 1 day, LAI −0.30"])
+	assert_eq(_lines(cold), ["Frost: 1 day, leaf area index −0.30"])
 
 
 func test_maize_24_heat_days_read_as_refined() -> void:

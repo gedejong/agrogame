@@ -16,7 +16,7 @@ var _generation: int = 0
 func _init(crop_keys: Array[String]) -> void:
 	crops = crop_keys
 	for i in range(crops.size()):
-		add_item(crops[i].capitalize(), i)
+		add_item(CropStatus.display_name(crops[i]), i)
 
 
 ## Reset every item to its bare, selectable label, then queue one plant preview
@@ -26,7 +26,7 @@ func _init(crop_keys: Array[String]) -> void:
 func refresh_costs(api: Node, game_id: String, field_id: String, params_for: Callable) -> void:
 	_generation += 1
 	for i in range(crops.size()):
-		set_item_text(i, crops[i].capitalize())
+		set_item_text(i, CropStatus.display_name(crops[i]))
 		set_item_disabled(i, false)
 		if not game_id.is_empty():
 			var reply := _on_cost.bind(_generation, i)
@@ -40,5 +40,5 @@ func _on_cost(success: bool, data: Dictionary, generation: int, i: int) -> void:
 		return
 	var cost: int = data.get("cost_credits", 0)
 	var affordable: bool = data.get("affordable", true)
-	set_item_text(i, ActionCost.format_button_label(crops[i].capitalize(), cost))
+	set_item_text(i, ActionCost.format_button_label(CropStatus.display_name(crops[i]), cost))
 	set_item_disabled(i, not affordable)

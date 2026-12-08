@@ -160,7 +160,7 @@ Use a clean sans-serif font (Godot default or Inter/Roboto).
 
 | Role | Style | Color | Size |
 |------|-------|-------|------|
-| **Section header** | ALL-CAPS, bold, wide tracking (+1px letter-spacing) | `#FFFFFF` | 11–12px |
+| **Section header** | Sentence case, bold | `#FFFFFF` | 11–12px |
 | **Label** | Sentence case, medium weight | `#A0AAB5` (70% white) | 10–11px |
 | **Value/data** | Regular weight, tabular figures | `#FFFFFF` | 11–13px |
 | **Muted/secondary** | Regular weight | `#A0AAB5` at 70% | 9–10px |

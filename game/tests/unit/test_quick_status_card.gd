@@ -153,7 +153,7 @@ func test_n_mark_and_advice_follow_the_alerts_stage_gate() -> void:
 
 func test_each_nutrient_names_itself() -> void:
 	var expected := {
-		"p_stress": "Phosphorus is limiting growth. Apply TSP.",
+		"p_stress": "Phosphorus is limiting growth. Apply triple superphosphate.",
 		"s_stress": "Sulfur is limiting growth.",
 		"fe_stress": "Iron is limiting growth.",
 		"zn_stress": "Zinc is limiting growth.",
@@ -240,6 +240,28 @@ func test_gauge_defs_count_and_tooltips() -> void:
 	assert_eq(QSC.GAUGE_DEFS.size(), 4, "4 health gauges")
 	for def: Dictionary in QSC.GAUGE_DEFS:
 		assert_false(String(def["tip"]).is_empty(), def["key"])
+	# #742: the tips explain in words, without Ks or FAO-56.
+	var tips: Array = QSC.GAUGE_DEFS.map(func(d: Dictionary) -> String: return d["tip"])
+	assert_eq(
+		[tips[0], tips[1]],
+		[
+			(
+				"Water the crop can use today, as a share of what it would use with ample water."
+				+ " The drought alert goes off below 40."
+			),
+			(
+				"The scarcest nutrient today, the one limiting growth: nitrogen, phosphorus,"
+				+ " sulfur, iron, zinc or manganese."
+			),
+		]
+	)
+	assert_eq(
+		tips[3],
+		(
+			"Plant-available water left in the root zone. '!' once the water the crop"
+			+ " takes up easily is used up."
+		)
+	)
 
 
 func test_advised_nutrient_is_the_one_the_advice_acts_on() -> void:

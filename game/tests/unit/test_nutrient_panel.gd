@@ -38,6 +38,10 @@ func test_biomass_row_renders() -> void:
 	]
 	panel.show_layers(layers, {"root_g_m2": 120.0, "stem_g_m2": 80.0})
 	assert_eq(panel._layer_bodies.size(), 1, "Layer body still built with biomass")
+	var texts: Array = panel._biomass.find_children("*", "Label", true, false).map(
+		func(l: Label) -> String: return l.text
+	)
+	assert_eq(texts, ["Plant biomass", "Root 120, stem 80 g/m²"], "sentence case, words (#742)")
 
 
 func test_biomass_row_stem_only_when_root_zero() -> void:
@@ -51,6 +55,8 @@ func test_biomass_row_stem_only_when_root_zero() -> void:
 	]
 	panel.show_layers(layers, {"root_g_m2": 0.0, "stem_g_m2": 80.0})
 	assert_eq(panel._layer_bodies.size(), 1, "Layer body still built with stem-only biomass")
+	var row: HBoxContainer = panel._biomass.get_child(1)
+	assert_eq(row.tooltip_text, "Stem biomass: 80 g/m².\nRoot biomass is not shown yet.")
 
 
 func test_nutrient_bars_have_icon() -> void:
@@ -111,6 +117,7 @@ func test_mwd_bar_stress_color_degraded() -> void:
 
 
 # --- #693: the API serves kg/ha (kg C/ha for Microbe); labels convert, bars don't ---
+# Rows are found by their drawn name (#742).
 
 
 func _rows_in(unit: String) -> Dictionary:
@@ -138,7 +145,7 @@ func test_values_convert_from_kg_ha_in_g_m2_mode() -> void:
 	assert_eq(_value_text(rows, "NO₃"), "0.59 g/m²", "main read 5.9 g/m²")
 	assert_eq(_value_text(rows, "NH₄"), "0.41 g/m²", "main read 4.1 g/m²")
 	assert_eq(_value_text(rows, "P"), "1.4 g/m²", "main read 14.0 g/m²")
-	assert_eq(_value_text(rows, "Microbe"), "18.8 gC/m²", "main read 188 gC/m²")
+	assert_eq(_value_text(rows, "Microbes"), "18.8 gC/m²", "main read 188 gC/m²")
 
 
 func test_values_pass_through_in_kg_ha_mode() -> void:
@@ -146,7 +153,7 @@ func test_values_pass_through_in_kg_ha_mode() -> void:
 	assert_eq(_value_text(rows, "NO₃"), "5.9 kg/ha", "main read 59.1 kg/ha")
 	assert_eq(_value_text(rows, "NH₄"), "4.1 kg/ha", "main read 41.1 kg/ha")
 	assert_eq(_value_text(rows, "P"), "14.0 kg/ha", "main read 140 kg/ha")
-	assert_eq(_value_text(rows, "Microbe"), "188 kgC/ha", "main read 1885 kgC/ha")
+	assert_eq(_value_text(rows, "Microbes"), "188 kgC/ha", "main read 1885 kgC/ha")
 
 
 func test_bars_use_the_raw_value_in_either_mode() -> void:
@@ -155,7 +162,7 @@ func test_bars_use_the_raw_value_in_either_mode() -> void:
 		for key: String in _DAY21_SANDY:
 			var cfg: Dictionary = NutrientPanel.NUTRIENT_BARS[key]
 			var val: float = _DAY21_SANDY[key]
-			var fill: ColorRect = rows[key].get_child(2).get_child(2)
+			var fill: ColorRect = rows[cfg["name"]].get_child(2).get_child(2)
 			var frac: float = clampf(val / float(cfg["max"]), 0.0, 1.0)
 			assert_almost_eq(fill.size.x, maxf(frac * 100.0, 1.0), 1e-4, "%s %s" % [key, unit])
 			var want: Color = NutrientPanel._stress_color(key, val, cfg["opt_min"], cfg["opt_max"])

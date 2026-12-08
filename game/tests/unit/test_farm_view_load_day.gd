@@ -207,7 +207,7 @@ func test_nl_day60_load_reads_the_day() -> void:
 	)
 	assert_eq(gauges, ["100", "39 ⚠", "44 !", "55"])
 	var card := _card_texts(view)
-	assert_has(card, "Vegetative · DVS 0.61")
+	assert_has(card, "Vegetative · development 0.61")
 	assert_has(card, "Roots 51 cm")
 	var advice := "Nitrogen is limiting growth. Apply urea or ammonium nitrate."
 	assert_eq(view._quick_status._recommendation_label.text, advice)
@@ -251,7 +251,7 @@ func test_load_equals_the_step_it_mirrors() -> void:
 	for view: Node3D in [stepped, loaded]:
 		_select(view, "field_2", 0)
 	assert_eq(_card_texts(loaded), _card_texts(stepped))
-	assert_string_contains(str(_card_texts(loaded)), "Vegetative · DVS 0.93")
+	assert_string_contains(str(_card_texts(loaded)), "Vegetative · development 0.93")
 
 
 ## (9, #702) Day 0, NL and Kenya: Root zone 100 at the field-capacity start, the
@@ -263,14 +263,14 @@ func test_day0_load_gauges_and_hud() -> void:
 		assert_eq(view.weather_label.text, "", "no 0–0°C")
 		assert_eq(view.weather_label.tooltip_text, "")
 		for text: String in _texts(view):
-			assert_string_ends_with(text, "planted · OK")
+			assert_string_ends_with(text, "\nplanted")
 		_select(view, "field_1", 0)
 		var gauges := ["water", "nutrient", "growth", "root_zone"].map(
 			func(k: String) -> String: return _gauge(view, k)
 		)
 		assert_eq(gauges, ["—", "—", "—", "100"], "option %d" % option)
 		var card := _card_texts(view)
-		assert_has(card, "Sown · DVS 0.00")
+		assert_has(card, "Sown · development 0.00")
 		assert_has(card, "Roots 5 cm")
 		assert_eq(view._quick_status._recommendation_label.text, "Sown, not yet emerged.")
 		assert_false(view.harvest_btn.disabled, "a standing crop")
@@ -286,7 +286,7 @@ func test_fallow_patch_takes_the_day_path() -> void:
 	bare.merge({"crop_key": "", "crop_stage": "", "lai": 0.0, "events": []}, true)
 	var view := _enter(_game(_layout(day, option), 60, "2024-05-31", null))
 	assert_eq(view.date_label.text, "Day 60 | 2024-05-31")
-	assert_eq(_texts(view)[0], "Field 1 · bare\nOK")
+	assert_eq(_texts(view)[0], "Field 1 · bare")
 	assert_eq(_texts(view)[1], "Field 2 · spring wheat\nvegetative · Nutrients 51")
 	assert_eq(view.weather_label.text, "", "a null weather draws nothing")
 	assert_eq(view.weather_label.tooltip_text, "")
@@ -301,7 +301,7 @@ func test_soil_panel_opens_after_a_day_load() -> void:
 	_select(view, "field_1", 0)
 	view._on_soil_view()
 	assert_true(view._soil_panel.is_open(), view.status_label.text)
-	assert_ne(view.status_label.text, "Step at least 1 day to see soil data")
+	assert_ne(view.status_label.text, "Press Next day to see the soil")
 	view._soil_panel.hide_nutrient_panel()
 
 

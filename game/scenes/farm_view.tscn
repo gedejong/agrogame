@@ -118,14 +118,14 @@ theme_override_font_sizes/font_size = 12
 size_flags_horizontal = 3
 
 [node name="NextDayButton" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
-text = "Next Day"
+text = "Next day"
 icon = ExtResource("5")
 
 [node name="FastForward7" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
-text = "FF 7 Days"
+text = "Next 7 days"
 
 [node name="FastForwardAll" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
-text = "Run Season"
+text = "Run season"
 
 [node name="ActionBar" type="HBoxContainer" parent="UILayer/BottomBar/BottomVBox"]
 custom_minimum_size = Vector2(0, 30)
@@ -163,7 +163,7 @@ icon = ExtResource("10")
 [node name="Sep3" type="VSeparator" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
 
 [node name="SoilViewButton" type="Button" parent="UILayer/BottomBar/BottomVBox/ActionBar"]
-text = "View Soil"
+text = "View soil"
 icon = ExtResource("10")
 
 [node name="ForecastPanel" type="VBoxContainer" parent="UILayer"]

@@ -11,7 +11,7 @@ const TABS := {
 	[
 		{
 			"key": "lai",
-			"label": "LAI",
+			"label": "Leaf area index",
 			"unit": "m²/m²",
 			"mass_type": "",
 			"color": UiTheme.ACCENT_GREEN
@@ -75,21 +75,21 @@ const TABS := {
 		},
 		{
 			"key": "fe_available_surface",
-			"label": "Fe avail",
+			"label": "Iron (Fe)",
 			"unit": "ppm",
 			"mass_type": "",
 			"color": Color(0.75, 0.45, 0.20)
 		},
 		{
 			"key": "zn_available_surface",
-			"label": "Zn avail",
+			"label": "Zinc (Zn)",
 			"unit": "ppm",
 			"mass_type": "",
 			"color": Color(0.45, 0.55, 0.70)
 		},
 		{
 			"key": "mn_available_surface",
-			"label": "Mn avail",
+			"label": "Manganese (Mn)",
 			"unit": "ppm",
 			"mass_type": "",
 			"color": Color(0.50, 0.35, 0.60)
@@ -99,14 +99,14 @@ const TABS := {
 	[
 		{
 			"key": "agg_mwd_surface",
-			"label": "MWD",
+			"label": "Crumb size",
 			"unit": "mm",
 			"mass_type": "",
 			"color": UiTheme.SUBSTANCE_AGGREGATE
 		},
 		{
 			"key": "redox_eh_surface",
-			"label": "Redox Eh",
+			"label": "Redox",
 			"unit": "mV",
 			"mass_type": "",
 			"color": UiTheme.SUBSTANCE_REDOX
@@ -116,18 +116,18 @@ const TABS := {
 
 ## Flat key-existence lookup (for tests). Full config is in TABS.
 const GRAPHS := {
-	"lai": {"label": "LAI"},
+	"lai": {"label": "Leaf area index"},
 	"grain_g_m2": {"label": "Grain"},
 	"root_depth_cm": {"label": "Root depth"},
 	"water": {"label": "Water"},
 	"root_zone": {"label": "Root zone"},
 	"theta_surface": {"label": "Topsoil water"},
 	"n_available": {"label": "N available"},
-	"fe_available_surface": {"label": "Fe avail"},
-	"zn_available_surface": {"label": "Zn avail"},
-	"mn_available_surface": {"label": "Mn avail"},
-	"agg_mwd_surface": {"label": "MWD"},
-	"redox_eh_surface": {"label": "Redox Eh"},
+	"fe_available_surface": {"label": "Iron (Fe)"},
+	"zn_available_surface": {"label": "Zinc (Zn)"},
+	"mn_available_surface": {"label": "Manganese (Mn)"},
+	"agg_mwd_surface": {"label": "Crumb size"},
+	"redox_eh_surface": {"label": "Redox"},
 }
 
 var _sparklines: Dictionary = {}
@@ -151,9 +151,8 @@ func show_history(history: Array, soil_type: String, crop_key: String) -> void:
 
 	# Title
 	var title := Label.new()
-	var title_text := crop_key.capitalize() if not crop_key.is_empty() else "Empty"
-	title.text = "%s — %s" % [title_text, soil_type]
-	title.uppercase = true
+	var title_text := CropStatus.display_name(crop_key) if not crop_key.is_empty() else "No crop"
+	title.text = "%s · %s" % [title_text, soil_type]
 	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", UiTheme.HEADER_COLOR)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -162,7 +161,7 @@ func show_history(history: Array, soil_type: String, crop_key: String) -> void:
 	# Day count
 	var days_label := Label.new()
 	if history.is_empty():
-		days_label.text = "Step days to see history"
+		days_label.text = "Press Next day to see history"
 	else:
 		days_label.text = "%d days" % history.size()
 	days_label.add_theme_font_size_override("font_size", 10)
