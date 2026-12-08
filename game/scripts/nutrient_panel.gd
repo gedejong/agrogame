@@ -279,6 +279,8 @@ func show_layers(layers_data: Array[Dictionary], biomass: Dictionary = {}) -> vo
 				carbon_summary.name = "OrganicCarbonSummary"
 				carbon_summary.set_script(OrganicCarbonSummary)
 				carbon_summary.show_pools(layer.get("carbon_pools", {}))
+				var total_name: Label = carbon_summary.get_node("TotalRow").get_child(1)
+				total_name.custom_minimum_size.x = name_column_width(total_name)
 				body.add_child(carbon_summary)
 		body.add_child(details)
 		_layer_bodies.append(body)
@@ -508,14 +510,14 @@ func _add_bar_row(
 	parent.add_child(row)
 
 
-## The name column's width: the widest row name in `lbl`'s font, so every bar
-## starts at one x (#742).
+## The name column's width: the widest row name, organic carbon's included, in
+## `lbl`'s font, so every bar starts at one x (#742).
 static func name_column_width(lbl: Label) -> float:
 	var font: Font = lbl.get_theme_font("font")
 	var size: int = lbl.get_theme_font_size("font_size")
 	var widest := 0.0
-	for key: String in NUTRIENT_BARS:
-		var name: String = NUTRIENT_BARS[key]["name"]
+	var names: Array = NUTRIENT_BARS.values().map(func(c: Dictionary) -> String: return c["name"])
+	for name: String in names + [OrganicCarbonSummary.TOTAL_NAME]:
 		widest = maxf(widest, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 	return ceilf(widest)
 

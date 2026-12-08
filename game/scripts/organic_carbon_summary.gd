@@ -9,6 +9,8 @@ const POOL_FIELDS := {
 	"Stable": "som_stable_c",
 }
 const TRACK_WIDTH := 100.0
+## The total row's name; Soil Analysis sizes its name column to fit it (#742).
+const TOTAL_NAME := "Organic carbon"
 const POOL_OPACITY := [1.0, 0.65, 0.35]
 
 
@@ -60,7 +62,7 @@ func show_pools(pools: Dictionary) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(icon)
 	var label := Label.new()
-	label.text = "Organic carbon"
+	label.text = TOTAL_NAME
 	label.custom_minimum_size.x = 40
 	label.add_theme_font_size_override("font_size", 10)
 	label.add_theme_color_override("font_color", UiTheme.SUBSTANCE_CARBON)
