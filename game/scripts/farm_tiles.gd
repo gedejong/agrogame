@@ -23,8 +23,7 @@ const STAGE_MAP := {
 ## Display severity of a HeatDamageApplied event (#664). The event reports
 ## exposure only (tmax_c, threshold_c) and changes no growth, so the tint
 ## strength is a UI constant, not a science parameter, the same on every heat
-## day. 0.5 is the mid-strength value the tint used before the grain cap was
-## retired; its strength is a taste call (#641).
+## day. 0.5 is a mid strength; its strength is a taste call (#641).
 const HEAT_PRESENCE_SEVERITY: float = 0.5
 
 ## Per-patch reply fields the Quick Status gauges read (#660, docs/api.md).
