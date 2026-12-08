@@ -80,6 +80,16 @@ without a prefix are under `agrogame/soil/`.
 
 ### Ruling on clause 3: P and S move onto the SOM flux now
 
+**Note, 2026-12-08 (issue 738).** The CENTURY S form is verified in source.
+DayCent (`github.com/tarahudiburg/DayCent` @ `9e2b9bb2`) carries S as element
+3 (`Source/const.inc:31,34`). Each SOM flow moves N, P and S together
+(`somdec.f:294-295`, loop `iel = 1, nelem`). E leaves the source pool in
+proportion to the C flow, `outofa = anps*(cflow/tca)` (`esched.f:54`), and E
+respired with CO2 is mineralised at the source pool's E:C,
+`mnrflo = co2los*estatv/tcstva` (`respir.f:86-87`). Issue 738 implements it
+with one C:P and one C:S per layer; immobilisation (`esched.f:74`) is issue
+749.
+
 Edwin chose option 1 on 2026-12-06. Option 1 has no measurement and part of its
 cited form is unverified (below). The issue that implements it must therefore:
 
