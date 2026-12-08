@@ -11,6 +11,8 @@ const OrganicCarbonSummary = preload("res://scripts/organic_carbon_summary.gd")
 ## the NO₃, NH₄ and P bands are kg/ha per layer and Microbe's kg C/ha (#693).
 ## Bars compare the raw value with them; the value label converts at display time.
 ## "mass_type": "mass" for kg/ha→g/m², "carbon" for kgC/ha→gC/m², "" for no conversion.
+## A row without "opt_min" has no cited band (#513): no optimal zone, and the bar
+## and value keep the substance colour instead of a green, gold or red state.
 const NUTRIENT_BARS := {
 	"NO₃":
 	{
@@ -41,6 +43,21 @@ const NUTRIENT_BARS := {
 		"opt_max": 20.0,
 		"mass_type": "mass",
 		"tooltip": "Phosphorus — essential for roots and energy, easily locked up in soil",
+	},
+	# Dissolved sulfate S, kg S/ha per layer (#738). 60 is a display scale
+	# covering the 2-55 kg/ha measured at catalog starts, not a band.
+	"SO₄":
+	{
+		"color": UiTheme.SUBSTANCE_SULFUR,
+		"icon": "",
+		"icon_glyph": "S",
+		"max": 60.0,
+		"mass_type": "mass",
+		"tooltip":
+		(
+			"Sulfate: the sulfur plants take up. Organic matter releases it as it"
+			+ " breaks down, and drainage water washes it down."
+		),
 	},
 	"Water":
 	{
@@ -198,7 +215,7 @@ const EH_ANOXIC_THRESHOLD := 0.0
 
 ## The rows a layer shows by default: the ones the player's actions move (#647),
 ## N fertiliser (NO₃, NH₄), TSP (P), irrigation (Water) and lime (pH), with the
-## organic carbon summary after P. The other eight wait behind Expand All.
+## organic carbon summary after P. The other nine wait behind Expand All.
 const HEADLINE_ROWS: Array[String] = ["NO₃", "NH₄", "P", "Water", "pH"]
 
 ## The tallest the panel may grow, in pixels; past it the layer list scrolls.
@@ -421,20 +438,22 @@ func _add_bar_row(
 	track.size = Vector2(track_w, track_h)
 	bar_bg.add_child(track)
 
-	# Optimal range zone — full track height
+	# Optimal range zone — full track height; none for a row without a band
 	var max_val: float = cfg["max"]
-	var opt_min: float = cfg["opt_min"]
-	var opt_max: float = cfg["opt_max"]
-	var opt_min_frac: float = opt_min / max_val
-	var opt_max_frac: float = opt_max / max_val
-	if label == "pH":
-		opt_min_frac = (opt_min - 4.0) / (9.0 - 4.0)
-		opt_max_frac = (opt_max - 4.0) / (9.0 - 4.0)
-	var opt_bg := ColorRect.new()
-	opt_bg.color = UiTheme.OPT_ZONE
-	opt_bg.position = Vector2(opt_min_frac * track_w, 0)
-	opt_bg.size = Vector2((opt_max_frac - opt_min_frac) * track_w, track_h)
-	bar_bg.add_child(opt_bg)
+	var banded: bool = cfg.has("opt_min")
+	var opt_min: float = cfg.get("opt_min", 0.0)
+	var opt_max: float = cfg.get("opt_max", 0.0)
+	if banded:
+		var opt_min_frac: float = opt_min / max_val
+		var opt_max_frac: float = opt_max / max_val
+		if label == "pH":
+			opt_min_frac = (opt_min - 4.0) / (9.0 - 4.0)
+			opt_max_frac = (opt_max - 4.0) / (9.0 - 4.0)
+		var opt_bg := ColorRect.new()
+		opt_bg.color = UiTheme.OPT_ZONE
+		opt_bg.position = Vector2(opt_min_frac * track_w, 0)
+		opt_bg.size = Vector2((opt_max_frac - opt_min_frac) * track_w, track_h)
+		bar_bg.add_child(opt_bg)
 
 	# Value bar — thin, centered
 	var bar_frac: float = clampf(val / maxf(max_val, 0.001), 0.0, 1.0)
@@ -442,7 +461,9 @@ func _add_bar_row(
 		bar_frac = clampf((val - 4.0) / (9.0 - 4.0), 0.0, 1.0)
 	elif label == "Eh":
 		bar_frac = clampf((val - EH_MIN_MV) / EH_RANGE_MV, 0.0, 1.0)
-	var bar_color: Color = _stress_color(label, val, opt_min, opt_max)
+	var bar_color: Color = cfg["color"]
+	if banded:
+		bar_color = _stress_color(label, val, opt_min, opt_max)
 	var bar_fill := ColorRect.new()
 	bar_fill.color = bar_color
 	bar_fill.position = Vector2(0, bar_y)

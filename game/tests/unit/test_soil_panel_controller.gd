@@ -100,11 +100,13 @@ func test_layer_values_read_each_layer_with_the_old_fallbacks() -> void:
 	var soil := _soil([25.0, 35.0], 4.0)
 	soil["ph"] = [5.2]
 	soil["dominant_acceptor"] = ["NO3"]
+	soil["s_available"] = [35.0]
 	var layers := ControllerRef.layers_data(soil)
 	assert_eq(layers[1]["values"]["NO₃"], 4.0)
 	assert_eq([layers[0]["values"]["pH"], layers[1]["values"]["pH"]], [5.2, 6.5])
 	assert_eq([layers[0]["dominant_acceptor"], layers[1]["dominant_acceptor"]], ["NO3", "O2"])
-	assert_eq(layers[0]["values"].size(), 13, "the 13 bars; organic carbon comes from the pools")
+	assert_eq(layers[0]["values"].size(), 14, "the 14 bars; organic carbon comes from the pools")
+	assert_eq([layers[0]["values"]["SO₄"], layers[1]["values"]["SO₄"]], [35.0, 0.0])
 
 
 func test_panel_is_named_refreshes_in_place_and_closes_without_its_patch() -> void:
