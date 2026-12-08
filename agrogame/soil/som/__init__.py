@@ -1,9 +1,8 @@
 """Soil Organic Matter (SOM) module — three-pool decomposition.
 
-RothC-inspired three-pool SOM model (AGRO-103) replacing the SimpleSOMRuntime
-placeholder. Tracks labile, intermediate, and stable C/N pools with
-temperature/moisture-dependent kinetics, humification, priming, and CO2
-tracking.
+RothC-inspired three-pool SOM model (#102). Tracks labile, intermediate, and
+stable C/N pools with temperature/moisture-dependent kinetics, humification,
+priming, and CO2 tracking.
 """
 
 from agrogame.soil.som.pools import (

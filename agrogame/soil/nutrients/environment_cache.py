@@ -1,19 +1,19 @@
 """Shared per-layer environmental cache for the nutrient cycles (#322).
 
-The nitrogen, phosphorus, sulfur and micronutrient cycles all need to track
-the same slowly-varying environmental signals — soil pH and root
-distribution — and to keep them fresh by subscribing to the same domain
-events. Since #738 no cycle reads the microbial activity index or the
-fungal:bacterial fraction (ADR-025 clause 2), so the cache no longer holds
-them. Before this component each cycle hand-rolled near-identical caches
-and handlers, so a bug fix or a new signal had to be applied in up to three
-places and the magic default values drifted (``[7.0]`` vs ``[6.8]`` for pH).
+The nutrient cycles read the same slowly-varying per-layer signals, kept
+fresh by the same domain events:
+
+- nitrogen: pH (default 7.0) and root fractions, renormalised to sum 1;
+- phosphorus and sulfur: pH (default 6.8) and root fractions, padded but
+  not renormalised;
+- micronutrients: pH only (default 6.8); the root handler is not subscribed.
+
+No cycle reads the microbial activity index or the fungal:bacterial fraction
+(ADR-025 clause 2), so the cache does not hold them.
 
 ``EnvironmentalCache`` owns those caches and their event handlers and wires
 them to the bus. Cycles compose it and read the cached lists directly.
-Per-cycle defaults (e.g. initial pH) stay configurable so behaviour is
-unchanged, and the root-distribution normalisation policy is selectable to
-match each cycle's historical handling.
+The initial pH and the root-fraction normalisation are set per cycle.
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ class EnvironmentalCache(RuntimeMemory):
         event_bus: Bus to subscribe the enabled handlers to.
         n_layers: Number of soil layers.
         initial_ph: Default pH seeded into every layer (7.0 for N, 6.8 for
-            P and micronutrients) — kept configurable so no behaviour change.
+            P, S and micronutrients).
         normalize_root_fractions: When ``True`` (nitrogen), incoming root
             fractions are clamped to non-negative, renormalised to sum 1.0
-            and trimmed/padded to ``n_layers``. When ``False`` (phosphorus),
+            and trimmed/padded to ``n_layers``. When ``False`` (P and S),
             fractions are stored as received, padded (never trimmed) to at
             least ``n_layers``.
         subscribe_ph: Subscribe the pH handler.

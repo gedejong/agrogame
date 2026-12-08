@@ -26,9 +26,10 @@ related_adrs: [ADR-002, ADR-006, ADR-013, ADR-020, ADR-025]
 
 Nitrogen module summary
 
-- Core: `NitrogenCycle` processes (mineralization, nitrification, denitrification, uptake)
+- Core: `NitrogenCycle` processes (mineralization, nitrification, denitrification, volatilization, uptake)
+- Mineralization: in the game, SOM mineral N arrives as `SOMDecomposed` and goes to NH4. The game builds the cycle with `enable_self_mineralization=False` (#351), so the cycle's own `organic_n` mineralization, and its `MineralizationOccurred` event, run only in a standalone cycle; see [microbial.md](microbial.md#som-coupling)
 - Subscribes to water events to move NO3 with drainage
-- Emits: `MineralizationOccurred`, `NitrificationOccurred`, `DenitrificationOccurred`, `VolatilizationOccurred`, `NutrientLeached`, `MassFlowNSupplyComputed`, `ProtonLoadOccurred`
+- Emits: `MineralizationOccurred` (standalone only), `NitrificationOccurred`, `DenitrificationOccurred`, `N2OEmitted`, `VolatilizationOccurred`, `NutrientLeached`, `MassFlowNSupplyComputed`, `ProtonLoadOccurred`
 - Proton budget (#492, ADR-020): each transformation adds its stoichiometric H+ per N to a per-layer budget, released at `DayTick(day_end)` as `ProtonLoadOccurred` (urea hydrolysis at application); soil chemistry turns it into pH through the buffer capacity. See `docs/soil.md`.
 
 Daily step inputs
@@ -69,9 +70,11 @@ rises to about 9, where roughly a third of the ammoniacal N is dissolved NH3.
 `SoilNitrogenState.surface_fertilizer_nh4_kg_ha` tracks that exposed share of the
 layer-0 NH4; it loses `volatilization_base_rate` (5 %/day at 20 °C, Q10 = 2, capped at
 `volatilization_max_rate`) until dissolution, rain and diffusion incorporate it at
-`fertilizer_incorporation_rate_per_day` (15 %/day). The cumulative loss from a surface
-urea dressing is therefore ~25 % of the applied N, inside the 10–30 % field range
-(Bouwman, Boumans & Batjes 2002, Global Biogeochem. Cycles 16: 1024). Native and
+`fertilizer_incorporation_rate_per_day` (15 %/day). Without nitrification (as at pH 4)
+the cumulative loss from a surface urea dressing is ~25 % of the applied N, inside the
+10–30 % field range (Bouwman, Boumans & Batjes 2002, Global Biogeochem. Cycles 16: 1024).
+In play nitrification drains the exposed NH4 within one to two weeks, and the loss on NL
+loam maize is about 8 % of the applied N, below that range (issue 743). Native and
 incorporated NH4 sits at the bulk soil pH, where the NH3 fraction is ~1 % of the band
 value (Henderson–Hasselbalch, pKa 9.25), and loses that fraction of the base rate: a few
 kg N/ha per season at most on unfertilised soil (Sommer, Schjoerring & Denmead 2004,
@@ -98,9 +101,8 @@ Eur. J. Agron. 18:235-265). Per layer that is `0.25 × BD × depth_cm / 10` and
 `0.5 × BD × depth_cm / 10` kg N/ha, about 11–14 kg N/ha over a 1 m profile. A layer
 at or below its residual gives nothing, and its shortfall is not passed to other
 layers. Only uptake is floored: leaching, denitrification, nitrification and
-volatilisation can still take a layer below it, as in DSSAT. On unfertilised maize
-the profile now holds about 10 kg N/ha through the season instead of running to
-0.2–0.6 kg N/ha.
+volatilisation can still take a layer below it, as in DSSAT. When #694 merged,
+unfertilised maize held about 10 kg N/ha in the profile through the season.
 
 ### Stress signal
 

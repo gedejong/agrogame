@@ -1,4 +1,5 @@
-"""Sulfur cycling module scaffolding (non-redox)."""
+"""Soil sulfur cycle (non-redox): SOM-flux release, reversible sorption,
+leaching and pH-limited uptake."""
 
 from __future__ import annotations
 

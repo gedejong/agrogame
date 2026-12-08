@@ -60,7 +60,7 @@ class SOMPoolParams:
     # the resulting shares. See ADR-015 for the explicit forcing assumption.
     initial_fallow_days: int = 60
 
-    # Aggregate protection (AGRO-104)
+    # Aggregate protection (#103)
     # Base protected fractions (at 40% clay — scaled linearly by clay_pct)
     protection_frac_labile: float = 0.10  # 10% of labile protected
     protection_frac_intermediate: float = 0.40  # 40% of intermediate
@@ -374,7 +374,7 @@ class ThreePoolSOM(RuntimeMemory):
             layer.cumulative_co2_c_kg_ha = 0.0
 
     # ------------------------------------------------------------------
-    # Wet-dry disruption (Birch effect, AGRO-104)
+    # Wet-dry disruption (Birch effect, #103)
     # ------------------------------------------------------------------
 
     def apply_wet_dry_disruption(self, layer_idx: int) -> None:
@@ -526,7 +526,7 @@ class ThreePoolSOM(RuntimeMemory):
         # Snapshot total C before decomposition (for mass-balance check)
         total_c_before = layer.total_c
 
-        # --- Aggregate protection rate multipliers (AGRO-104) ---
+        # --- Aggregate protection rate multipliers (#103) ---
         pf_lab = self._protection_factor(
             params.protection_frac_labile, clay_pct, layer_idx, mwd_mm
         )

@@ -1,12 +1,11 @@
 """Immutable nitrogen process-rate parameters.
 
-Base daily rate constants for the soil-nitrogen transformations, previously
-inline magic scalars in :mod:`agrogame.soil.nitrogen.cycle`. Collecting them in
-a frozen dataclass makes them calibratable and lets rates with strong soil
-dependence be modulated by texture without editing the process code.
+Base daily rate constants for the soil-nitrogen transformations, in a frozen
+dataclass so they are calibratable and rates with strong soil dependence can
+be modulated by texture without editing the process code.
 
 The nitrification parameters are DSSAT-CSM ``SOILNI`` constants (#730,
-ADR-025); the other defaults reproduce the historical inline values.
+ADR-025).
 """
 
 from __future__ import annotations
@@ -85,19 +84,19 @@ class NitrogenRateParams:
             multiplier (heavy clay soils).
         enable_self_mineralization: When True (default), the cycle mineralises
             its own ``SoilNitrogenState.organic_n`` pool via
-            ``mineralization_base_rate`` — the original AGRO-17 behaviour, kept
-            so a standalone ``NitrogenCycle`` (and its unit tests) still
-            produce mineral N without a SOM module. When False, the cycle does
-            no self-mineralisation and treats the SOM module (3-pool RothC;
-            Coleman & Jenkinson 1996) as the *single* authoritative
-            N-mineralisation source, injected via ``SOMDecomposed`` events.
-            The orchestrated full sim runs with this False (#351): previously
-            both this pool *and* the SOM pool mineralised the same organic
+            ``mineralization_base_rate``, so a standalone ``NitrogenCycle``
+            (and its unit tests) produce mineral N without a SOM module.
+            When False, the cycle does no self-mineralisation and treats the
+            SOM module (3-pool RothC; Coleman & Jenkinson 1996) as the
+            *single* authoritative N-mineralisation source, injected via
+            ``SOMDecomposed`` events.
+            The orchestrated full sim runs with this False (#351): with both
+            on, this pool *and* the SOM pool mineralise the same organic
             matter into NH4 every day, roughly 5× realistic net mineralisation
             (~1-3 kg N/ha/day; Stanford & Smith 1972, SSSAJ). That
-            double-counting pinned root-zone mineral N implausibly high
-            (~340-500 kg/ha), so uptake always met demand and neither N stress
-            nor fertiliser carried consequence.
+            double-counting pinned root-zone mineral N at ~340-500 kg/ha in
+            #351, so uptake always met demand and neither N stress nor
+            fertiliser carried consequence.
     """
 
     mineralization_base_rate: float = 0.001
