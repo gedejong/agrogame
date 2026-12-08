@@ -26,7 +26,8 @@ related_adrs: [ADR-002, ADR-014]
 Canopy summary
 
 - Interception: Beer–Lambert `fraction = 1 - exp(-k * LAI)`
-- Biomass: `biomass = intercepted_PAR * RUE * temp_factor * min(water, N)`
+- Biomass: `biomass = intercepted_PAR * RUE * temp_factor * min(water, nutrient)`
+  (see [Stress integration](#stress-integration))
 
 ### Radiation convention (ADR-014)
 
@@ -69,7 +70,24 @@ cereals ~2.7–3.0). Never feed shortwave directly to RUE. See
 
 ### Stress integration
 
-Biomass growth scales by `min(water_stress, n_stress)`. Water stress is derived from ET supply/demand via a `WaterStressComputed` event. Nutrient stress is proxied from N/P uptake vs demand via `NutrientStressComputed`. These are combined (default Liebig minimum) and applied to growth and partitioning, with heightened sensitivity during flowering and grain fill.
+The day's biomass increment is intercepted PAR × RUE × temp_factor ×
+min(water, nutrient) (`CanopyModule.calculate_biomass_growth`).
+
+- **water** is the mean of Ta/Tp (`WaterStressComputed`) over the last
+  `stress_memory_days` days (default 7), multiplied by a factor that lowers
+  RUE under high vapour-pressure deficit (`CanopyRuntime._vpd_rue_factor`).
+- **nutrient** is the Liebig minimum of the N, P, S, Fe, Zn and Mn factors
+  from `NutrientStressComputed`. N comes from the nitrogen nutrition index,
+  NNI = actual / critical shoot N% (`PlantNitrogenModule.stress_from_nni`,
+  [ADR-013](adr/ADR-013-plant-nitrogen-stock.md)). P and S are uptake /
+  demand. Fe, Zn and Mn are the lower of uptake / demand and a response to
+  the topsoil concentration (`MicronutrientCycle`).
+
+The factors scale growth with the same weight at every stage; there is no
+stage-dependent sensitivity. Stress lowers grain number only through lower
+growth in the grain-set window (below). Drought senescence reads the day's
+Ta/Tp directly (`wilt_stress_threshold`, see
+[Configuration](configuration.md#canopy)).
 
 ### Grain sink-source model (#321)
 
@@ -114,7 +132,8 @@ CERES-style model so harvest index becomes an *emergent*, bounded outcome:
 
 Remobilisation and the cap are internal transfers, so total biomass is
 unchanged. `grains_per_g_source == 0` keeps the legacy fixed-`harvest_index`
-allocation; among the shipped presets only grape (HI 0) uses it. The `hi_max`
+allocation; among the shipped presets only grape (`grains_per_g_source` 0)
+uses it. The `hi_max`
 cap applies on both paths: on the legacy path the daily stem remobilisation
 (`remobilization_fraction`) would otherwise compound grain past the crop's
 ceiling. Soybean runs on the sink-source path with seed-crop parameters
@@ -125,16 +144,6 @@ through `to_dict`/`from_dict`.
 
 ### Rainfall interception
 
-Capacity per day: `C = capacity_coef_mm_per_lai * LAI` (mm). The canopy stores intercepted water up to remaining capacity; any excess becomes throughfall. During the daily ET step, canopy evaporation is prioritized before soil evaporation.
-
-Sequencing in a day:
-
-1) Interception: `(intercepted, throughfall) = intercept(LAI, rainfall)`
-2) Soil water update with `throughfall` and evaporation driver set to 0
-3) Potential ET split into evaporation/transpiration; canopy `evaporate(potential_evap)` reduces soil evaporation by the amount taken from the canopy store
-
-Events:
-- `CanopyIntercepted(amount_mm)` emitted when interception occurs
-- `CanopyEvaporated(amount_mm)` emitted when canopy evaporation reduces the store
-
-
+Canopy rainfall interception is wired only into the legacy water balance
+(`agrogame/soil/water/legacy.py`), not into the simulation's cascading water
+model. See [Interception](interception.md).

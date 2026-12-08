@@ -37,9 +37,6 @@ RH2M, WS10M, ALLSKY_SFC_SW_DWN, PRECTOTCORR.
 `SyntheticWeatherGenerator(preset, seed)` produces `WeatherSeries` from
 a `ClimatePreset`. Scenarios: `normal`, `drought`, `wet`, `hot`, `cold`.
 
-### OpenWeather (planned)
-Integration with the OpenWeather API is planned for a follow-up PR.
-
 ## Climate Presets
 
 YAML presets in `data/climate/presets.yaml` define regional baselines:
@@ -72,8 +69,9 @@ Shipped presets move onto cited station normals, one per PR (ADR-019):
   (`ALLSKY_SFC_SW_DWN`, 2001-2020) at the station point.
 - `netherlands_temperate` (#587): KNMI De Bilt (station 260) daily TN, TX
   and Q, 1991-2020 (`etmgeg_260`).
-- `kenya_highlands` (#588): KMD via WMO WWIS, Nyeri, 1980-2018; NASA POWER
-  shortwave.
+- `kenya_highlands`: planned (#588), KMD via WMO WWIS, Nyeri, 1980-2018, with
+  NASA POWER shortwave. Until then the preset has no monthly arrays and runs on
+  the legacy sinusoid.
 - `kenya_coast_lowland` (#500), born on this path: Tmin, Tmax and rainfall
   from the Kenya Meteorological Department via WMO WWIS, Malindi; shortwave,
   RH and wind from NASA POWER v2.10.1 (2001-2025) at the station point. It is
