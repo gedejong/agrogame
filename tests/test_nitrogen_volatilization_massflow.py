@@ -192,11 +192,7 @@ def test_ammonium_sinks_remove_the_exposed_share(sink: str, fraction: float) -> 
     """
     cycle, state = _cycle(
         nh4_top=100.0,
-        params=NitrogenRateParams(
-            nitrification_base_rate=fraction, nitrification_max_rate=1.0
-        ),
     )
-    cycle._env.fungal_fraction_by_layer = [0.0] * N_LAYERS
     cycle.apply_urea(0, 100.0)
     state.no3 = [0.0] * N_LAYERS
     pool = state.nh4[0]
@@ -206,7 +202,7 @@ def test_ammonium_sinks_remove_the_exposed_share(sink: str, fraction: float) -> 
         assert state.total_nitrogen_kg_ha() + removed == pytest.approx(initial_total)
         expected = min(pool * fraction, pool - _nh4_residual())
     else:
-        removed = cycle._nitrify_layer(0, 1.0, 1.0, 1.0, 1.0)
+        removed = cycle._nitrify_layer(0, fraction, 1.0, 1.0)
         assert state.no3[0] == pytest.approx(removed)
         assert state.total_nitrogen_kg_ha() == pytest.approx(initial_total)
         expected = pool * fraction
@@ -229,18 +225,14 @@ def test_consumed_fertilizer_does_not_expose_mineralized_n(sink: str) -> None:
 
     cycle, state = _cycle(
         nh4_top=0.0,
-        params=NitrogenRateParams(
-            nitrification_base_rate=1.0, nitrification_max_rate=1.0
-        ),
     )
-    cycle._env.fungal_fraction_by_layer = [0.0] * N_LAYERS
     cycle.apply_urea(0, 100.0)
     state.no3 = [0.0] * N_LAYERS
     if sink == "uptake":
         cycle._take_up_plant(100.0, [1.0, 0.0, 0.0])
         left = _nh4_residual()
     else:
-        cycle._nitrify_layer(0, 1.0, 1.0, 1.0, 1.0)
+        cycle._nitrify_layer(0, 1.0, 1.0, 1.0)
         left = 0.0
     assert state.nh4[0] == pytest.approx(left, abs=1e-12)
     assert state.surface_fertilizer_nh4_kg_ha == pytest.approx(left, abs=1e-12)

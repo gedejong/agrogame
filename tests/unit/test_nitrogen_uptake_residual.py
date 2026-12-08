@@ -149,15 +149,12 @@ def test_a_layer_shortfall_is_not_redistributed() -> None:
 def test_other_sinks_are_not_floored() -> None:
     """Nitrification, denitrification, leaching and volatilisation can empty a pool."""
     rates = NitrogenRateParams(
-        nitrification_base_rate=100.0,
-        nitrification_max_rate=1.0,
         denitrification_base_rate=100.0,
         volatilization_base_rate=100.0,
         volatilization_max_rate=1.0,
     )
     cycle = _cycle([1.0, 0.5, 0.0], [1.0, 0.0, 0.0], params=rates)
-    cycle._env.fungal_fraction_by_layer = [0.0] * 3
-    assert cycle._nitrify_layer(0, 1.0, 1.0, 1.0, 1.0) == pytest.approx(1.0)
+    assert cycle._nitrify_layer(0, 1.0, 1.0, 1.0) == pytest.approx(1.0)
     assert cycle.state.nh4[0] == 0.0
     assert cycle._denitrify_layer(0, 1.0, 1.0) == pytest.approx(2.0)
     assert cycle.state.no3[0] == 0.0
@@ -179,7 +176,9 @@ def test_two_maize_seasons_never_draw_a_layer_below_its_residual(
 
     Every uptake call, in both seasons, leaves each layer at or above its
     residual (or untouched if it was already below), and the unfertilised
-    profile keeps more than half its 1 m residual on every season day.
+    profile keeps more than its 1 m NO3 residual on every season day. NH4 is
+    no floor of the stock: DSSAT-CSM SOILNI.for:677-679 nitrifies it to zero
+    (re-anchored by #730, Edwin's D1, 2026-12-06; was > 0.5 x NO3 + NH4).
     """
     original = NitrogenCycle._take_up_plant
     calls: list[float] = []
@@ -196,8 +195,8 @@ def test_two_maize_seasons_never_draw_a_layer_below_its_residual(
 
     monkeypatch.setattr(NitrogenCycle, "_take_up_plant", checked)
     profile = _soil("loam_temperate")
-    whole_profile_residual = sum(
-        0.75 * ly.bulk_density_g_cm3 * ly.depth_cm / 10.0 for ly in profile.layers
+    whole_profile_no3_residual = sum(
+        0.25 * ly.bulk_density_g_cm3 * ly.depth_cm / 10.0 for ly in profile.layers
     )
     crop = load_crop_presets(Path("data/crops/presets.yaml")).get_preset(
         "maize", "netherlands_temperate"
@@ -227,4 +226,4 @@ def test_two_maize_seasons_never_draw_a_layer_below_its_residual(
             mineral_n.append(sum(orch.n_state.no3) + sum(orch.n_state.nh4))
         season_minima.append(min(mineral_n))
     assert sum(1 for taken in calls if taken > 0.0) > 100
-    assert all(m > 0.5 * whole_profile_residual for m in season_minima), season_minima
+    assert all(m > whole_profile_no3_residual for m in season_minima), season_minima

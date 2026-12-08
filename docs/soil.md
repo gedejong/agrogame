@@ -97,9 +97,11 @@ dpH = -H+ [kmol/ha] / (pHBC [cmol/kg/pH] * soil mass [kg/ha] / 1e5)
 
 So urea nitrified and taken up by the crop is pH-neutral, nitrate left in or
 leached from the soil acidifies by one H+ per N, and unfertilised soil barely
-moves. On `loam_temperate` at 200 kg N/ha layer 0 falls about 0.036 pH per
-150-day season (0.47 mol H+ per mol urea-N, the efficient end of Goulding
-2016, *Soil Use Manage.* 32:390-399); sand falls faster and clay slower. The
+moves. On `loam_temperate` at 200 kg N/ha (urea split 40/30/30, NL maize,
+seeds 42-51, medians since #730) layer 0 falls about 0.055 pH per 150-day
+season (0.045 to 0.059), at 0.65 mol H+ per mol urea-N, inside the 0.56-1.1
+of Goulding 2016, *Soil Use Manage.* 32:390-399; sand falls faster and clay
+slower. The
 three former proxies (a fixed P-fixation clock, a per-event leaching step and
 an acidifying-fertiliser event nothing emitted) are gone.
 
