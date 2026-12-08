@@ -97,8 +97,6 @@ def test_nitrogen_defaults_match_historical_constants() -> None:
 
 def test_phosphorus_defaults_match_historical_constants() -> None:
     p = PhosphorusRateParams()
-    assert p.mineralization_monthly_min == 0.005
-    assert p.mineralization_monthly_max == 0.02
     assert p.fixation_weekly_min == 0.002
     assert p.fixation_weekly_max == 0.01
     assert p.fixation_clay_reference_pct == 22.0
@@ -241,10 +239,10 @@ def test_phosphorus_fixation_scales_with_clay() -> None:
 
     sand_flux = PhosphorusCycle(
         EventBus(), SoilPhosphorusState(sand), profile=cast(Any, sand)
-    ).daily_step(temperature_c=25.0, ph_by_layer=[6.0, 6.0, 6.0])
+    ).daily_step(ph_by_layer=[6.0, 6.0, 6.0])
     clay_flux = PhosphorusCycle(
         EventBus(), SoilPhosphorusState(clay), profile=cast(Any, clay)
-    ).daily_step(temperature_c=25.0, ph_by_layer=[6.0, 6.0, 6.0])
+    ).daily_step(ph_by_layer=[6.0, 6.0, 6.0])
 
     assert clay_flux.fixed_kg_ha > sand_flux.fixed_kg_ha
 
@@ -254,10 +252,10 @@ def test_phosphorus_fixation_neutral_without_profile() -> None:
     profile = _profile("loam")
     no_profile_flux = PhosphorusCycle(
         EventBus(), SoilPhosphorusState(profile)
-    ).daily_step(temperature_c=25.0, ph_by_layer=[6.0, 6.0, 6.0])
+    ).daily_step(ph_by_layer=[6.0, 6.0, 6.0])
     ref_flux = PhosphorusCycle(
         EventBus(), SoilPhosphorusState(profile), profile=cast(Any, profile)
-    ).daily_step(temperature_c=25.0, ph_by_layer=[6.0, 6.0, 6.0])
+    ).daily_step(ph_by_layer=[6.0, 6.0, 6.0])
     # loam == reference clay -> identical to the no-profile (neutral) case.
     assert no_profile_flux.fixed_kg_ha == ref_flux.fixed_kg_ha
 

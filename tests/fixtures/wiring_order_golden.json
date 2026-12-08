@@ -39,15 +39,7 @@
   "LimeApplied": [
     "ChemistryRuntime._on_lime"
   ],
-  "MicrobialActivityComputed": [
-    "EnvironmentalCache._on_microbe_activity",
-    "EnvironmentalCache._on_microbe_activity",
-    "EnvironmentalCache._on_microbe_activity"
-  ],
   "MicrobialFBUpdated": [
-    "EnvironmentalCache._on_microbe_fb",
-    "EnvironmentalCache._on_microbe_fb",
-    "EnvironmentalCache._on_microbe_fb",
     "AggregationRuntime._on_microbes_updated"
   ],
   "NutrientStressComputed": [
@@ -84,7 +76,9 @@
     "CanopyRuntime._on_root_depth"
   ],
   "SOMDecomposed": [
-    "NitrogenCycle._on_som_decomposed"
+    "NitrogenCycle._on_som_decomposed",
+    "PhosphorusCycle._on_som_decomposed",
+    "SulfurCycle._on_som_decomposed"
   ],
   "SoilPHUpdated": [
     "EnvironmentalCache._on_soil_ph_updated",
