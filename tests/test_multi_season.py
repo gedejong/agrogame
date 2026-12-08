@@ -1,4 +1,4 @@
-"""Tests for multi-season simulation with soil state persistence (AGRO-99)."""
+"""Tests for multi-season simulation with soil state persistence (#98)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Tests for three-pool SOM decomposition module (AGRO-103)."""
+"""Tests for three-pool SOM decomposition module (#102)."""
 
 from __future__ import annotations
 

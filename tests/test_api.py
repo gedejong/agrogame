@@ -1,4 +1,4 @@
-"""Tests for FastAPI game API (AGRO-111)."""
+"""Tests for FastAPI game API (#110)."""
 
 from __future__ import annotations
 
@@ -297,7 +297,7 @@ def test_openapi_docs(client) -> None:
 
 
 # ---------------------------------------------------------------------------
-# AC (AGRO-120): season response includes soil state per patch
+# AC (#119): season response includes soil state per patch
 # ---------------------------------------------------------------------------
 def test_season_response_includes_soil_state(client) -> None:
     """Soil state fields present and physically plausible after season."""

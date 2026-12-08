@@ -1,4 +1,4 @@
-"""Tests for SOM aggregate protection (AGRO-104)."""
+"""Tests for SOM aggregate protection (#103)."""
 
 from __future__ import annotations
 

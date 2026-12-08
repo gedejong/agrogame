@@ -1,4 +1,4 @@
-"""Tests for economic ledger (AGRO-109)."""
+"""Tests for economic ledger (#108)."""
 
 from __future__ import annotations
 
