@@ -206,13 +206,20 @@ It must be revisited, toward about 0.18 at pH 4.0, before any preset with an
 initial pH below 5 ships. One example is the Kenyan acid Nitisol follow-up,
 at pH 4.07-4.85 (Kisinyo et al. 2013).
 
+Since #730 the floor no longer acts on nitrification, which takes DSSAT-CSM's
+own pH factor (0 at pH 4.12) and no activity index (ADR-025); it still acts
+on microbial growth and mortality and, until the ADR-025 P/S issue, on P and
+S mineralisation.
+
 ## Consequences
 
-- **pH follows management.** At 0 kg N layer-0 pH holds within 0.001 over a
-  season. At 200 kg N on loam it falls about 0.036 per 150-day season, at
-  0.47 mol H+ per mol urea-N in layer 0. That is the efficient low end of
-  Goulding 2016 (*Soil Use Manage.* 32:390-399): 0.56-1.1 mol H+ per mol N
-  over a year, including product removal.
+- **pH follows management.** Measured after #730 (loam maize NL, urea split
+  40/30/30, 150-day season, seeds 42-51, medians): at 0 kg N layer-0 pH holds
+  within 0.003 over a season (-0.002 to +0.003). At 200 kg N on loam it falls
+  about 0.055 per season (0.045 to 0.059), at 0.65 mol H+ per mol urea-N in
+  layer 0 (0.54-0.70). That is inside Goulding 2016 (*Soil Use Manage.*
+  32:390-399): 0.56-1.1 mol H+ per mol N over a year, including product
+  removal.
 - **Buffering matters.** Clay drifts least and sand most. Rain x2 acidifies
   more, because less nitrate is taken up.
 - **Five continuous years** (#492 PR evidence, every catalog scenario, seeds
@@ -251,13 +258,27 @@ at pH 4.07-4.85 (Kisinyo et al. 2013).
   four years. PR A asserts it in `test_precondition_ph_proxies_are_gone`.
 - **#531** (continuous calendar) depends on this ADR. Continuous play under
   the clock collapsed every soil within 3-5 years.
-- **#558: pH enters nitrification twice.** `NitrogenCycle._ph_factor`, an
-  uncited triangle at 0 below pH 4 and 1 at 7, multiplies the nitrification
-  rate. So does microbial activity, which carries the #553 pH response.
-  Under the budget this double count is now a feedback on the drift itself:
-  lower pH, less nitrification, less acidification. The feedback is stronger
-  than either factor alone. It belongs under this ADR and is fixed in #558,
-  not here.
+- **#558: pH entered nitrification twice (fixed in #730).** An uncited
+  triangle, 0 below pH 4 and 1 at 7, multiplied the nitrification rate, and
+  so did microbial activity, which carries the #553 pH response. Under the
+  budget the double count fed back on the drift itself: lower pH, less
+  nitrification, less acidification.
+  - **The fix.** Under ADR-025 nitrification takes DSSAT-CSM `SOILNI`
+    whole (`Soil/Inorganic_N/SOILNI.for:620-679`): the day's nitrified
+    fraction is `clamp(TFACTOR x WF2 x PHFACT, 0, 1)`, with
+    `PHFACT = max(0, min(1, 0.33 pH - 1.36))`, 0 at pH 4.12 and 1 from 7.15.
+    Kyveryga et al. 2004 is the field evidence that nitrification stays
+    pH-sensitive above pH 6, which argues against the CERES/APSIM plateau
+    from 6 to 8.
+  - **The heterotroph (Rousk) pH response no longer reaches
+    nitrification.** Nitrification reads no microbial activity index at
+    all; Rousk et al. measured heterotrophs, and nitrifiers are autotrophs.
+    pH enters once, through `PHFACT`.
+  - **Measured effect on the 0 > 100 kg N ordering** (loam maize NL, urea
+    40/30/30, 150 days, layer-0 dpH): main left 100 kg N less acid than
+    0 kg N at seeds 42, 46 and 47, because most of the season's NH4 stayed
+    unnitrified. After #730 the ordering 0 > 100 > 200 > 250 kg N holds at
+    every seed 42-51; the smallest 0 > 100 margin is 0.0092 pH (seed 47).
 
 ## Alternatives Considered
 
@@ -278,13 +299,17 @@ at pH 4.07-4.85 (Kisinyo et al. 2013).
 ## References
 
 - #492 (proxies, budget, measurements), #481 (shared refinement, presets,
-  calcareous, DTPA), #553 / PR #555 (microbial pH response), #558 (double pH
-  in nitrification), #465 / #491 (buffer capacity and lime), #531.
+  calcareous, DTPA), #553 / PR #555 (microbial pH response), #558 and #730
+  (double pH in nitrification; ADR-025), #465 / #491 (buffer capacity and lime), #531.
 - Bolan, Hedley & White 1991, *Plant Soil* 134:53-63.
 - Helyar & Porter 1989, in Robson (ed.) *Soil Acidity and Plant Growth*,
   pp. 61-101.
 - Goulding 2016, *Soil Use Manage.* 32:390-399.
 - Rousk, Brookes & Bååth 2009, *Appl. Environ. Microbiol.* 75:1589-1596.
+- DSSAT-CSM `develop`, `Soil/Inorganic_N/SOILNI.for` (nitrification; its
+  source comment says "based on Gilmour", with no year); Gilmour 1984,
+  *SSSAJ* 48:1262-1266, whose abstract reports the same three responses.
+- Kyveryga, Blackmer, Ellsworth & Isla 2004, *SSSAJ* 68:545-551.
 - Curtin & Rostad 1997, *Can. J. Soil Sci.* 77:621-626; Aitken & Moody 1994,
   *Aust. J. Soil Res.* 32:975-984 (buffer capacity).
 - Lindsay & Norvell 1978, *SSSAJ* 42:421-428 (DTPA soil test).

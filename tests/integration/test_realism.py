@@ -1334,16 +1334,15 @@ def _run_n_trajectory(
     return tuple(mineral_n), tuple(n_stress)
 
 
-def _ceres_residual_kg_ha(soil_key: str) -> float:
-    """Whole-profile CERES uptake residual (kg N/ha) of a soil preset.
+def _ceres_no3_residual_kg_ha(soil_key: str) -> float:
+    """Whole-profile CERES NO3 uptake residual (kg N/ha) of a soil preset.
 
-    (0.25 mg/kg NO3-N + 0.5 mg/kg NH4-N) x BD x depth_cm / 10 per layer, the
-    inverse of KG2PPM = 10/(BD*DLAYR) (DSSAT-CSM v4.8.6.0 MZ_NUPTAK.for:211-214).
+    0.25 mg/kg NO3-N x BD x depth_cm / 10 per layer, the inverse of
+    KG2PPM = 10/(BD*DLAYR) (DSSAT-CSM v4.8.6.0 MZ_NUPTAK.for:211-214).
     """
     profile = load_soil_presets(Path("soils/presets.yaml")).soils[soil_key]
     return sum(
-        (0.25 + 0.5) * ly.bulk_density_g_cm3 * ly.depth_cm / 10.0
-        for ly in profile.layers
+        0.25 * ly.bulk_density_g_cm3 * ly.depth_cm / 10.0 for ly in profile.layers
     )
 
 
@@ -1393,16 +1392,17 @@ def test_default_root_zone_mineral_n_in_plausible_band() -> None:
             lt=0.5,
         )
         # CERES-Maize MZ_NUPTAK (DSSAT-CSM v4.8.6.0, lines 211-214): roots cannot
-        # draw NO3-N below 0.25 mg/kg nor NH4-N below 0.5 mg/kg; the unfertilised
-        # profile's in-season minimum stays above half that residual (#694,
-        # authorised by Edwin 2026-11-25). Half leaves room for leaching and
-        # denitrification, which DSSAT does not floor.
-        residual = _ceres_residual_kg_ha("loam_temperate")  # _run_n_trajectory's soil
+        # draw NO3-N below 0.25 mg/kg (#694). DSSAT-CSM SOILNI.for:677-679
+        # nitrifies NH4 to zero (XMIN = 0.0), so the NH4 uptake residual is no
+        # floor of the stock; the unfertilised profile's in-season minimum stays
+        # above the NO3 residual alone (re-anchored by #730, Edwin's D1,
+        # 2026-12-06; was > 0.5 x the NO3 + NH4 residual).
+        residual = _ceres_no3_residual_kg_ha("loam_temperate")  # the run's soil
         _median_in(
-            f"{crop_name}: season minimum mineral N / CERES uptake residual "
+            f"{crop_name}: season minimum mineral N / CERES NO3 uptake residual "
             f"({residual:.2f} kg/ha)",
             {s: _ratio(lowest[s], residual) for s in REALISM_PANEL},
-            gt=0.5,
+            gt=1.0,
         )
 
 

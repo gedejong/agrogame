@@ -3,7 +3,7 @@ module: agrogame.soil.nitrogen
 doc_type: module
 references:
   - "DSSAT CENTURY/CERES nitrogen submodels"
-  - "Parton et al. 1988 — first-order nitrification kinetics"
+  - "DSSAT-CSM SOILNI.for — nitrification (Gilmour 1984)"
   - "FAO-56 — water/nitrogen interaction in canopy stress"
 key_classes:
   - NitrogenCycle
@@ -19,8 +19,9 @@ primary_tests:
   - tests/test_soil_nitrogen.py
   - tests/test_nitrogen_volatilization_massflow.py
   - tests/unit/test_proton_budget.py
+  - tests/unit/test_nitrification_dssat.py
   - tests/integration/test_realism.py
-related_adrs: [ADR-002, ADR-006, ADR-013, ADR-020]
+related_adrs: [ADR-002, ADR-006, ADR-013, ADR-020, ADR-025]
 ---
 
 Nitrogen module summary
@@ -32,6 +33,29 @@ Nitrogen module summary
 
 Daily step inputs
 - temperature, plant demand, root fractions, optional per-layer pH
+
+### Nitrification
+
+`_nitrify_layer` takes DSSAT-CSM `Soil/Inorganic_N/SOILNI.for:620-679` whole
+(#730, ADR-025). The day's nitrified fraction of a layer's NH4 is
+`NFAC = clamp(TFACTOR x WF2 x PHFACT, 0, 1)`, with no residual:
+
+- temperature: `TFACTOR = exp(-6572 / (T + 273.0) + 21.4)`, 0.069 at 0 °C,
+  0.357 at 20 °C, 1 at 34.1 °C. DSSAT's source says "based on Gilmour";
+  Gilmour 1984 (SSSAJ 48:1262-1266) fits an Arrhenius rate over 16-28 °C. T is
+  the daily mean air temperature, the soil-temperature proxy (#462);
+- water: `WF2`, with WFPS = theta / theta_sat: `3.15 WFPS - 0.1` up to WFPS 0.4,
+  1 from there to field capacity, `-2.5 WFPS + 2.55` above it (0.05 at
+  saturation). The wet limb is nitrification's only wet-side response;
+- pH: `PHFACT = max(0, min(1, 0.33 pH - 1.36))`, 0 at pH 4.12 and 1 from 7.15
+  (#558). Field data keep nitrification pH-sensitive above 6: ~89 % of
+  fall-applied NH3 nitrified by mid-April above pH 7.5, ~39 % below 6.0
+  (Kyveryga et al. 2004, SSSAJ 68:545-551).
+
+Nitrification reads no microbial activity index, fungal:bacterial weight or
+aeration factor (ADR-025). DSSAT's flood branch, bund lag, nitrification
+inhibitor and nitrifier N2O/NO split are not ported (#619 owns N2O).
+Nitrification adds 2 mol H+ per mol N to the proton budget (ADR-020).
 
 ### NH3 volatilisation
 
