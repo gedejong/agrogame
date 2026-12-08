@@ -381,7 +381,8 @@ class NitrogenCycle(RuntimeMemory):
         self._plant_uptake_kg_ha = plant_uptake
 
         # This block checks nothing: the condition's result is discarded and
-        # nothing is raised or logged.
+        # nothing is raised or logged. Leaching is not in ``outputs``: it moves
+        # NO3 in ``_on_water_drained``, outside this step.
         after = self._total_n()
         delta_storage = after - before_total_n
         outputs = denitrified + volatilized + plant_uptake
