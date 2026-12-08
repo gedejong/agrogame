@@ -1,5 +1,5 @@
 extends GutTest
-## A load fills the 5-Day Outlook (#714): since #714 GET /games/{id} carries the
+## A load fills the 5-day outlook (#714): since #714 GET /games/{id} carries the
 ## first field's outlook as `forecast`, the rows /forecast sends for it, and the
 ## view applies them on load without another request (#701's one-request load).
 ## The rows are the backend's GET replies after seed-42 steps (NL maize on three
@@ -9,6 +9,7 @@ const FarmViewScene = preload("res://scenes/farm_view.tscn")
 const ActiveTest = preload("res://tests/unit/test_farm_view_active.gd")
 const ApiClientTest = preload("res://tests/unit/test_api_client.gd")
 const LoadDayTest = preload("res://tests/unit/test_farm_view_load_day.gd")
+const ForecastPanel = preload("res://scripts/forecast_panel.gd")
 
 const NL_DAY0 := [
 	["2024-04-01", 5.8, 15.8, 4.2, 1.0, 1.81],
@@ -104,7 +105,7 @@ func _enter_real() -> Array:
 
 
 ## The outlook as shown: one "<weather> <projection>" string per row, after the
-## "5-Day Outlook" header; [] when the panel was never filled.
+## "5-day outlook" header and the legend; [] when the panel was never filled.
 func _rows(view: Node3D) -> Array:
 	var panel: VBoxContainer = view.forecast_panel
 	if panel.get_child_count() == 0:
@@ -113,9 +114,12 @@ func _rows(view: Node3D) -> Array:
 	for child: Node in panel.get_child(0).get_children():
 		if child is VBoxContainer:
 			content = child
-	assert_eq((content.get_child(0) as Label).text, "5-Day Outlook")
+	assert_eq((content.get_child(0) as Label).text, "5-day outlook")
+	var rows := content.get_child_count() - 1
+	if rows > 0:  # the legend shows only above rows (#742)
+		assert_eq((content.get_child(1) as Label).text, ForecastPanel.LEGEND)
 	var out: Array = []
-	for i in range(1, content.get_child_count()):
+	for i in range(2, content.get_child_count()):
 		var row: HBoxContainer = content.get_child(i)
 		out.append((row.get_child(1) as Label).text + " " + (row.get_child(2) as Label).text)
 	return out
@@ -197,4 +201,4 @@ func test_a_reconcile_ignores_the_outlook() -> void:
 	var reread := _reply(ScenarioCatalog.DEFAULT_ID, [])
 	view._on_reconciled(true, reread, "Action timed out", view._releases)
 	assert_eq(_rows(view), before)
-	assert_string_contains(view.status_label.text, "re-read from the server")
+	assert_string_contains(view.status_label.text, "Credits and crops refreshed.")

@@ -47,7 +47,9 @@ var _auto_soil_view: bool
 var _mass_unit: String
 
 
+## The SOM and θ assertions read the debug tile readout (#742 D1), so it is on here.
 func before_each() -> void:
+	ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, true)
 	_auto_soil_view = ProjectSettings.get_setting("agrogame/debug/auto_soil_view", false)
 	ProjectSettings.set_setting("agrogame/debug/auto_soil_view", false)
 	_mass_unit = UiTheme.mass_unit()
@@ -55,6 +57,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	ProjectSettings.set_setting(FarmViewDebug.TILE_READOUT_SETTING, null)
 	ProjectSettings.set_setting("agrogame/debug/auto_soil_view", _auto_soil_view)
 	ProjectSettings.set_setting("agrogame/display/mass_unit", _mass_unit)
 	GameState.game_id = ""
@@ -187,7 +190,7 @@ func test_kenya_two_fields_load_soil_and_crops() -> void:
 		assert_true((seg["mesh"] as MeshInstance3D).visible, fid)
 		assert_eq(_face_height(seg), 210)
 	var texts: Array = view._strip.cards().map(func(c: Button) -> String: return c.text)
-	assert_eq(texts, ["Field 1 · maize\nplanted · OK", "Field 2 · spring wheat\nplanted · OK"])
+	assert_eq(texts, ["Field 1 · maize\nplanted", "Field 2 · spring wheat\nplanted"])
 
 
 ## A mid-season load (a saved or API-stepped game) shows the live state, not
@@ -221,7 +224,7 @@ func test_patch_without_soil_stays_hidden_others_draw() -> void:
 		assert_false((seg["mesh"] as MeshInstance3D).visible)
 	assert_string_contains(_select(bare, "field_1", 0), "SOM 0 gC/m² | θ 0.00")
 	bare._on_soil_view()
-	assert_eq(bare.status_label.text, "Step at least 1 day to see soil data")
+	assert_eq(bare.status_label.text, "Press Next day to see the soil")
 
 
 ## (i) write_soil writes only the soil keys; the crop a load sows stays.

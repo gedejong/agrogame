@@ -105,20 +105,34 @@ func test_status_lines_name_the_field_acted_on() -> void:
 	var view := _enter()
 	view._select_tile(0, 4)
 	var presses: Array = [
-		["irrigate", view._on_irrigate],
-		["fertilize", view._on_fertilizer_selected.bind(0)],
-		["tillage", view._on_tillage],
-		["lime", view._on_lime_selected.bind(2000.0, 10)],
+		["Irrigated", view._on_irrigate],
+		["Fertilized", view._on_fertilizer_selected.bind(0)],
+		["Tilled", view._on_tillage],
+		["Limed", view._on_lime_selected.bind(2000.0, 10)],
 	]
 	for press: Array in presses:
 		(press[1] as Callable).call()
-		assert_string_contains(view.status_label.text, "Field 2", press[0])
-		assert_string_contains(view.status_label.text, press[0], "the action too")
-	view._on_crop_selected(FarmView.AVAILABLE_CROPS.find("sorghum"))
-	assert_string_contains(view.status_label.text, "Planted sorghum on Field 2")
-	view._on_harvest_complete(true, {"profit_credits": 40}, "sorghum", "field_2", 0)
-	assert_string_contains(view.status_label.text, "Field 2")
-	assert_string_contains(view.status_label.text, "farm profit 40")
+		assert_eq(view.status_label.text, press[0] + " Field 2: 5 credits", "the action")
+		assert_eq(view.credits_label.text, "900", "the bare balance (#742)")
+	view._on_crop_selected(FarmView.AVAILABLE_CROPS.find("spring_wheat"))
+	assert_eq(view.status_label.text, "Planted spring wheat on Field 2: 5 credits")
+	var harvest := {"profit_credits": 40, "revenue_credits": 60, "harvest_product": "grain"}
+	view._on_harvest_complete(true, harvest, "spring_wheat", "field_2", 0)
+	var line := "Harvested spring wheat grain on Field 2: net 60 (revenue 60), farm profit 40 credits"
+	assert_eq(view.status_label.text, line)
+
+
+## #742 A21: the line shown while a priced input is applied, before its reply.
+func test_applying_lines_name_the_product_and_its_cost() -> void:
+	var view := _enter()
+	var idle := FarmViewTest.ApiStub.new()  # never answers an action
+	add_child_autofree(idle)
+	view._api_client = idle
+	view._on_fertilizer_selected(0)
+	assert_eq(view.status_label.text, "Applying urea 25 kg N/ha, about 86 credits")
+	view._set_buttons_disabled(false)
+	view._on_lime_selected(1000.0, 125)
+	assert_eq(view.status_label.text, "Applying lime 1.0 t/ha, about 125 credits")
 
 
 func test_after_a_step_all_four_previews_and_the_forecast_carry_the_active_field() -> void:

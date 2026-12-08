@@ -43,7 +43,7 @@ func test_one_bare_item_per_crop_with_its_index_as_id() -> void:
 	var crops: Array[String] = ["maize", "spring_wheat"]
 	var popup := CropPopupScript.new(crops) as CropPopup
 	add_child_autofree(popup)
-	assert_eq([popup.get_item_text(0), popup.get_item_text(1)], ["Maize", "Spring Wheat"])
+	assert_eq([popup.get_item_text(0), popup.get_item_text(1)], ["Maize", "Spring wheat"])
 	assert_eq([popup.get_item_id(0), popup.get_item_id(1)], [0, 1])
 
 
@@ -58,7 +58,7 @@ func test_each_crop_shows_its_seed_cost_for_the_selected_patch() -> void:
 	var costs := [67, 50, 40, 60, 167]
 	for i in range(FarmView.AVAILABLE_CROPS.size()):
 		var crop: String = FarmView.AVAILABLE_CROPS[i]
-		assert_eq(popup.get_item_text(i), crop.capitalize(), "bare until its reply")
+		assert_eq(popup.get_item_text(i), CropStatus.display_name(crop), "bare until its reply")
 		assert_false(popup.is_item_disabled(i), "selectable until its reply")
 		assert_eq(view._plant_params(crop), {"crop_key": crop, "patch_idx": 1}, "as planted")
 		if crop == "rice":
@@ -66,7 +66,7 @@ func test_each_crop_shows_its_seed_cost_for_the_selected_patch() -> void:
 			continue
 		api.resolve({"cost_credits": costs[i], "affordable": crop != "grape"})
 	var texts: Array = range(5).map(func(i: int) -> String: return popup.get_item_text(i))
-	var labels := ["Maize (67cr)", "Spring Wheat (50cr)", "Sorghum (40cr)", "Rice", "Grape (167cr)"]
+	var labels := ["Maize (67cr)", "Spring wheat (50cr)", "Sorghum (40cr)", "Rice", "Grape (167cr)"]
 	assert_eq(texts, labels, "a failed preview leaves rice bare")
 	var disabled: Array = range(5).map(func(i: int) -> bool: return popup.is_item_disabled(i))
 	assert_eq(disabled, [false, false, false, false, true], "unaffordable grape greyed out")
@@ -107,7 +107,7 @@ func test_reopening_for_another_patch_never_shows_the_first_patchs_costs() -> vo
 			one_cycle.append(1 if loam else 0)
 			api.resolve({"cost_credits": (20 if loam else 10) + reply % n, "affordable": loam})
 			for i in range(n):
-				var label: String = FarmView.AVAILABLE_CROPS[i].capitalize()
+				var label: String = CropStatus.display_name(FarmView.AVAILABLE_CROPS[i])
 				if loam and i <= reply % n:
 					label = ActionCost.format_button_label(label, 20 + i)
 				assert_eq(popup.get_item_text(i), label, "cycle %d reply %d" % [cycle, reply])

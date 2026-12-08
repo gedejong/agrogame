@@ -360,7 +360,6 @@ static func style_label(label: Label, type: String) -> void:
 	match type:
 		"header":
 			label.add_theme_color_override("font_color", TEXT_PRIMARY)
-			label.uppercase = true
 		"body":
 			label.add_theme_color_override("font_color", TEXT_SECONDARY)
 		"muted":

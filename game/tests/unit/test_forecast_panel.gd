@@ -65,13 +65,14 @@ func test_projection_color_flags_water_stress_risk() -> void:
 
 
 func _soil_label(panel: VBoxContainer, row: int) -> Label:
-	## The projection label of forecast row ``row`` (header is content child 0).
+	## The projection label of forecast row ``row`` (header and legend are content
+	## children 0 and 1).
 	## The background panel also holds the blur ColorRect, so find the content.
 	var content: VBoxContainer = null
 	for child: Node in panel.get_child(0).get_children():
 		if child is VBoxContainer:
 			content = child
-	return content.get_child(row + 1).get_child(2)
+	return content.get_child(row + 2).get_child(2)
 
 
 func test_low_nitrogen_does_not_colour_the_row() -> void:
@@ -102,15 +103,36 @@ func test_projection_row_reads_w_percent_and_n_in_kg_ha() -> void:
 	assert_eq(second.get_theme_color("font_color"), UiTheme.ACCENT_RED)
 
 
+func test_the_legend_explains_w_and_n_only_above_rows() -> void:
+	var panel := VBoxContainer.new()
+	panel.set_script(ForecastPanel)
+	add_child_autofree(panel)
+	for days: Array in [[{"date": "2024-05-15"}], [], [{"date": "2024-05-16"}]]:
+		panel.update_forecast(days)
+		var content: VBoxContainer = null
+		for child: Node in panel.get_child(panel.get_child_count() - 1).get_children():
+			if child is VBoxContainer:
+				content = child
+		var texts: Array = content.get_children().slice(0, 2).map(
+			func(c: Node) -> String: return (c as Label).text if c is Label else ""
+		)
+		var expected: Array = ["5-day outlook", ForecastPanel.LEGEND] if days else ["5-day outlook"]
+		assert_eq(texts, expected, str(days))
+	assert_eq(ForecastPanel.LEGEND, "W: crop water supply. N: soil nitrogen, kg/ha.")
+
+
 func test_projection_tooltip_names_both_quantities_and_units() -> void:
 	var panel := VBoxContainer.new()
 	panel.set_script(ForecastPanel)
 	add_child_autofree(panel)
 	panel.update_forecast([{"date": "2024-05-15"}])
 	var soil := _soil_label(panel, 0)
-	assert_string_contains(soil.tooltip_text, "Ta/Tp")
-	assert_string_contains(soil.tooltip_text, "NO3 + NH4")
-	assert_string_contains(soil.tooltip_text, "kg/ha")
+	var tip := (
+		"W: the water the crop is projected to use, as a share of what it would use"
+		+ " with ample water.\nN: projected nitrate and ammonium in the root zone, in kg/ha,"
+		+ " at today's rates."
+	)
+	assert_eq(soil.tooltip_text, tip)
 	# A Label ignores the mouse by default, which would hide the tooltip.
 	assert_eq(soil.mouse_filter, Control.MOUSE_FILTER_PASS)
 

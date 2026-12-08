@@ -77,10 +77,10 @@ static func is_affordable(option_id: int, balance: int) -> bool:
 	return balance >= cost_for(amount_kg_ha)
 
 
-## Picker label, e.g. "Lime  2.5 t/ha — 238 cr". Empty when out of range.
+## Picker label, e.g. "Lime 2.5 t/ha · 238 cr". Empty when out of range.
 static func label_for(option_id: int) -> String:
 	var amount_t_ha: float = amount_t_ha_for(option_id)
 	if amount_t_ha <= 0.0:
 		return ""
 	var cost: int = cost_for(amount_t_ha * 1000.0)
-	return "Lime  %.1f t/ha — %d cr" % [amount_t_ha, cost]
+	return "Lime %.1f t/ha · %d cr" % [amount_t_ha, cost]

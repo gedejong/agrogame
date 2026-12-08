@@ -11,9 +11,11 @@ const OrganicCarbonSummary = preload("res://scripts/organic_carbon_summary.gd")
 ## the NO₃, NH₄ and P bands are kg/ha per layer and Microbe's kg C/ha (#693).
 ## Bars compare the raw value with them; the value label converts at display time.
 ## "mass_type": "mass" for kg/ha→g/m², "carbon" for kgC/ha→gC/m², "" for no conversion.
+## "name" is the row's label on screen; the key is what the logic and tests read (#742).
 const NUTRIENT_BARS := {
 	"NO₃":
 	{
+		"name": "NO₃",
 		"color": UiTheme.SUBSTANCE_NO3,
 		"icon": "res://assets/icons/icon_no3.svg",
 		"max": 100.0,
@@ -24,6 +26,7 @@ const NUTRIENT_BARS := {
 	},
 	"NH₄":
 	{
+		"name": "NH₄",
 		"color": UiTheme.SUBSTANCE_NH4,
 		"icon": "res://assets/icons/icon_nh4.svg",
 		"max": 120.0,
@@ -34,6 +37,7 @@ const NUTRIENT_BARS := {
 	},
 	"P":
 	{
+		"name": "P",
 		"color": UiTheme.SUBSTANCE_PHOSPHORUS,
 		"icon": "res://assets/icons/icon_p.svg",
 		"max": 25.0,
@@ -44,6 +48,7 @@ const NUTRIENT_BARS := {
 	},
 	"Water":
 	{
+		"name": "Water",
 		"color": UiTheme.SUBSTANCE_WATER,
 		"icon": "res://assets/icons/icon_water.svg",
 		"max": 0.45,
@@ -55,6 +60,7 @@ const NUTRIENT_BARS := {
 	},
 	"pH":
 	{
+		"name": "pH",
 		"color": UiTheme.SUBSTANCE_PH,
 		"icon": "res://assets/icons/icon_ph.svg",
 		"max": 9.0,
@@ -66,6 +72,7 @@ const NUTRIENT_BARS := {
 	},
 	"Microbe":
 	{
+		"name": "Microbes",
 		"color": UiTheme.SUBSTANCE_MICROBE,
 		"icon": "res://assets/icons/icon_microbe.svg",
 		"max": 250.0,
@@ -76,6 +83,7 @@ const NUTRIENT_BARS := {
 	},
 	"MicrobeN":
 	{
+		"name": "Microbe N",
 		"color": UiTheme.SUBSTANCE_MICROBE,
 		"icon": "",
 		"icon_glyph": "N",
@@ -89,6 +97,7 @@ const NUTRIENT_BARS := {
 	},
 	"Fungal":
 	{
+		"name": "Fungi",
 		"color": Color(0.60, 0.50, 0.30, 0.8),
 		"icon": "",
 		"icon_glyph": "⚘",
@@ -106,6 +115,7 @@ const NUTRIENT_BARS := {
 	},
 	"Fe":
 	{
+		"name": "Fe",
 		"color": Color(0.75, 0.45, 0.20, 0.8),
 		"icon": "",
 		"icon_glyph": "Fe",
@@ -118,6 +128,7 @@ const NUTRIENT_BARS := {
 	},
 	"Zn":
 	{
+		"name": "Zn",
 		"color": Color(0.45, 0.55, 0.70, 0.8),
 		"icon": "",
 		"icon_glyph": "Zn",
@@ -130,6 +141,7 @@ const NUTRIENT_BARS := {
 	},
 	"Mn":
 	{
+		"name": "Mn",
 		"color": Color(0.50, 0.35, 0.60, 0.8),
 		"icon": "",
 		"icon_glyph": "Mn",
@@ -142,6 +154,7 @@ const NUTRIENT_BARS := {
 	},
 	"Eh":
 	{
+		"name": "Redox",
 		"color": UiTheme.SUBSTANCE_REDOX,
 		"icon": "",
 		"icon_glyph": "\u26a1",
@@ -154,11 +167,14 @@ const NUTRIENT_BARS := {
 		(
 			"Redox potential — measures oxygen availability.\n"
 			+ "Green (>200): aerobic. Yellow (0-200): suboxic.\n"
-			+ "Red (<0): anaerobic, methane risk."
+			+ "Red (<0): anaerobic, methane risk.\n"
+			+ "The formula after the value is what soil microbes breathe: O₂ (oxygen),"
+			+ " NO₃⁻ (nitrate), Fe³⁺ (iron) or CH₄ (methane is forming)."
 		),
 	},
 	"MWD":
 	{
+		"name": "Crumb size",
 		"color": UiTheme.SUBSTANCE_AGGREGATE,
 		"icon": "",
 		"icon_glyph": "\u2b22",
@@ -169,7 +185,7 @@ const NUTRIENT_BARS := {
 		"unit": "mm",
 		"tooltip":
 		(
-			"Mean Weight Diameter — aggregate stability indicator.\n"
+			"Crumb size: the mean weight diameter of soil aggregates, a sign of structure.\n"
 			+ "Green (>1.5): good structure. Yellow (0.5-1.5): moderate.\n"
 			+ "Red (<0.5): degraded. Tillage destroys, roots rebuild."
 		),
@@ -198,7 +214,7 @@ const EH_ANOXIC_THRESHOLD := 0.0
 
 ## The rows a layer shows by default: the ones the player's actions move (#647),
 ## N fertiliser (NO₃, NH₄), TSP (P), irrigation (Water) and lime (pH), with the
-## organic carbon summary after P. The other eight wait behind Expand All.
+## organic carbon summary after P. The other eight wait behind Expand all.
 const HEADLINE_ROWS: Array[String] = ["NO₃", "NH₄", "P", "Water", "pH"]
 
 ## The tallest the panel may grow, in pixels; past it the layer list scrolls.
@@ -207,11 +223,12 @@ var max_height: float = 0.0
 var _layer_bodies: Array[VBoxContainer] = []
 var _layer_details: Array[VBoxContainer] = []
 var _layer_headers: Array[Button] = []
-## Which layers are open, and whether Expand All is on. Both outlive a rebuild,
+## Which layers are open, and whether Expand all is on. Both outlive a rebuild,
 ## so a refresh or another tile's data keeps what the player opened (#647).
 var _open: Array[bool] = []
 var _all_expanded := false
 var _biomass: VBoxContainer = null
+var _expand_btn: Button = null
 var _scroll: ScrollContainer = null
 var _list: VBoxContainer = null
 
@@ -262,6 +279,8 @@ func show_layers(layers_data: Array[Dictionary], biomass: Dictionary = {}) -> vo
 				carbon_summary.name = "OrganicCarbonSummary"
 				carbon_summary.set_script(OrganicCarbonSummary)
 				carbon_summary.show_pools(layer.get("carbon_pools", {}))
+				var total_name: Label = carbon_summary.get_node("TotalRow").get_child(1)
+				total_name.custom_minimum_size.x = name_column_width(total_name)
 				body.add_child(carbon_summary)
 		body.add_child(details)
 		_layer_bodies.append(body)
@@ -293,21 +312,19 @@ func _build_frame() -> void:
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_child(vbox)
 
-	# Title row with Expand All button
+	# Title row with the Expand all button
 	var title_row := HBoxContainer.new()
 	var title := Label.new()
-	title.text = "Soil Analysis"
-	title.uppercase = true
+	title.text = "Soil analysis"
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", UiTheme.TEXT_SECONDARY)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
-	var expand_btn := Button.new()
-	expand_btn.text = "Expand All"
-	expand_btn.add_theme_font_size_override("font_size", 9)
-	UiTheme.style_button(expand_btn)
-	expand_btn.pressed.connect(_on_expand_all)
-	title_row.add_child(expand_btn)
+	_expand_btn = Button.new()
+	_expand_btn.add_theme_font_size_override("font_size", 9)
+	UiTheme.style_button(_expand_btn)
+	_expand_btn.pressed.connect(_on_expand_all)
+	title_row.add_child(_expand_btn)
 	vbox.add_child(title_row)
 	_biomass = VBoxContainer.new()
 	_biomass.add_theme_constant_override("separation", 6)
@@ -337,6 +354,7 @@ func _on_expand_all() -> void:
 ## Show each layer as _open and _all_expanded say, then size the list to its
 ## rows, up to max_height less the title and biomass rows above it.
 func _apply_open() -> void:
+	_expand_btn.text = "Collapse all" if _all_expanded else "Expand all"
 	for i in range(_layer_bodies.size()):
 		_layer_bodies[i].visible = _open[i]
 		_layer_details[i].visible = _all_expanded
@@ -405,10 +423,10 @@ func _add_bar_row(
 	row.add_child(icon_container)
 	# Label — nutrient name
 	var lbl := Label.new()
-	lbl.text = label
+	lbl.text = cfg.get("name", label)
 	lbl.add_theme_font_size_override("font_size", 10)
 	lbl.add_theme_color_override("font_color", cfg["color"])
-	lbl.custom_minimum_size.x = 40
+	lbl.custom_minimum_size.x = name_column_width(lbl)
 	row.add_child(lbl)
 
 	# Bar track
@@ -492,6 +510,18 @@ func _add_bar_row(
 	parent.add_child(row)
 
 
+## The name column's width: the widest row name, organic carbon's included, in
+## `lbl`'s font, so every bar starts at one x (#742).
+static func name_column_width(lbl: Label) -> float:
+	var font: Font = lbl.get_theme_font("font")
+	var size: int = lbl.get_theme_font_size("font_size")
+	var widest := 0.0
+	var names: Array = NUTRIENT_BARS.values().map(func(c: Dictionary) -> String: return c["name"])
+	for name: String in names + [OrganicCarbonSummary.TOTAL_NAME]:
+		widest = maxf(widest, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return ceilf(widest)
+
+
 ## Per-layer pH readout — one decimal, no unit (#465).
 static func format_ph(val: float) -> String:
 	return "%.1f" % val
@@ -557,8 +587,7 @@ func _build_biomass_row(parent: VBoxContainer, biomass: Dictionary) -> void:
 	var total: float = maxf(root_g + stem_g, 0.001)
 
 	var caption := Label.new()
-	caption.text = "PLANT BIOMASS"
-	caption.uppercase = true
+	caption.text = "Plant biomass"
 	caption.add_theme_font_size_override("font_size", 9)
 	caption.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -573,8 +602,7 @@ func _build_biomass_row(parent: VBoxContainer, biomass: Dictionary) -> void:
 		)
 	else:
 		row.tooltip_text = (
-			"Stem biomass: %.0f g/m².\n" % stem_g
-			+ "Root biomass not yet reported by the engine (#330)."
+			"Stem biomass: %.0f g/m².\n" % stem_g + "Root biomass is not shown yet."
 		)
 
 	var track_w := 120
@@ -603,7 +631,7 @@ func _build_biomass_row(parent: VBoxContainer, biomass: Dictionary) -> void:
 
 	var lbl := Label.new()
 	if has_root:
-		lbl.text = "R %.0f / S %.0f g/m²" % [root_g, stem_g]
+		lbl.text = "Root %.0f, stem %.0f g/m²" % [root_g, stem_g]
 	else:
 		lbl.text = "Stem %.0f g/m²" % stem_g
 	lbl.add_theme_font_size_override("font_size", 9)

@@ -78,8 +78,12 @@ func test_new_game_hands_scenario_game_to_farm_view() -> void:
 	var stub := CreateStub.new()
 	var changes: Array = []
 	var main := _ready_main(stub, changes)
+	assert_eq(main.status_label.text, "", "no status in the normal state (#742)")
+	assert_null(main.find_child("Subtitle"), "no subtitle (#742)")
+	assert_eq(main.new_game_button.text, "New game")
 	main.scenario_picker.selected = 2  # Sahel sorghum
 	main._on_new_game_pressed()
+	assert_eq(main.status_label.text, "Loading your farm...")
 	assert_eq(stub.fields, ScenarioCatalog.fields_for(2), "Sahel fields sent (#548)")
 	assert_eq(changes, [["res://scenes/farm_view.tscn", "g-sahel"]], "id stored before the change")
 	GameState.game_id = ""
@@ -93,7 +97,9 @@ func test_failed_creation_stays_on_title() -> void:
 	main._on_new_game_pressed()
 	assert_eq(changes, [], "no scene change")
 	assert_eq(GameState.game_id, "", "nothing handed over")
-	assert_string_contains(main.status_label.text, "could not reach backend")
+	assert_eq(
+		main.status_label.text, "Could not start a game. Check that the farm simulation is running."
+	)
 
 
 ## #701: debug/load_game_id hands that game to the farm view, creating none,

@@ -56,6 +56,11 @@ const FAKE_STRESS_EVENTS: Array = [
 	},
 ]
 
+## Shows the selected tile's model readout in the status line and lets the
+## backtick key open the debug console (#742 D1). Off unless game/override.cfg
+## sets it; the default lives here, so project.godot is not edited.
+const TILE_READOUT_SETTING := "agrogame/debug/tile_readout"
+
 ## Callables/handles supplied by FarmView so the driver can act without touching
 ## private members. Keys: api, game_id_fn, ensure_game_fn, apply_step_fn,
 ## select_tile_fn, show_soil_fn.
@@ -117,6 +122,32 @@ static func apply_wind_to_all_crops(
 	for sprites: Array in crop_sprites:
 		if sprites.size() > 0:
 			CropRenderer3D.set_wind(sprites[0], wind_strength, wind_dir)
+
+
+## True when the tile readout and the debug console are switched on.
+static func tile_readout_on() -> bool:
+	return ProjectSettings.get_setting(TILE_READOUT_SETTING, false)
+
+
+## The selected tile's readout for the status line, "[1,3] Sandy - Temperate |
+## maize | SOM 7,339 gC/m² | θ 0.05", or "" while the setting is off.
+static func tile_readout(data: Dictionary, col: int, row: int) -> String:
+	if not tile_readout_on():
+		return ""
+	var crop_key: String = data.get("crop_key", "")
+	var crop_info := " | %s" % crop_key if not crop_key.is_empty() else ""
+	return (
+		"[%d,%d] %s%s | SOM %s %s | θ %.2f"
+		% [
+			col,
+			row,
+			FarmLayout.soil_label(data),
+			crop_info,
+			UiTheme.som_text(data.get("som_total_c_g_m2", 0.0)),
+			UiTheme.carbon_label(),
+			data.get("theta_surface", 0.0),
+		]
+	)
 
 
 static func inject_debug_stress_events(patches: Dictionary) -> void:
