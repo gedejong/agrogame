@@ -71,6 +71,9 @@ func test_gauge_rows_draw_their_svg_icon() -> void:
 		assert_eq(icon.texture.resource_path, GAUGE_ICONS[key], key)
 		assert_eq(icon.custom_minimum_size, Vector2(24, 16), "%s keeps the emoji's column" % key)
 		assert_eq(icon.expand_mode, TextureRect.EXPAND_IGNORE_SIZE, key)
+		assert_eq(
+			icon.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s: hover shows the row tip" % key
+		)
 
 
 func test_severe_mark_is_the_red_warning_icon() -> void:
@@ -80,6 +83,7 @@ func test_severe_mark_is_the_red_warning_icon() -> void:
 	assert_eq(mark.texture.resource_path, ICONS + "icon_warning.svg")
 	assert_eq(mark.modulate, UiTheme.ACCENT_RED, "tinted red, as the value")
 	assert_eq(mark.custom_minimum_size, Vector2(14, 14), "the glyph's 14 px size")
+	assert_eq(mark.mouse_filter, Control.MOUSE_FILTER_IGNORE, "hover shows the row tip")
 	var amber := _row(card, "nutrient").get_child(3) as Label
 	assert_eq(amber.text.strip_edges(), "!", "the amber mark stays text")
 
