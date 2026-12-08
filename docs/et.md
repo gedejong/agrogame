@@ -37,7 +37,7 @@ runs these steps:
 The `/forecast` projection uses the same Priestley-Taylor ET0 on 0.6·Rs
 (`agrogame/api/forecast.py`).
 
-## Penman-Monteith (dashboard and plots only)
+## Penman-Monteith (dashboard, plots and diagnostic scripts only)
 
 `Evapotranspiration.penman_monteith` implements the FAO-56 daily
 reference-crop equation (Eq. 6) with aerodynamic resistance ra = 208/u2,
@@ -48,7 +48,7 @@ in two ways:
 - es is taken at the mean temperature T, not as the mean of es(Tmax) and
   es(Tmin) (FAO-56 Eq. 12).
 - rs rises with VPD above `EtParams.vpd_ref_kpa`,
-  rs = `rs_min_s_m` / max(0.2, 1 − `vpd_sensitivity`·(VPD − `vpd_ref_kpa`)),
+  rs = `rs_min_s_m` / max(0.2, 1 − `vpd_sensitivity`·max(0, VPD − `vpd_ref_kpa`)),
   so on dry days it returns less than with the fixed 70 s/m.
 
 `Evapotranspiration.potential_components_with_vpd` scales Tp by the same
@@ -66,6 +66,8 @@ The simulation calls neither. Their callers:
 - `scripts/plot_full_integration.py` (`agrogame/plots/full_integration.py`)
   runs `FullSimulationOrchestrator` and plots a Penman-Monteith ET0 computed
   beside the run.
+- `scripts/diagnose_benchmarks.py` and `scripts/run_scenario.py` compute a
+  Penman-Monteith ET0 each day for their diagnostic output.
 
 ## Constants and tests
 
