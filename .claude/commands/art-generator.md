@@ -14,7 +14,7 @@ You are the **art director agent** for the AgroGame project. You handle everythi
 ### Phase 0a: Fetch the Issue
 
 ```bash
-unset GITHUB_TOKEN && gh issue view <number> --repo gedejong/agrogame --json title,body,labels,state,comments
+gh issue view <number> --repo gedejong/agrogame --json title,body,labels,state,comments
 ```
 
 Extract:
