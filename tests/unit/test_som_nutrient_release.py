@@ -86,16 +86,26 @@ def test_release_share_equals_c_loss_fraction_in_every_layer() -> None:
 
 
 def test_release_share_holds_across_a_crop_reset_and_on_a_fallow() -> None:
-    """Two seasons on one orchestrator, then a bare fallow (#542)."""
+    """Two full 180-day maize seasons on one orchestrator, then a bare fallow.
+
+    The identity is checked on the first day of each season, at the end of the
+    second and on the fallow (#542), and the organic pools keep falling.
+    """
     orch = _maize_orch()
-    for day in range(30):
+    season = 180
+    _assert_release_follows_c_loss(orch, 0)
+    for day in range(1, season):
         _step(orch, day)
+    p_end1, s_end1 = sum(orch.p_state.organic_p), sum(orch.s_state.organic_s)
     orch.reset_crop(_maize())
-    _assert_release_follows_c_loss(orch, 30)
-    for day in range(31, 60):
+    _assert_release_follows_c_loss(orch, season)
+    for day in range(season + 1, 2 * season - 1):
         _step(orch, day)
+    _assert_release_follows_c_loss(orch, 2 * season - 1)
+    assert sum(orch.p_state.organic_p) < p_end1
+    assert sum(orch.s_state.organic_s) < s_end1
     orch.reset_crop(None, fallow=True)
-    _assert_release_follows_c_loss(orch, 60)
+    _assert_release_follows_c_loss(orch, 2 * season)
 
 
 def test_som_daily_step_reports_co2_plus_microbial_share() -> None:
