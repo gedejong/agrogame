@@ -120,7 +120,7 @@ payload.
 
 | Event | Key Fields | Description |
 |-------|-----------|-------------|
-| `SOMDecomposed` | `layer: int`, `pool: str`, `decomposed_c_kg_ha: float` | Organic matter breakdown |
+| `SOMDecomposed` | `layer: int`, `pool: str`, `decomposed_c_kg_ha: float`, `c_loss_fraction: float` | Organic matter breakdown; `c_loss_fraction` is (CO2 + microbial C) / pool C before decomposition, the share of organic P and S released (#738) |
 | `CO2Respired` | `layer: int`, `co2_c_kg_ha: float` | Microbial respiration |
 | `MicrobialGrowthOccurred` | `layer: int`, `delta_c_kg_ha: float` | Microbial biomass increase |
 | `MicrobialMortalityOccurred` | `layer: int`, `c_to_som_kg_ha: float` | Microbial turnover |

@@ -49,12 +49,16 @@ All three pools plus scheduled fertiliser releases are conserved;
 
 ### Processes
 
-- **Mineralisation** (organic → available). The daily base rate is the
-  mid-point of the monthly bounds in `SulfurRateParams` divided by 30 at the
-  25 °C reference, doubled per +10 °C (Q10 = 2), scaled by moisture
-  (`theta / field_capacity` clamped to 0.3–1.0) and by the microbial
-  activity index. The bounds are calibrated so a temperate season sums to the
-  5–20 kg S/ha/yr field band (Eriksen 2009). Emits `SulfurMineralized`.
+- **Mineralisation** (organic → available), with the C that leaves SOM
+  (ADR-025 clause 3, #738). On each `SOMDecomposed` the layer releases
+  `organic_s × c_loss_fraction`, the CO2 plus microbial C over the layer's
+  pool C before decomposition: CENTURY's form, verified in DayCent source
+  (`esched.f`, `respir.f`; Parton, Stewart & Cole 1988). S has no rate,
+  temperature or moisture factor of its own and does not read the microbial
+  activity index. Emits `SulfurMineralized`. In play the release is about
+  33 kg S/ha over a year on NL loam, above the 5–20 kg S/ha/yr field band
+  (Eriksen 2009), because S immobilisation into new organic matter is not
+  modelled (issue 749).
 - **Adsorption and desorption** (available ⇄ adsorbed). The weekly
   adsorption fraction rises linearly with an acidity index (0 at pH ≥ 7, 1 at
   pH ≤ 4) and is multiplied by a reference-normalised clay response (1.0 at
@@ -91,18 +95,17 @@ All three pools plus scheduled fertiliser releases are conserved;
   `apply_elemental_s` releases a small share immediately and schedules the
   rest evenly over its oxidation window, released each day before the
   transformations.
-- **Soil temperature.** The runtime uses the daily mean of the tick's
-  `tmin_c` and `tmax_c` as the soil-temperature proxy, the same proxy the gas
-  and nitrogen runtimes use, so mineralisation follows the climate; a tick
-  without temperatures uses 18 °C.
+- **Soil temperature.** S reads none of its own; it reaches S through the
+  SOM decomposition rate, which takes the daily mean of the tick's `tmin_c`
+  and `tmax_c`.
 
 ### Events
 
 - Emits: `SulfurMineralized`, `SulfurAdsorbed`, `NutrientLeached(nutrient="SO4")`,
   `NutrientStressComputed(nutrient="S")`
-- Consumes: `DayTick` (nutrients phase), `WaterDrained`, and through the
-  shared `EnvironmentalCache` the per-layer pH, root-fraction and microbial
-  activity updates
+- Consumes: `DayTick` (nutrients phase), `WaterDrained`, `SOMDecomposed`,
+  and through the shared `EnvironmentalCache` the per-layer pH and
+  root-fraction updates
 
 ### Notes and assumptions
 

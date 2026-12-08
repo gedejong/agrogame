@@ -5,7 +5,7 @@ This module simulates microbial biomass dynamics with environmental controls and
 - Events: `MicrobialGrowthOccurred`, `MicrobialMortalityOccurred`, `EnzymeProduced`, `EnzymeGroupTotalsComputed`, `MicrobialActivityComputed`, `MicrobialFBUpdated`, `SubstrateReleased`, `RhizospherePrimingOccurred`.
 - Core: `MicrobialBiomassModule` integrates temperature, WFPS, and pH response modifiers via `EnvironmentalResponses` and computes growth/turnover per soil layer each day.
 - Kinetics: Monod substrate limitation is applied to growth, with an enzyme production cost fraction. A rhizosphere priming multiplier scales activity transiently.
-- Coupling: the nitrogen, phosphorus and sulfur cycles subscribe to `MicrobialActivityComputed` and `MicrobialFBUpdated`. Since #730 no nitrogen process reads them: nitrification takes DSSAT-CSM `SOILNI`'s own factors (ADR-025). P mineralisation and uptake and S mineralisation still read the activity index and F:B until the ADR-025 P/S issue moves them onto the SOM flux.
+- Coupling: no nutrient cycle reads `MicrobialActivityComputed` or `MicrobialFBUpdated` (ADR-025 clause 2). Nitrification takes DSSAT-CSM `SOILNI`'s own factors (#730); organic P and S are released with the SOM decomposition flux (#738). The index drives microbial growth and mortality, the dashboard and the player readout (#628); `AggregationRuntime` reads the fungal share.
 - Orchestration: `MicrobesRuntime` runs on the `nutrients` phase of the daily calendar and aggregates enzyme totals by group.
 
 #### Visualizations
@@ -48,9 +48,8 @@ SOM → microbes → N cycle pipeline:
 
 1. SOM pools decompose → emit `SubstrateReleased` (C) + `SOMDecomposed` (N)
 2. Microbial module consumes substrate → Monod growth → emit `MicrobialActivityComputed`
-3. N cycle consumes `SOMDecomposed` → adds mineralized N to NH4
-4. N cycle uses `MicrobialActivityComputed` to modulate its own residual
-   `organic_n` mineralization — **in standalone mode only** (see below)
+3. N cycle consumes `SOMDecomposed` → adds mineralized N to NH4; the P and
+   S cycles release organic P and S by its `c_loss_fraction` (#738)
 
 **SOM-authoritative in the full sim (#351).** The full
 `FullSimulationOrchestrator` builds the nitrogen cycle with
