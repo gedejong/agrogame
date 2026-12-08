@@ -49,6 +49,9 @@ class SoilStateResponse(BaseModel):
     n_nh4: list[float] = Field(description="Ammonium-N per layer (kg N/ha)")
     n_organic: list[float] = Field(description="Organic N per layer (kg N/ha)")
     p_available: list[float] = Field(description="Available P per layer (kg P/ha)")
+    s_available: list[float] = Field(
+        description="Dissolved sulfate S per layer (kg S/ha); adsorbed S excluded"
+    )
     ph: list[float] = Field(description="Soil pH per layer")
 
     # SOM pool arrays pass through the model's kg C/ha stocks without conversion.

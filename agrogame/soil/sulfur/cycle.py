@@ -2,7 +2,8 @@
 
 Implements daily sulfur transformations in line with issue #212:
 - Track SO4 (available), adsorbed and organic S pools per layer
-- Organic-S mineralization (temperature/moisture/microbe scaled)
+- Organic S released with the SOM decomposition flux by the layer's C:S
+  (#738, ADR-025 clause 3; :mod:`agrogame.soil.nutrients.som_release`)
 - Reversible SO4 adsorption/desorption (pH + Fe/Al-oxide/clay dependent)
 - Plant uptake allocated by root distribution and pH availability
 - Sulfate leaching driven by ``WaterDrained``, retarded by reversible sorption
@@ -16,11 +17,12 @@ those live in a separate sub-issue.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from agrogame.events import EventBus
 from agrogame.soil.water.events import WaterDrained
 from agrogame.soil.nutrients import EnvironmentalCache
+from agrogame.soil.nutrients.som_release import som_release_kg_ha
 
 from agrogame.soil.nitrogen.events import NutrientLeached
 from agrogame.params.memory import RuntimeMemory
@@ -32,6 +34,9 @@ from .state import SoilSulfurState
 from .types import SulfurFluxes
 from .constants import DEFAULT_SOIL_PH, PH_AVAILABILITY_ANCHORS
 from .sorption import adsorption_weekly_fraction
+
+if TYPE_CHECKING:
+    from agrogame.soil.som.events import SOMDecomposed
 
 
 # One pending slow-release application in one layer. Defined before the cycle
@@ -74,16 +79,21 @@ class SulfurCycle(RuntimeMemory):
 
         # Subscribe to water movement events (mobile sulfate leaching)
         event_bus.subscribe(WaterDrained, self._on_water_drained)
-        # Shared per-layer environmental cache: pH, root fractions, microbe
-        # activity and fungal fraction. Sulfur mirrors phosphorus: pH defaults
-        # to DEFAULT_SOIL_PH and root fractions are stored without
-        # renormalising.
+        # Shared per-layer environmental cache: pH and root fractions. Sulfur
+        # mirrors phosphorus: pH defaults to DEFAULT_SOIL_PH and root
+        # fractions are stored without renormalising.
         self._env = EnvironmentalCache(
             event_bus,
             self._n_layers,
             initial_ph=DEFAULT_SOIL_PH,
             normalize_root_fractions=False,
         )
+        # Organic S is released with the SOM C flux (#738). Subscribed after
+        # NitrogenCycle and PhosphorusCycle, which the orchestrator constructs
+        # first.
+        from agrogame.soil.som.events import SOMDecomposed
+
+        event_bus.subscribe(SOMDecomposed, self._on_som_decomposed)
 
     # --- Event handlers -------------------------------------------------
     def _on_water_drained(self, event: WaterDrained) -> None:
@@ -121,10 +131,23 @@ class SulfurCycle(RuntimeMemory):
                 NutrientLeached(nutrient="SO4", amount_kg_ha=moved, layer=from_idx)
             )
 
+    def _on_som_decomposed(self, event: SOMDecomposed) -> None:
+        """Release organic S by the layer's SOM C loss (ADR-025 clause 3)."""
+        if not (0 <= event.layer < self._n_layers):
+            return
+        released = som_release_kg_ha(
+            self.state.organic_s[event.layer], event.c_loss_fraction
+        )
+        if released > 0.0:
+            self.state.organic_s[event.layer] -= released
+            self.state.available_s[event.layer] += released
+            self.event_bus.emit(
+                SulfurMineralized(layer=event.layer, amount_kg_ha=released)
+            )
+
     # --- Daily update ---------------------------------------------------
     def daily_step(
         self,
-        temperature_c: float,
         plant_demand_kg_ha: float = 0.0,
         root_fractions: list[float] | None = None,
         ph_by_layer: list[float] | None = None,
@@ -140,14 +163,8 @@ class SulfurCycle(RuntimeMemory):
         if ph_by_layer is None:
             ph_by_layer = self._env.ph_by_layer
 
-        temp_factor = 2.0 ** ((temperature_c - 25.0) / 10.0)
-
-        mineralized = 0.0
         adsorbed = 0.0
-
         for i in range(self._n_layers):
-            moisture_factor = self._moisture_factor(i)
-            mineralized += self._mineralize_layer(i, temp_factor, moisture_factor)
             adsorbed += self._adsorb_layer(i, ph_by_layer[i])
 
         plant_uptake = self._take_up_plant(
@@ -155,7 +172,6 @@ class SulfurCycle(RuntimeMemory):
         )
 
         return SulfurFluxes(
-            mineralized_kg_ha=mineralized,
             adsorbed_kg_ha=adsorbed,
             plant_uptake_kg_ha=plant_uptake,
             leached_kg_ha=0.0,
@@ -191,15 +207,6 @@ class SulfurCycle(RuntimeMemory):
             return 100.0
         return self._water_state.layer_storage_mm(self._profile, idx)
 
-    def _moisture_factor(self, idx: int) -> float:
-        if self._water_state is None or self._profile is None:
-            return 1.0
-        layer = self._profile.layers[idx]
-        theta = self._water_state.theta[idx]
-        if layer.field_capacity <= 0:
-            return 1.0
-        return max(0.3, min(1.0, theta / layer.field_capacity))
-
     @staticmethod
     def _ph_availability(ph: float) -> float:
         # Piecewise-linear interpolation on anchors
@@ -213,25 +220,6 @@ class SulfurCycle(RuntimeMemory):
                 t = (ph - x0) / max(1e-9, (x1 - x0))
                 return y0 + t * (y1 - y0)
         return anchors[-1][1]
-
-    def _mineralize_layer(
-        self, idx: int, temp_factor: float, moisture_factor: float
-    ) -> float:
-        # Monthly mineralization bounds → per-day midpoint (÷30), scaled by
-        # temperature, moisture and microbial activity (dampening only).
-        base_daily_min = self._params.mineralization_monthly_min / 30.0
-        base_daily_max = self._params.mineralization_monthly_max / 30.0
-        activity = self._env.microbe_activity_by_layer[idx]
-        rate = (
-            0.5 * (base_daily_min + base_daily_max) * temp_factor * moisture_factor
-        ) * activity
-        om = self.state.organic_s[idx]
-        m = max(0.0, min(om, om * rate))
-        if m > 0.0:
-            self.state.organic_s[idx] -= m
-            self.state.available_s[idx] += m
-            self.event_bus.emit(SulfurMineralized(layer=idx, amount_kg_ha=m))
-        return m
 
     def _adsorb_layer(self, idx: int, ph: float) -> float:
         """Reversible SO4 adsorption/desorption for a layer.

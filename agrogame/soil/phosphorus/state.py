@@ -34,7 +34,7 @@ class SoilPhosphorusState:
         self.fixed_p: list[float] = [0.0 for _ in profile.layers]
 
         # Initialize organic P per layer based on soil organic matter (OM)
-        # Rule of thumb: 0.2% of OM mass as P, adjustable via constant
+        # 0.58 % of OM mass as P: organic C:P 100 (see the constant)
         self.organic_p: list[float] = []
         for layer in profile.layers:
             depth_m = layer.depth_cm / 100.0

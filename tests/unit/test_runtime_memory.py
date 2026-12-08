@@ -144,6 +144,20 @@ def test_orchestrator_rejects_two_holders_of_one_class() -> None:
         orch.runtime_memory_to_dict()
 
 
+def test_738_a_save_with_the_removed_microbe_cache_names_restores() -> None:
+    """Saves before #738 carry the cache's activity and F:B lists; they restore."""
+    saved = _orchestrator()
+    saved.p_cycle._env.ph_by_layer[0] = 5.9
+    memory = json.loads(json.dumps(saved.runtime_memory_to_dict()))
+    for owner in ("NitrogenCycle", "PhosphorusCycle", "SulfurCycle"):
+        env = memory[owner]["_env"]
+        env["microbe_activity_by_layer"] = [0.4] * len(env["ph_by_layer"])
+        env["fungal_fraction_by_layer"] = [0.5] * len(env["ph_by_layer"])
+    orch = _orchestrator()
+    orch.restore_runtime_memory(memory)
+    assert orch.p_cycle._env.ph_by_layer[0] == 5.9
+
+
 def test_orchestrator_ignores_an_owner_this_build_lacks() -> None:
     orch = _orchestrator()
     memory = orch.runtime_memory_to_dict()
@@ -187,7 +201,7 @@ _CLASSIFICATION: dict[str, tuple[str, str]] = {
     ),
     "RedoxRuntime": ("_pre_drainage_theta", "_root_fractions"),
     "EnvironmentalCache": (
-        "ph_by_layer microbe_activity_by_layer fungal_fraction_by_layer",
+        "ph_by_layer",
         "root_fractions",
     ),
     "PhosphorusCycle": ("_slow_release_schedules _env", ""),

@@ -52,7 +52,7 @@ class PhosphorusRuntime:
         demand = 0.5
         if ev.plant_p_demand_kg_ha is not None:
             demand = float(ev.plant_p_demand_kg_ha)
-        flux = self.cycle.daily_step(temperature_c=18.0, plant_demand_kg_ha=demand)
+        flux = self.cycle.daily_step(plant_demand_kg_ha=demand)
         if self._stress is not None:
             stress = self._stress.nutrient_from_uptake_demand(
                 uptake_kg_ha=flux.plant_uptake_kg_ha, demand_kg_ha=demand

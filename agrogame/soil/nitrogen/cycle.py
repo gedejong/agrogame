@@ -124,12 +124,10 @@ class NitrogenCycle(RuntimeMemory):
         event_bus.subscribe(WaterDrained, self._on_water_drained)
         event_bus.subscribe(WaterInfiltrated, self._on_infiltrated)
         event_bus.subscribe(TranspirationByLayer, self._on_transpiration_by_layer)
-        # Shared per-layer environmental cache (#322): pH, root fractions,
-        # microbe activity and fungal fraction + their handlers. Nitrogen
-        # normalises incoming root fractions and defaults pH to 7.0. Since
-        # #730 no N process reads the cached microbe activity or fungal
-        # fraction (ADR-025 clause 2); the subscription stays until the
-        # ADR-025 P/S issue removes their last readers in P and S.
+        # Shared per-layer environmental cache (#322): pH and root fractions
+        # and their handlers. Nitrogen normalises incoming root fractions and
+        # defaults pH to 7.0. No N process reads the microbial activity index
+        # or the fungal fraction (ADR-025 clause 2; #730, #738).
         self._env = EnvironmentalCache(
             event_bus,
             self._n_layers,

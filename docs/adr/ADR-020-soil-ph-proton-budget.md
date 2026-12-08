@@ -207,9 +207,10 @@ initial pH below 5 ships. One example is the Kenyan acid Nitisol follow-up,
 at pH 4.07-4.85 (Kisinyo et al. 2013).
 
 Since #730 the floor no longer acts on nitrification, which takes DSSAT-CSM's
-own pH factor (0 at pH 4.12) and no activity index (ADR-025); it still acts
-on microbial growth and mortality and, until the ADR-025 P/S issue, on P and
-S mineralisation.
+own pH factor (0 at pH 4.12) and no activity index (ADR-025). Since #738 it
+no longer acts on P and S mineralisation either: organic P and S mineralise
+with the SOM decomposition flux (ADR-025). It still acts on microbial growth
+and mortality.
 
 ## Consequences
 

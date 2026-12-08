@@ -11,7 +11,7 @@ Observed responses (loam, single daily step, defaults):
     N denitrification  : ~linear under saturation
     N volatilization   : ~linear below the daily cap
     P fixation         : ~linear in the weekly bounds
-    P mineralization   : ~linear in the monthly bounds
+    P mineralization   : linear in the organic stock at a fixed SOM C loss (#738)
 """
 
 from __future__ import annotations
@@ -193,32 +193,36 @@ def test_fixation_sensitivity() -> None:
                 fixation_weekly_min=base_min * k, fixation_weekly_max=base_max * k
             ),
         )
-        responses.append(
-            cyc.daily_step(temperature_c=25.0, ph_by_layer=[6.0, 6.0, 6.0]).fixed_kg_ha
-        )
+        responses.append(cyc.daily_step(ph_by_layer=[6.0, 6.0, 6.0]).fixed_kg_ha)
     assert _monotonic_increasing(responses)
     assert responses[2] > 1.4 * responses[0]
 
 
-def test_p_mineralization_sensitivity() -> None:
-    base_min = PhosphorusRateParams().mineralization_monthly_min
-    base_max = PhosphorusRateParams().mineralization_monthly_max
-    responses: list[float] = []
-    for k in RATE_DELTAS:
+def test_p_release_is_linear_in_the_organic_stock() -> None:
+    """Doubling organic P at a fixed SOM C loss doubles the release (#738).
+
+    Replaces the monthly-rate sensitivity: organic P has no rate of its own
+    since it follows the SOM C flux (ADR-025 clause 3).
+    """
+    from agrogame.soil.som.events import SOMDecomposed
+
+    released: list[float] = []
+    for scale in (1.0, 2.0):
         prof = _profile()
-        cyc = PhosphorusCycle(
-            EventBus(),
-            SoilPhosphorusState(prof),
-            profile=cast(Any, prof),
-            params=_p_params(
-                mineralization_monthly_min=base_min * k,
-                mineralization_monthly_max=base_max * k,
-            ),
+        bus = EventBus()
+        state = SoilPhosphorusState(prof)
+        state.organic_p = [x * scale for x in state.organic_p]
+        PhosphorusCycle(bus, state, profile=cast(Any, prof))
+        before = state.organic_p[0]
+        bus.emit(
+            SOMDecomposed(
+                layer=0,
+                pool="all",
+                decomposed_c_kg_ha=1.0,
+                mineralized_n_kg_ha=0.0,
+                c_loss_fraction=3.7e-4,
+            )
         )
-        responses.append(
-            cyc.daily_step(
-                temperature_c=25.0, ph_by_layer=[6.5, 6.5, 6.5]
-            ).mineralized_kg_ha
-        )
-    assert _monotonic_increasing(responses)
-    assert responses[2] > 1.4 * responses[0]
+        released.append(before - state.organic_p[0])
+    assert released[0] > 0.0
+    assert abs(released[1] - 2.0 * released[0]) <= 1e-12

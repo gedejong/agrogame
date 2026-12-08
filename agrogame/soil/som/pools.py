@@ -132,6 +132,10 @@ class SOMDailyFluxes:
     immobilized_n_kg_ha: float  # N drawn from mineral pool
     humified_c_kg_ha: float  # C transferred between pools
     microbial_c_kg_ha: float  # C allocated to microbial growth (MGE)
+    # Share of the layer's pool C that left the pools today, CO2 plus microbial
+    # C, over the C after fresh inputs and before decomposition (#738). Organic
+    # P and S are released by this share (ADR-025 clause 3).
+    c_loss_fraction: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -612,4 +616,11 @@ class ThreePoolSOM(RuntimeMemory):
             immobilized_n_kg_ha=immobilized_n,
             humified_c_kg_ha=total_humified_c,
             microbial_c_kg_ha=total_microbial_c,
+            # Microbial C counts as lost: it leaves for a pool that holds no P
+            # or S (#614). Humified C stays in the layer's pools.
+            c_loss_fraction=(
+                (total_co2_c + total_microbial_c) / total_c_before
+                if total_c_before > 0.0
+                else 0.0
+            ),
         )

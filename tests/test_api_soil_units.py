@@ -78,6 +78,7 @@ def test_soil_pool_fields_are_documented_in_kg_per_ha(client) -> None:
     assert "kg N/ha" in soil["n_nh4"]["description"]
     assert "kg N/ha" in soil["n_organic"]["description"]
     assert "kg P/ha" in soil["p_available"]["description"]
+    assert "kg S/ha" in soil["s_available"]["description"]
     assert "kg C/ha" in soil["microbe_c"]["description"]
     snap = schemas["DailySnapshot"]["properties"]["n_available_total"]
     assert "kg N/ha" in snap["description"]
@@ -97,6 +98,8 @@ def test_soil_state_serves_engine_pools_unconverted(client) -> None:
     assert soil["n_nh4"] == list(orch.n_state.nh4)
     assert soil["n_organic"] == list(orch.n_state.organic_n)
     assert soil["p_available"] == list(orch.p_state.available_p)
+    # #738: dissolved sulfate only; the adsorbed pool is not served.
+    assert soil["s_available"] == list(orch.s_state.available_s)
     assert soil["microbe_c"] == [ly.c_kg_ha for ly in orch.microbes.state.layers]
     last = [
         s

@@ -16,6 +16,14 @@ func test_panel_and_accent_constants() -> void:
 	assert_ne(ThemeRef.ACCENT_GOLD, Color())
 	assert_ne(ThemeRef.ACCENT_BLUE, Color())
 	assert_ne(ThemeRef.ACCENT_LIME, Color())
+	# #738: the sulfate row's colour is its own, so it reads as no other substance
+	# or state.
+	var theme_script: Script = ThemeRef
+	var constants: Dictionary = theme_script.get_script_constant_map()
+	assert_true(constants.has("ACCENT_GOLD") and constants.has("SUBSTANCE_PHOSPHORUS"))
+	for name: String in constants:
+		if name != "SUBSTANCE_SULFUR" and constants[name] is Color:
+			assert_ne(constants[name], ThemeRef.SUBSTANCE_SULFUR, name)
 
 
 func test_create_panel_style_opaque_and_transparent() -> void:

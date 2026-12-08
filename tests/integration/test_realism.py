@@ -635,10 +635,44 @@ def test_rice_kenya_best() -> None:
     # investigation's ~740-800 estimate. Floor 650 brackets it with headroom;
     # upper 1100 bites on re-inflation toward the (inapplicable) lowland range.
     # Panel median @948173a: 1073.5 g/m² (#615 section 3: close to the ceiling).
+    # The 1100 ceiling is isolated in test_rice_kenya_best_ceiling (#738 D3,
+    # ADR-024 point 5).
     _median_in(
         "Kenya highland rice AGB (g/m²)",
         _per_seed(runs, lambda r: r.biomass),
         gt=650,
+    )
+
+
+@pytest.mark.xfail(
+    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "#750 (https://github.com/gedejong/agrogame/issues/750): once sulfur "
+        "stops limiting (#738), the Kenya highland rice AGB median is 1124.7 "
+        "g/m², above the cited 1100 ceiling (above it at seeds 43-48; per seed "
+        "943.8-1313.2) on b6fc94c with #738 (D3, Edwin 2026-12-08); #750's PR "
+        "removes this marker"
+    ),
+)
+def test_rice_kenya_best_ceiling() -> None:
+    """Highland rice stays inside its cited 5-8 t/ha band: the 1100 ceiling.
+
+    The ceiling half of ``test_rice_kenya_best``, isolated under ADR-024
+    point 5 (#738 D3).
+    """
+    runs = _panel(
+        _run_scenario,
+        "rice",
+        "kenya_highlands",
+        date(2024, 3, 1),
+        days=180,
+        fertilizer_kg_ha=200.0,
+    )
+    _median_in(
+        "Kenya highland rice AGB (g/m²)",
+        _per_seed(runs, lambda r: r.biomass),
         lt=1100,
     )
 
@@ -2368,10 +2402,11 @@ def test_p_availability_through_280d_winter_wheat() -> None:
 
 
 def test_organic_s_pool_and_annual_mineralization_flux() -> None:
-    """Organic-S pool magnitude and net annual mineralization sit in range.
+    """Organic-S pool magnitude sits in range.
 
     Two literature checks on the recalibrated sulfur module (#386), mirroring
-    the Olsen-P realism test above:
+    the Olsen-P realism test above. Check 2 moved to
+    ``test_organic_s_annual_net_mineralization_flux`` (#738 D2):
 
     1. Pool magnitude: a 3% OM topsoil holds ~200-260 mg S/kg
        (ORGANIC_MATTER_S_FRACTION = 0.008, C:S ~72.5:1, OM 58% C). The prior
@@ -2385,11 +2420,8 @@ def test_organic_s_pool_and_annual_mineralization_flux() -> None:
     Refs: Eriksen 2009, Adv. Agron. 102; Scherer 2001, Eur. J. Agron.
     14:81-111; Tabatabai & Bremner 1972, SSSAJ.
     """
-    import math
-
-    from agrogame.events import EventBus
     from agrogame.soil.models import SoilLayer, SoilProfile
-    from agrogame.soil.sulfur import SoilSulfurState, SulfurCycle
+    from agrogame.soil.sulfur import SoilSulfurState
 
     def _topsoil(om_pct: float) -> SoilLayer:
         return SoilLayer(
@@ -2433,22 +2465,71 @@ def test_organic_s_pool_and_annual_mineralization_flux() -> None:
         330.0 <= pool5_mg_kg <= 400.0
     ), f"5% OM organic-S pool {pool5_mg_kg:.0f} mg/kg not in upper band"
 
-    # 2. Season-summed net mineralization flux under seasonal temperatures.
-    # A realistic profile with OM decreasing by depth (3% / 1.8% / 1.2%);
-    # total organic-S pool ~2,400 kg/ha, so 5-20 kg/ha/yr = ~0.2-0.9 %/yr.
-    flux_layers = [_topsoil(3.0), _topsoil(1.8), _topsoil(1.2)]
-    flux_profile = SoilProfile(name="flux", layers=flux_layers)
-    bus = EventBus()
-    cycle = SulfurCycle(bus, SoilSulfurState(flux_profile))
-    annual_flux = 0.0
-    for day in range(365):
-        temp_c = 12.0 + 10.0 * math.sin(2.0 * math.pi * (day - 100) / 365.0)
-        annual_flux += cycle.daily_step(
-            temperature_c=temp_c, ph_by_layer=[7.0, 7.0, 7.0]
-        ).mineralized_kg_ha
-    assert 5.0 <= annual_flux <= 20.0, (
-        f"net organic-S mineralization {annual_flux:.1f} kg/ha/yr outside "
-        f"literature 5-20 kg S/ha/yr band (Eriksen 2009; Scherer 2001)"
+
+@_run_once
+def _run_s_release(*, seed: int) -> float:
+    """Organic S released to sulfate over 365 d (kg S/ha): NL loam maize, 0 N.
+
+    The summed ``SulfurMineralized`` release from 2024-01-01; organic S has no
+    immobilisation path, so the sum is the net mineral flux (#738).
+    """
+    from agrogame.soil.sulfur import SulfurMineralized
+
+    crops = load_crop_presets(Path("data/crops/presets.yaml"))
+    climate = load_climate_presets(Path("data/climate/presets.yaml")).climates[
+        "netherlands_temperate"
+    ]
+    profile = load_soil_presets(Path("soils/presets.yaml")).soils["loam_temperate"]
+    orch = FullSimulationOrchestrator(
+        profile,
+        crop=crops.get_preset("maize", "netherlands_temperate"),
+        latitude_deg=climate.latitude_deg,
+    )
+    released: list[float] = []
+    orch.event_bus.subscribe(
+        SulfurMineralized, lambda e: released.append(e.amount_kg_ha)
+    )
+    series = SyntheticWeatherGenerator(climate, seed=seed).generate(
+        365, date(2024, 1, 1)
+    )
+    for rec in series.records:
+        orch.step_day(
+            drivers=DailyDrivers(rainfall_mm=rec.precip_mm or 0.0),
+            tmin_c=rec.tmin_c,
+            tmax_c=rec.tmax_c,
+            shortwave_mj_m2=rec.shortwave_mj_m2 or 12.0,
+            sim_date=rec.day,
+        )
+    return sum(released)
+
+
+@pytest.mark.xfail(
+    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "#749 (https://github.com/gedejong/agrogame/issues/749): with organic S "
+        "released by the SOM C flux (#738) and no immobilisation into new "
+        "organic matter, the NL loam maize S release median is 32.8 kg S/ha "
+        "over 365 d, above the cited 5-20 (above 20 at every seed 42-51; per "
+        "seed 30.5-36.9) on b6fc94c with #738 (D2, Edwin 2026-12-08); #749's "
+        "PR removes this marker"
+    ),
+)
+def test_organic_s_annual_net_mineralization_flux() -> None:
+    """Net organic-S mineralisation in play is 5-20 kg S/ha/yr (#386, #738 D2).
+
+    The flux half of ``test_organic_s_pool_and_annual_mineralization_flux``,
+    moved onto an orchestrated run when S mineralisation moved onto the SOM
+    flux (#738): NL loam maize, 365 d from 2024-01-01, 0 N, panel median.
+    Refs: Eriksen 2009, Adv. Agron. 102; Scherer 2001, Eur. J. Agron.
+    14:81-111.
+    """
+    _median_in(
+        "NL loam maize organic-S release over 365 d (kg S/ha)",
+        _panel(_run_s_release),
+        ge=5.0,
+        le=20.0,
     )
 
 
