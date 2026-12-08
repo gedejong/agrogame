@@ -43,8 +43,8 @@ func test_root_zone_gauge_is_labelled_for_what_it_measures() -> void:
 func test_card_title_uses_the_given_soil_name() -> void:
 	var card := QSC.new()
 	add_child_autofree(card)
-	card.show_status({"crop_key": "maize", "crop_stage": 0}, "Loam - Temperate")
-	assert_eq(card._tile_label.text, "Maize · Loam - Temperate")
+	card.show_status({"crop_key": "spring_wheat", "crop_stage": 0}, "Loam - Temperate")
+	assert_eq(card._tile_label.text, "Spring wheat · Loam - Temperate")
 
 
 func test_status_line_shows_soil_name_and_som_with_unit() -> void:

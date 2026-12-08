@@ -89,7 +89,9 @@ func test_immature_harvest_is_zero_and_net_negative() -> void:
 	st["sold_kg_ha"] = 0.0
 	st["sold_kg"] = 0.0
 	st["revenue_credits"] = 0
+	st["crop_key"] = "spring_wheat"
 	var text := _text(HarvestReceipt.lines_for(_reply([st]), "field_1"))
+	assert_string_contains(text, "Spring wheat · grain · Field 1")
 	assert_string_contains(text, "0.00 t/ha")
 	assert_string_contains(text, "Revenue 0 cr")
 	assert_string_contains(text, "Net −50 cr")
