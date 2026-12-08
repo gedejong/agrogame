@@ -243,8 +243,7 @@ static func _value_shown(history: Array, cfg: Dictionary) -> bool:
 
 ## The series for one graph in the display unit: a "mass" series converts from
 ## its own "source_unit" (MASS_UNIT_KGHA or MASS_UNIT_GM2), the rest pass
-## through. Before #693 every mass series was shown unconverted, so the kg/ha
-## N available read 10x high in g/m² mode and the g/m² grain 10x low in kg/ha.
+## through.
 static func _display_series(history: Array, cfg: Dictionary) -> PackedFloat64Array:
 	var arr := _extract_series(history, cfg["key"])
 	if cfg.get("mass_type", "") != "mass":
