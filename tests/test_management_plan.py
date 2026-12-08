@@ -1,4 +1,4 @@
-"""Tests for management plan auto-scheduling (AGRO-101)."""
+"""Tests for management plan auto-scheduling (#100)."""
 
 from __future__ import annotations
 

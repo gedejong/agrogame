@@ -1,4 +1,4 @@
-"""Tests for SOM→microbial and SOM→N cycle wiring (AGRO-79)."""
+"""Tests for SOM→microbial and SOM→N cycle wiring (#78)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Tests for crop rotation with N credits and history tracking (AGRO-32)."""
+"""Tests for crop rotation with N credits and history tracking (#32)."""
 
 from __future__ import annotations
 
