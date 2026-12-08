@@ -5,7 +5,7 @@ extends GutTest
 ## gdlint's max-public-methods.
 
 const NutrientPanel = preload("res://scripts/nutrient_panel.gd")
-## The rows layer 0 opens on (#647), and all 14 behind Expand All, by label.
+## The rows layer 0 opens on (#647), and all 15 behind Expand All, by label.
 const HEADLINE := ["NO₃", "NH₄", "P", "C total", "Water", "pH"]
 const ALL_ROWS := [
 	"NO₃",
@@ -14,6 +14,7 @@ const ALL_ROWS := [
 	"C total",
 	"Water",
 	"pH",
+	"SO₄",
 	"Microbe",
 	"MicrobeN",
 	"Fungal",

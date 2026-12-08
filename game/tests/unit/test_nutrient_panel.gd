@@ -163,3 +163,36 @@ func test_bars_use_the_raw_value_in_either_mode() -> void:
 		var no3: ColorRect = rows["NO₃"].get_child(2).get_child(2)
 		assert_almost_eq(no3.size.x, 5.9124, 1e-4, "NO₃ fills 5.9 of 100 px")
 		assert_eq(no3.color, NutrientPanel.BAR_OK, "NO₃ 5.9 kg/ha is in its band")
+
+
+# --- #738: dissolved sulfate, first under Details, with no cited band ---
+
+
+func test_so4_row_is_first_in_details_without_a_band() -> void:
+	assert_false(NutrientPanel.HEADLINE_ROWS.has("SO₄"), "no sulfur fertiliser to offer")
+	var keys: Array = NutrientPanel.NUTRIENT_BARS.keys()
+	assert_eq(keys[keys.find("P") + 1], "SO₄", "configured directly after P")
+	var cfg: Dictionary = NutrientPanel.NUTRIENT_BARS["SO₄"]
+	assert_false(cfg.has("opt_min") or cfg.has("opt_max"), "no cited band (#513)")
+	assert_eq(cfg["icon_glyph"], "S")
+	var saved: Variant = ProjectSettings.get_setting("agrogame/display/mass_unit")
+	for unit: String in [UiTheme.MASS_UNIT_GM2, UiTheme.MASS_UNIT_KGHA]:
+		ProjectSettings.set_setting("agrogame/display/mass_unit", unit)
+		var panel := PanelContainer.new()
+		panel.set_script(NutrientPanel)
+		add_child_autofree(panel)
+		var layers: Array[Dictionary] = [{"depth_label": "0-20cm", "values": {"SO₄": 35.0}}]
+		panel.show_layers(layers)
+		var row: HBoxContainer = panel._layer_details[0].get_child(0)
+		assert_eq((row.get_child(1) as Label).text, "SO₄", "first Details row (%s)" % unit)
+		var want := "3.5 g/m²" if unit == UiTheme.MASS_UNIT_GM2 else "35.0 kg/ha"
+		var value: Label = row.get_child(3)
+		assert_eq(value.text, want)
+		assert_eq(value.get_theme_color("font_color"), UiTheme.SUBSTANCE_SULFUR, "no state colour")
+		var track: Control = row.get_child(2)
+		assert_eq(track.get_child_count(), 3, "track, bar and outline: no optimal zone")
+		var fill: ColorRect = track.get_child(1)
+		assert_eq(fill.color, UiTheme.SUBSTANCE_SULFUR, "the bar keeps the substance colour")
+		assert_almost_eq(fill.size.x, 35.0 / 60.0 * 100.0, 1e-4, "kg/ha against 60")
+		assert_eq(row.tooltip_text, cfg["tooltip"])
+	ProjectSettings.set_setting("agrogame/display/mass_unit", saved)

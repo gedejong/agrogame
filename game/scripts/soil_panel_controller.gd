@@ -16,6 +16,7 @@ const ROW_KEYS := {
 	"NO₃": ["n_no3", 0.0],
 	"NH₄": ["n_nh4", 0.0],
 	"P": ["p_available", 0.0],
+	"SO₄": ["s_available", 0.0],
 	"Water": ["water_theta", 0.0],
 	"pH": ["ph", 6.5],
 	"Microbe": ["microbe_c", 0.0],
