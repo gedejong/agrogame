@@ -1,17 +1,7 @@
 ### Diagnostics & Plots
 
-This page documents the migration of plotting utilities from `scripts/` into the
-package module `agrogame.plots` and describes how to use and extend them.
-
-#### What changed
-
-- We introduced a new package: `agrogame/plots/`.
-- The full integration plot previously implemented in `scripts/plot_full_integration.py`
-  has been ported to `agrogame/plots/full_integration.py`.
-- The original script now acts as a thin wrapper that imports and calls `main()`
-  from `agrogame.plots.full_integration` to maintain CLI compatibility.
-- Coverage was updated to omit `agrogame/plots/*` from unit-test coverage accounting,
-  since these modules are primarily visualization entrypoints.
+Plotting utilities live in the package `agrogame.plots`. This page describes
+how to use and extend them.
 
 #### Where to find things
 
@@ -29,7 +19,7 @@ package module `agrogame.plots` and describes how to use and extend them.
 #### Key parameters
 
 - `--days`: number of simulation days to plot.
-- `--profile`: soil profile key (see `soils/presets.yaml`).
+- `--profile`: soil profile key (see `data/soils/presets.yaml`).
 - `--n-demand` and `--p-demand`: base plant N/P demand; scaled by biomass increment.
 - Weather:
   - Use local weather file via `scripts/_weather_cli.py` args, or
@@ -47,17 +37,9 @@ validate high-level expectations. The report is written to
 - ET exceedance diagnostics (E+T vs ET0)
 - LAI shape and optional harvest diagnostics
 
-#### Why this refactor
-
-- Apply the project’s quality gates (lint/type checks) to plotting logic.
-- Eliminate circular-imports common in ad-hoc scripts.
-- Enable reuse of plotting components by the dashboard and tests.
-
 #### Extending
 
 - Add new plot entrypoints under `agrogame/plots/` and expose a small CLI `main()`.
 - Keep script wrappers in `scripts/` minimal (import + call) for backwards
   compatibility.
 - Prefer event subscriptions for time-series aggregation to avoid tight coupling.
-
-
