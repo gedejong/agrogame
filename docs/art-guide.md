@@ -237,103 +237,50 @@ Sparkline graphs and bar indicators follow these rules:
 
 The previous art guide referenced "Monument Valley meets agricultural textbook" — that aesthetic applies to the **3D world** (terrain, crops, soil). The UI design system described above applies to all **2D overlay panels, buttons, and HUD elements**. The two coexist: warm 3D world visible through cool-dark glassmorphism panels.
 
-## Procedural Soil PBR Materials
+## Soil Materials
 
-### Overview
+The diorama slab (ADR-022) draws soil from two kinds of texture: the simulated
+profile uses three texture classes in `game/assets/textures/`, and the
+decorative extension below it uses downloaded CC0 sets in
+`game/assets/materials/`.
 
-Soil surfaces use procedurally generated PBR texture families, not hand-painted textures. Each soil type is a **parameterized material family** where appearance transforms across moisture, SOM, and density states while preserving soil identity.
+### Tile tops and simulated cut faces
 
-See issues #195 (pipeline), #196 (sand), #197 (clay), #198 (lime) for generation details.
+Each patch takes one of three texture classes from its soil preset key
+(`FarmLayout.texture_for_soil_key`): a key containing `sand` is sandy, one
+containing `clay` is clay, and any other key is the middle class, drawn with
+the loam textures. Each class has 512 px PNGs:
 
-### Material Outputs Per Variant
+| Context | View | Files | Read by |
+|---------|------|-------|---------|
+| **Tile top** | Top-down (ground plane) | `soil_{sandy,loam,clay}_albedo.png`, `_normal.png` | `FarmLayout.SOIL_TEXTURES`, `soil_tile.gdshader` |
+| **Slab cut face** | Side face (vertical cut) | `soil_{sandy,loam,clay}_cross_albedo.png` | `SoilFaceColour.CROSS_TEXTURES`, `soil_face.gdshader` |
 
-| Map | Format | Notes |
-|-----|--------|-------|
-| Albedo | 1024×1024 PNG, sRGB | No baked directional lighting |
-| Normal | 1024×1024 PNG, linear | Tangent-space, game-ready |
-| Roughness | 1024×1024 PNG, linear | Varies with moisture and crusting |
-| Ambient Occlusion | 1024×1024 PNG, linear | Follows pore/aggregate structure |
-| Metallic | 1024×1024 PNG, linear | Near zero for all soils |
-| Height | 1024×1024 PNG, linear | Optional displacement |
-| ORM (packed) | 1024×1024 PNG, linear | R=AO, G=roughness, B=metallic |
-
-All maps must be seamlessly tileable in X and Y.
-
-### Parameter Space
-
-| Dimension | Values | Visual Effect |
-|-----------|--------|---------------|
-| **Soil family** | sand, clay, lime | Base character (granular vs plastic vs chalky) |
-| **SOM** | low, medium, high | Darkening, organic fragment visibility |
-| **Moisture** | dry, moist, wet, saturated | Darkening, roughness reduction, reflectivity |
-| **Density** | loose, medium, compacted | Porosity reduction, crusting, packing |
-
-### Multi-Scale Strategy
-
-Three texture bands per variant for zoom-resilient rendering:
-
-| Scale | What's visible | UV multiplier | Distance |
-|-------|---------------|--------------|----------|
-| **Macro** | Field-scale tonal variation, patterning | 1× | Far zoom |
-| **Meso** | Clods, cracks, crust patches, aggregates | 4–8× | Mid zoom |
-| **Micro** | Individual grains, pores, organic specks | 16–32× | Close zoom |
-
-In-engine blending uses camera zoom level (orthographic) to interpolate weights between scales. Detail normal blending (UDN) for normal maps — not simple lerp.
-
-### Soil Family Visual Identity
-
-| Family | Key Features | Dry Color | Wet Color |
-|--------|-------------|-----------|-----------|
-| **Sand** | Visible grains, low cohesion, fast drainage | Light tan (10YR 6/3) | Dark tan |
-| **Clay** | Desiccation cracks (dry), plastic/smooth (wet), aggregates | Grey-brown (5YR 4/4) | Dark, smooth |
-| **Lime** | Pale carbonate, chalky powder, nodule fragments | Cream (10YR 7/2) | Moderate darkening |
-
-### File Naming
-
-```
-{family}__som-{som}__moisture-{moisture}__density-{density}__scale-{scale}__map-{type}.png
-```
-
-### Directory Structure
-
-```
-game/assets/materials/soil/{family}/{variant_id}/
-  maps/       # PBR texture files
-  previews/   # Rendered thumbnails
-  metadata/   # JSON + YAML per variant
-```
-
-### Surface vs Cross-Section Textures
-
-The game renders soil in two contexts that require different texture sets:
-
-| Context | View | Texture Type | Features |
-|---------|------|-------------|----------|
-| **Tile surface** | Top-down (ground plane) | Surface | Weathered crust, cracks, litter, surface grains |
-| **Slab cut face** | Side face (vertical cut) | Cross-section | Horizon banding, aggregate interiors, root channels, pores |
-
-Cross-section textures add a **depth zone** dimension (A/B/C horizon):
-- **A (topsoil)**: darkest, most organic, most roots
-- **B (subsoil)**: lighter, clay/mineral accumulation, fewer roots
-- **C (parent material)**: lightest, least weathered, coarsest
-
-The tiles' top faces use the surface texture; the diorama slab's cut faces under the fields use the cross-section texture (#646, ADR-022).
+The tile shader adds world-space grain and crack noise to the top texture. The
+face shader draws the layer bands and the root traces from the simulated
+profile, not from the texture. No script reads the
+`soil_*_cross_normal.png` files. These PNGs predate ADR-022, which keeps them
+in Git rather than LFS (decision 5), and `game/assets/CREDITS.md` has no rows
+for them.
 
 Both textures supply detail only. Each is scaled to one colour per soil layer (#680): the Munsell value from organic carbon, texture and moisture (FAO 2006), and a cited Munsell hue and chroma per soil preset (`SoilFaceColour.PRESET_LCH`). So a top matches its face's top band, and the rendered soil can leave the hue range above where the cited soil does (the Sahel and Kenya soils are 5YR to 2.5YR).
 
-See #201 for cross-section texture generation.
+The top's wet gloss follows the top layer's θ over porosity
+(`SoilFaceColour.saturation`), which lowers roughness and raises specular.
 
-### Godot Integration
+### Decorative extension
 
-- `StandardMaterial3D` with separate maps or `ORMMaterial3D` with packed ORM
-- Soil colour follows the simulation through `SoilFaceColour` (organic carbon and θ → Munsell value; θ over porosity → wet gloss on the tops)
-- Tile tops use the surface texture; the diorama slab's cut faces use the cross-section texture (#646)
-- Texture arrays for efficient GPU binding across moisture states
-- See #199 for multi-scale shader blending implementation
+Below the simulated profile the slab's faces continue with regional layers
+that no simulation value drives (ADR-022 decision 1). `DioramaRegions.STACKS`
+lists, per climate key, each layer's depth range and the CC0 set it is drawn
+with, and `soil_extension.gdshader` blends the sets. Sets follow the
+[downloaded-asset conventions](contributing.md#downloaded-assets):
+`game/assets/materials/<set>/<set>_diff.jpg`, `_nor_gl.jpg` and `_arm.jpg` in
+Git LFS, with a `CREDITS.md` row per file.
 
 ## Asset Specifications (Legacy 2D)
 
-> **Note**: The specifications below are for the legacy 2D SVG assets. The 3D game now uses procedural PBR materials (above) for soil surfaces and procedural geometry for crops. These specs are retained for reference.
+> **Note**: The specifications below are for the legacy 2D SVG assets. The 3D game now uses the soil materials above and procedural geometry for crops. These specs are retained for reference.
 
 ### Isometric Soil Tiles
 - **Size**: 64x32 pixels (isometric diamond)
