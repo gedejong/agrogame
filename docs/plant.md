@@ -7,24 +7,32 @@ references:
 key_classes: []
 key_events: []
 primary_tests:
-  - tests/test_root_module.py
-  - tests/test_biomass.py
+  - tests/test_roots.py
+  - tests/test_biomass_partitioning.py
   - tests/test_root_zone_uptake.py
 related_adrs: [ADR-002, ADR-013, ADR-023]
 ---
 
 # Plant
 
-Plant-side modules that don't live under `agrogame.soil`. Today this covers
-biomass partitioning and root growth/water-uptake; canopy and phenology
-currently sit under `agrogame.soil` (canopy/phenology) for legacy reasons —
-relocation is tracked in audit umbrella **#280**.
+Plant-side modules that do not live under `agrogame.soil`. Canopy and
+phenology sit under `agrogame.soil` (`agrogame.soil.canopy`,
+`agrogame.soil.phenology`).
 
 ## Submodules
 
-- `agrogame.plant.biomass` — `BiomassState`, biomass partitioning helpers.
-- `agrogame.plant.roots` — root depth and per-layer root fraction module.
-- `agrogame.plant.presets` — `CropLibrary.get_preset(crop, climate)` loader
+- `agrogame.plant.roots`: `RootModule`, root depth and per-layer root
+  fractions.
+- `agrogame.plant.nitrogen`: `PlantNitrogenModule` and `PlantNitrogenRuntime`,
+  the whole-shoot N stock, critical-N dilution curve, NNI and N stress
+  ([ADR-013](adr/ADR-013-plant-nitrogen-stock.md)).
+- `agrogame.plant.stress`: the FAO-56 root-zone water stress functions (below)
+  and `StressCalculator`, which turns supply and demand into 0-1 stress
+  factors.
+- `agrogame.plant.biomass`: `BiomassPartitioner`, stage-based partitioning
+  with `BiomassPools`. The simulation does not use it; the canopy partitions
+  the shoot share itself ([Canopy](canopy.md)).
+- `agrogame.plant.presets`: `CropLibrary.get_preset(crop, climate)` loader
   for `data/crops/presets.yaml`.
 
 ## Root water uptake and water stress (Ks)

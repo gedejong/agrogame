@@ -1,46 +1,79 @@
-Evapotranspiration (ET)
+# Evapotranspiration (ET)
 
-Overview
+## In the simulation
 
-- Methods: Priestley–Taylor (PT) and Penman–Monteith (PM, FAO-56 style)
-- Partitioning: ET0 is split into potential evaporation and transpiration using Beer–Lambert canopy cover.
-- VPD response: Transpiration is reduced under high vapour pressure deficit (VPD) to represent stomatal closure.
+Each day, on the `et` phase, `ETRuntime` (`agrogame/atmosphere/et/runtime.py`)
+runs these steps:
 
-Key Equations
+1. **Inputs.** Mean air temperature T = (Tmin + Tmax) / 2, and net radiation
+   Rn = 0.6·Rs from the day's incoming shortwave Rs (`NET_RAD_FRACTION`,
+   `agrogame/weather/constants.py`). The 0.6 is a lumped fraction in the FAO-56
+   green-crop range Rn ≈ 0.5-0.6·Rs (Allen et al. 1998, Eqs. 38-40) that stands
+   in for albedo and net longwave; see
+   [ADR-014](adr/ADR-014-radiation-convention.md). Without temperatures T is
+   18 °C; without shortwave Rn is 12 MJ m⁻² d⁻¹.
+2. **Reference ET: Priestley-Taylor** (Priestley & Taylor 1972):
+   \(ET_0 = \alpha \cdot \frac{\Delta}{\Delta + \gamma} \cdot R_n / \lambda\),
+   with α = 1.26 (`EtParams.pt_alpha`), Δ the slope of the saturation vapour
+   pressure curve at T (FAO-56 Eq. 13), γ = 0.067 kPa/°C and λ = 2.45 MJ/kg.
+   It has no wind or vapour-pressure-deficit term, so it is not the FAO-56
+   Penman-Monteith ET0.
+3. **Partition.** Canopy cover f = 1 − exp(−k·LAI) with k = 0.6
+   (`EtParams.extinction_coefficient_k`, not the crop's canopy k); potential
+   transpiration Tp = ET0·f and potential soil evaporation Ep = ET0 − Tp
+   (`Evapotranspiration.potential_components`).
+4. **Actual ET** (`Evapotranspiration.actual_et`). Soil evaporation is Ritchie's
+   two-stage model with residue cover ([Evaporation & Residue](evaporation-residue.md)).
+   Then the FAO-56 root-zone Ks (Eq. 82-84, the crop's Table 22 p adjusted for
+   ET0) gives Ta = min(Ks·Tp, water above wilting point in rooted layers),
+   extracted with compensation between layers
+   ([ADR-023](adr/ADR-023-root-zone-water-uptake.md), [Plant](plant.md)). No
+   root zone, no transpiration.
+5. **Events.** `EvapotranspirationComputed` carries ET0, E and T. When a crop
+   is present, `WaterStressComputed` carries Ta/Tp. The water model applies the
+   evaporation and transpiration through the `WaterActuator` port and emits the
+   water events ([API Events Reference](api-events.md)).
 
-- PT: \(ET_0 = \alpha \cdot \frac{\Delta}{\Delta + \gamma} \cdot R_n / \lambda\)
-- PM (daily): FAO-56 reference crop with aerodynamic and surface resistance (see code for constants and units).
-- Saturation vapour pressure: \(e_s(T) = 0.6108 \cdot e^{\frac{17.27T}{T+237.3}}\) [kPa]
-- VPD: \(VPD = e_s - e_a\), with \(e_a = e_s \cdot RH\)
+The `/forecast` projection uses the same Priestley-Taylor ET0 on 0.6·Rs
+(`agrogame/api/forecast.py`).
 
-Implementation Notes
+## Penman-Monteith (dashboard and plots only)
 
-- **Net radiation convention (ADR-014):** the day-tick radiation field is raw
-  incoming shortwave `Rs`. `ETRuntime` derives net radiation as
-  `Rn = NET_RAD_FRACTION * Rs` (`NET_RAD_FRACTION = 0.6`;
-  `agrogame/weather/constants.py`), a lumped FAO-56 fraction (`Rn ≈ 0.5–0.6·Rs`)
-  that bakes in albedo and typical net longwave — shared with the forecast path
-  so the two agree. Net radiation is always `≤ Rs`; the previous `Rs/0.48`
-  (`≈ 2.08·Rs`) inflated ET0 ~3–4×. See [ADR-014](adr/ADR-014-radiation-convention.md).
-- Constants (FAO-56): collected in `agrogame/weather/constants.py` with citations.
-- VPD-aware partitioning: `Evapotranspiration.potential_components_with_vpd(et0_mm, lai, vpd_kpa)` scales potential transpiration by a stomatal factor:
-  - `stomatal = max(0.2, 1 - vpd_sensitivity * max(0, VPD - vpd_ref))`
-  - Parameters live in `agrogame/atmosphere/et/params.py`.
-- PM pathway already uses VPD in the aerodynamic term via psychrometric scaling; the above partitioning additionally reduces canopy demand under high VPD.
-- Integration: ET calls water ports (`WaterActuator`) to apply evaporation and extract transpiration; the water model emits events. See Architecture → Ports & Events.
-- Water stress (#535, [ADR-023](adr/ADR-023-root-zone-water-uptake.md)): after evaporation, `actual_et` computes the FAO-56 root-zone Ks (Eq. 82-84, the crop's Table 22 p adjusted for ET0) and extracts Ta = min(Ks·Tp, water above WP in rooted layers), compensating between layers. No root zone, no transpiration. Details in [Plant](plant.md).
+`Evapotranspiration.penman_monteith` implements the FAO-56 daily
+reference-crop equation (Eq. 6) with aerodynamic resistance ra = 208/u2,
+surface resistance rs = 70 s/m (`EtParams.rs_min_s_m`), γ from elevation
+(Eqs. 7-8) and actual vapour pressure ea = es(T)·RH. It departs from FAO-56 in
+one respect: rs rises with VPD above `EtParams.vpd_ref_kpa`,
+rs = `rs_min_s_m` / max(0.2, 1 − `vpd_sensitivity`·(VPD − `vpd_ref_kpa`)),
+so on dry days it returns less than the FAO-56 ET0.
 
-Visualizations
+`Evapotranspiration.potential_components_with_vpd` scales Tp by the same
+stomatal factor, max(0.2, 1 − `vpd_sensitivity`·max(0, VPD − `vpd_ref_kpa`)).
 
-- `scripts/plot_et_timeseries.py`: compares PT vs PM and overlays VPD (kPa) and the stomatal factor. Supports `--calendar` path via the `Calendar` and `DayTick` orchestrator.
-- `scripts/plot_full_integration.py`: overlays VPD and stomatal factor in the ET panel for integrated runs, driven by `Calendar`/`DayTick` in the integrated orchestrator.
+The simulation calls neither. Their callers:
 
-Acceptance Behaviours
+- The Streamlit dashboard (`agrogame/api/dashboard_facade.py`,
+  `compute_reference_et` and `calc_stress`) shows a Penman-Monteith ET0 beside
+  the Priestley-Taylor ET0, and a water-stress and stomatal proxy from the VPD
+  partition. The simulation it drives uses Priestley-Taylor.
+- `scripts/plot_et_timeseries.py` (`agrogame/plots/et.py`) runs the ET module
+  in its own daily loop, without the orchestrator, and compares Priestley-Taylor
+  with Penman-Monteith ET0, with VPD and the stomatal factor.
+- `scripts/plot_full_integration.py` (`agrogame/plots/full_integration.py`)
+  runs `FullSimulationOrchestrator` and plots a Penman-Monteith ET0 computed
+  beside the run.
 
-- Higher VPD lowers potential (and typically actual) transpiration holding other drivers constant.
-- Evaporation is unaffected by the stomatal factor; it responds to available energy and topsoil water.
+## Constants and tests
 
-References
+- Constants (FAO-56) are in `agrogame/weather/constants.py` with citations;
+  parameters in `agrogame/atmosphere/et/params.py`.
+- Tests: `tests/test_evapotranspiration.py`, `tests/test_root_zone_uptake.py`.
 
-- FAO-56: Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). Crop evapotranspiration – Guidelines for computing crop water requirements.
+## References
 
+- Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). Crop
+  evapotranspiration: guidelines for computing crop water requirements. FAO
+  Irrigation and Drainage Paper 56.
+- Priestley, C. H. B., & Taylor, R. J. (1972). On the assessment of surface
+  heat flux and evaporation using large-scale parameters. Monthly Weather
+  Review 100:81-92.

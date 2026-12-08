@@ -2,6 +2,15 @@
 
 Morris one-at-a-time screening (Morris 1991) across 18 simulation parameters, using SALib. Identifies which parameters dominate output variance and should be prioritized for calibration.
 
+!!! note "Results from before ADR-014"
+    These results come from the March 2026 run (#89), before
+    [ADR-014](adr/ADR-014-radiation-convention.md) (August 2026) changed the
+    radiation convention and recalibrated the crops. Re-run the script below
+    for current values. In the current engine the simulation's ET does not
+    read `vpd_sensitivity` (only Penman-Monteith and the dashboard's VPD
+    partition do, see [Evapotranspiration](et.md)), so it has no effect on
+    these outputs.
+
 ## Method
 
 - **Morris screening**: N=50 trajectories (950 model runs per scenario)
