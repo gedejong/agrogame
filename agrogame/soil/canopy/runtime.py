@@ -394,7 +394,7 @@ class CanopyRuntime(RuntimeMemory):
         )
         tf = self._compute_temp_factor(ev)
 
-        # Heat exposure event on flowering / grain-fill days (AGRO-34, #664)
+        # Heat exposure event on flowering / grain-fill days (#664)
         tmax = float(ev.tmax_c) if ev.tmax_c is not None else 25.0
         self._check_heat_damage(tmax)
         # Before daily_step, which sets grain number from this fertility (#495).
@@ -408,7 +408,7 @@ class CanopyRuntime(RuntimeMemory):
             n_stress=nutrient_stress,
             root_allocation_fraction=self.root_allocation_fraction,
         )
-        # Damage checks (drought senescence, frost, waterlogging) — AGRO-34, #373
+        # Damage checks (drought senescence, frost, waterlogging; #373)
         self._check_drought_senescence(water)
         self._check_frost_damage(tmin)
         self._check_waterlogging_damage()

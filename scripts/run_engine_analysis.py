@@ -27,7 +27,7 @@ def run_engine(
     harvest: int | None = None,
 ) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    soil_lib = load_soil_presets(Path("soils/presets.yaml"))
+    soil_lib = load_soil_presets(Path("data/soils/presets.yaml"))
     eng = SimulationEngine(soil_lib.soils[profile], weather_file)
     et = Evapotranspiration(EtParams())
     weather = _load_weather(weather_file)

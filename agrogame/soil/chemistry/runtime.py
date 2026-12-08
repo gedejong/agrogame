@@ -30,10 +30,9 @@ from .module import SoilChemistryModule
 class ChemistryRuntime:
     """Bind ``SoilChemistryModule`` to the event bus.
 
-    Holds the subscriptions that formerly lived in
-    ``SoilChemistryModule.__init__`` (#288) so the module stays pure logic.
-    The P-fixation, nitrate-leaching and acidifying-fertiliser proxies were
-    removed in #492: the proton load replaces all three.
+    Holds the event subscriptions (lime, proton load, day tick) so
+    ``SoilChemistryModule`` stays pure logic (#288). pH moves only with the
+    N-cycle proton load and lime (ADR-020, #492).
     """
 
     event_bus: EventBus

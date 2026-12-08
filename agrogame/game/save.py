@@ -1,4 +1,4 @@
-"""Game state persistence — save/load to JSON files (ADR-001, AGRO-36).
+"""Game state persistence: save/load to JSON files (ADR-001).
 
 Provides GameState dataclass wrapping all serializable state, with
 checksum verification and atomic file writes.
