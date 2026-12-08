@@ -67,6 +67,7 @@ nav:
   - Calibration: calibration.md
   - Configuration: configuration.md
   - Contributing: contributing.md
+  - Art Guide: art-guide.md
 theme:
   name: material
   features:

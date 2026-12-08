@@ -49,6 +49,12 @@ external automation. In-memory game sessions are keyed by `game_id`.
   500, and an out-of-range patch area used to be accepted whenever the field
   summed to 1. A second climate used to be accepted and then ignored, because
   weather follows the first patch's climate.
+- `POST /api/v1/games/{game_id}/plan`: set a management plan,
+  `{"field_id", "events": [{"day", "action", "params"}]}`, on every patch of
+  the field; 404 for an unknown `field_id`.
+- `POST /api/v1/games/{game_id}/revise`: replace the events from `from_day`
+  on in the plan of the session's turn manager with `events`; 400 when there
+  is none. The request's `field_id` is not read.
 - `POST /api/v1/games/{game_id}/start-season` — set up a season (crop and
   ledger reset from season 2 on, seeded weather) **without stepping**; see below
 - `POST /api/v1/games/{game_id}/step` — advance N days, returning daily snapshots
@@ -96,6 +102,9 @@ external automation. In-memory game sessions are keyed by `game_id`.
 - `POST /api/v1/games/{game_id}/action/preview` — estimate an action's credit
   cost and affordability without executing it (same cost source as `/action`).
   `patch_idx` is validated as on `/action`, with the same 422 and 400 (#525)
+- `GET /api/v1/games/{game_id}/status`: the same `GameStatusResponse` as
+  `GET /api/v1/games/{game_id}` below, plus `season_result` once a season
+  result is recorded.
 - `GET /api/v1/games/{game_id}` — current session state, including `fields`
   (#516): each `field_id` maps to its patches in order, each
   `{patch_idx, soil_profile_key, soil_name, crop_key, climate_key,
@@ -130,8 +139,7 @@ external automation. In-memory game sessions are keyed by `game_id`.
   `fields` lists every field in creation order, and the client lays out every
   field from it (#600): fields as row bands of the 6x6 map in this order, each
   field's patches as column bands, and day results, Plant and Harvest mapped by
-  (field, patch). Irrigate, Fertilize, Tillage and Lime still name `field_1`
-  until the client's active field (#601). `GET /status` carries the same
+  (field, patch). `GET /status` carries the same
   `fields`, and also the same `current_day`, `date` and `weather` (#701). An unknown `game_id` is a 404.
   Both also carry `forecast` (#714): the first field's outlook (creation
   order, the field `/forecast` projects without `field_id`), the same
@@ -173,6 +181,12 @@ external automation. In-memory game sessions are keyed by `game_id`.
     by the engine's mixing-cell rule. Until #693 the Soil panel's NO3 and NH4
     read ten times higher than this.
 - `GET /api/v1/games/{game_id}/report` — end-of-season harvest report
+- `POST /api/v1/games/{game_id}/save`: write the session to
+  `$AGROGAME_SAVE_DIR/<game_id>.agrosave.json` (default directory `saves`),
+  with a schema version and a checksum (ADR-001).
+- `POST /api/v1/games/{game_id}/load`: replace the session with that file;
+  404 when there is none, 400 when it is not JSON or its schema version or
+  checksum does not match.
 
 ## One day loop (#487)
 
@@ -283,7 +297,7 @@ missing.
 
 ```bash
 poetry install -E api
-poetry run make serve-api
+make serve-api
 ```
 
 The API binds to `localhost:8000` by default; the Godot client points at
