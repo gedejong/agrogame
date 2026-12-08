@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Soil aggregate: four rounded crumbs clustered, earthy brown -->
+  <!-- (UiTheme.SUBSTANCE_AGGREGATE #A6804D), outlined so each crumb reads -->
+  <g fill="#A6804D" stroke="#7B5F37" stroke-width="0.8">
+    <ellipse cx="10.5" cy="5.6" rx="3" ry="2.6" transform="rotate(-20 10.5 5.6)"/>
+    <ellipse cx="5.4" cy="6.4" rx="2.8" ry="2.5" transform="rotate(15 5.4 6.4)"/>
+    <ellipse cx="11" cy="10.8" rx="3" ry="2.7" transform="rotate(10 11 10.8)"/>
+    <ellipse cx="5.6" cy="11.2" rx="3.3" ry="2.8" transform="rotate(-10 5.6 11.2)"/>
+  </g>
+</svg>
