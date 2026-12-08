@@ -20,12 +20,12 @@ poetry run python scripts/plot_full_integration.py --profile loam_temperate --da
 The suite's images:
 
 - `microbes_timeseries.png`: total microbial C and N over time
-- `microbes_depth.png`: time-depth heatmaps of C and N
-- `microbes_split.png`: fungal vs. bacterial split by depth
+- `microbes_depth.png`: enzyme production cost summed per layer over the run, as a step profile by layer
+- `microbes_split.png`: two panels, total microbial C and total microbial N per day (no fungal:bacterial split)
 - `microbes_enzyme_depth.png`: enzyme production costs by depth
 - `microbes_activity_depth.png`: activity index by depth
-- `microbes_diagnostics.png`: WFPS, pH and substrate by depth
-- `microbes_activity_surface.png`: activity response (T x WFPS) at pH 6.8
+- `microbes_diagnostics.png`: a pie chart of the last day's microbial C, microbial N and enzyme cost
+- `microbes_activity_surface.png`: the activity index summed over layers, per day; the suite passes it no `--days`, so it always runs 120 days
 
 `--skip-depth` writes only the timeseries.
 
