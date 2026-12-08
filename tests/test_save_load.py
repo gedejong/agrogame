@@ -1,4 +1,4 @@
-"""Tests for game state save/load system (AGRO-36)."""
+"""Tests for game state save/load system (#36)."""
 
 from __future__ import annotations
 

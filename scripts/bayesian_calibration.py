@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Bayesian parameter calibration for AgroGame using MCMC (emcee).
 
-Calibrates 8 high-priority parameters (identified by AGRO-90 Morris screening)
-against DSSAT/APSIM reference trajectories (from AGRO-91) using an affine-invariant
+Calibrates 8 high-priority parameters (identified by #89 Morris screening)
+against DSSAT/APSIM reference trajectories (from #90) using an affine-invariant
 ensemble sampler.
 
 Usage:
@@ -33,7 +33,7 @@ import numpy as np
 
 
 # ---------------------------------------------------------------------------
-# Parameter definitions: 8 priority params from AGRO-90 sensitivity analysis
+# Parameter definitions: 8 priority params from #89 sensitivity analysis
 # Uniform priors bounded by literature ranges.
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)

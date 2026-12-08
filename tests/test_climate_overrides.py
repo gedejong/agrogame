@@ -1,4 +1,4 @@
-"""Tests for per-climate crop preset overrides (AGRO-102)."""
+"""Tests for per-climate crop preset overrides (#101)."""
 
 from __future__ import annotations
 

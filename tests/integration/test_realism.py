@@ -1870,16 +1870,16 @@ def test_no_negative_pools_and_soil_mass_balance_full_season() -> None:
     )
 
 
-# --- Grain yield and harvest index (AGRO-89) ---
+# --- Grain yield and harvest index (#88) ---
 
 
 def test_maize_kenya_grain_yield() -> None:
     """Kenya maize grain yield 400-1200 g/m² (4-12 t/ha).
 
-    With stem remobilization (AGRO-98), grain accumulates from both
+    With stem remobilization (#97), grain accumulates from both
     daily photosynthesis and pre-anthesis stem reserves.
     Sources: DSSAT CERES-Maize, GYGA Kenya highlands (6-8 t/ha potential).
-    Upper bound 12 t/ha allows for calibrated RUE (AGRO-92).
+    Upper bound 12 t/ha allows for calibrated RUE (#91).
     """
     # ADR-014 Phase 3: full cool-highland season (180 d), matching the AGB test.
     runs = _panel(_run_scenario, "maize", "kenya_highlands", date(2024, 3, 1), days=180)
@@ -2355,7 +2355,7 @@ def test_grain_pools_consistent_and_nonnegative() -> None:
     )
 
 
-# --- Phosphorus availability (AGRO-97) ---
+# --- Phosphorus availability (#96) ---
 
 
 def test_p_availability_through_280d_winter_wheat() -> None:

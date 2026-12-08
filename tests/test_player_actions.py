@@ -1,4 +1,4 @@
-"""Tests for player irrigation and fertilizer actions (AGRO-24)."""
+"""Tests for player irrigation and fertilizer actions (#24)."""
 
 from __future__ import annotations
 

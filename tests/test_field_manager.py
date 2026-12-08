@@ -1,4 +1,4 @@
-"""Tests for FieldManager with patch support (AGRO-108)."""
+"""Tests for FieldManager with patch support (#107)."""
 
 from __future__ import annotations
 
