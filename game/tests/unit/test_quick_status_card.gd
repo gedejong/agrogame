@@ -23,6 +23,14 @@ func _tile(stage: String, extra: Dictionary = {}) -> Dictionary:
 	return tile
 
 
+## The mark as drawn: a Label's text, or "⚠" for the red warning icon (#747).
+static func mark_text(mark: Control) -> String:
+	if mark is TextureRect:
+		var path := (mark as TextureRect).texture.resource_path
+		return "⚠" if path == QSC.WARNING_ICON else path
+	return (mark as Label).text.strip_edges()
+
+
 ## Each gauge's [value, mark] as rendered, plus the advice line.
 func _card(tile: Dictionary) -> Dictionary:
 	var card: QuickStatusCard = QSC.new()
@@ -34,7 +42,7 @@ func _card(tile: Dictionary) -> Dictionary:
 		var row: Node = val.get_parent()
 		var mark: String = ""
 		if row.get_child_count() > 3:
-			mark = (row.get_child(3) as Label).text.strip_edges()
+			mark = mark_text(row.get_child(3))
 		out[key] = [val.text, mark]
 		out[key + "_tip"] = (row as Control).tooltip_text
 	return out
