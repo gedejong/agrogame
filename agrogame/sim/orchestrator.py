@@ -1329,9 +1329,9 @@ class FullSimulationOrchestrator(RuntimeMemory):
         is at or below 1 kg/ha (before emergence) and 0 whenever the stock is
         at or above critical. It is 0 at MATURITY (#539).
 
-        The one exception is an orchestrator that has no crop preset and is
-        not fallow (``_current_crop is None``): one built with ``crop=None`` and
-        ``fallow=False``, or one between :meth:`harvest` and
+        The one exception is an orchestrator with no crop preset that is not
+        fallow (``_current_crop is None`` and ``fallow=False``), for example
+        after :meth:`harvest`, or after ``crop=None`` at construction or in
         :meth:`reset_crop`. It returns a fixed 0.1 kg N/ha/day.
         """
         if self._fallow:

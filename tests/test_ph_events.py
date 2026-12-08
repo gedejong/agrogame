@@ -114,7 +114,8 @@ def test_ph_events_flow_into_n_and_p_cycles() -> None:
 
     # Now run steps without explicitly passing pH; should use cached values
     _ = chem.ph_by_layer  # ensure property works
-    # target_ph is ignored, so both steps below run at the same pH 7.0
+    # Each cycle below is built after the last pH event, so both step at the
+    # cycle's seeded pH 7.0; target_ph changes no pH
     from copy import deepcopy
 
     # Snapshot

@@ -1272,8 +1272,8 @@ def _build_day_result(s: GameSession, rec: WeatherRecord) -> DayResultResponse:
 def _replace_turn_manager(s: GameSession, tm: GameTurnManager | None) -> None:
     """Retire the session's current turn manager, then install ``tm`` (#486).
 
-    The manager holds no bus subscription, so ``close()`` releases nothing;
-    every replacement still goes through this one retirement point.
+    The manager holds no bus subscription (#470), so ``close()`` releases
+    nothing; every replacement still goes through this one retirement point.
     """
     if s.turn_manager is not None and s.turn_manager is not tm:
         s.turn_manager.close()
@@ -1960,7 +1960,7 @@ def _yield_grade(ratio: float) -> str:
 def get_harvest_report(game_id: str) -> HarvestReportResponse:
     """Harvest report with yield, GYGA grade, and P&L.
 
-    Each request settles any still-standing grain before reading the ledger.
+    Each request settles any still-standing grain.
     """
     s = _get_session(game_id)
     if not s.turn_manager or not s.turn_manager.result:

@@ -25,7 +25,7 @@ def test_colder_run_nitrifies_less() -> None:
         orch_a.step_day(
             drivers=drivers, tmin_c=18, tmax_c=18, shortwave_mj_m2=10, target_ph=7.0
         )
-        # Colder, dimmer run (10 vs 18 C, 5 vs 10 MJ/m2; target_ph is ignored).
+        # Colder, dimmer run (10 vs 18 C, 5 vs 10 MJ/m2; target_ph has no effect).
         # Fungal share and fb_adjust_rate do not enter nitrification
         # (ADR-025, #745); temperature does.
         orch_b.microbes.params.fb_adjust_rate = 0.0
