@@ -1,6 +1,6 @@
 ### Microbial biomass and enzyme activity
 
-This module simulates microbial biomass dynamics with environmental controls and enzyme production, and exposes depth-resolved diagnostics for visualization and coupling with nutrient cycles.
+This module simulates microbial biomass dynamics with environmental controls and enzyme production, and exposes depth-resolved diagnostics for visualization.
 
 - Events: `MicrobialGrowthOccurred`, `MicrobialMortalityOccurred`, `EnzymeProduced`, `EnzymeGroupTotalsComputed`, `MicrobialActivityComputed`, `MicrobialFBUpdated`, `SubstrateReleased`, `RhizospherePrimingOccurred`.
 - Core: `MicrobialBiomassModule` integrates temperature, WFPS, and pH response modifiers via `EnvironmentalResponses` and computes growth/turnover per soil layer each day.
@@ -10,12 +10,14 @@ This module simulates microbial biomass dynamics with environmental controls and
 
 #### Visualizations
 
-The dashboard has charts for microbial biomass, enzyme group costs and average activity. The plot suite writes seven images to `--out-dir`:
+The dashboard has charts for microbial biomass, enzyme group costs and average activity. The plot suite writes seven images to `--out-dir`, and `plot_full_integration.py` one more to `--out`:
 
 ```bash
 poetry run python scripts/plot_microbes_suite.py --profile loam_temperate --days 120 --out-dir out
 poetry run python scripts/plot_full_integration.py --profile loam_temperate --days 120 --out out/full_integration.png
 ```
+
+The suite's images:
 
 - `microbes_timeseries.png`: total microbial C and N over time
 - `microbes_depth.png`: time-depth heatmaps of C and N
