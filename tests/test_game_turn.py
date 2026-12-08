@@ -1,7 +1,7 @@
 """Tests for in-season pause detection and the turn manager (#470, ADR-017).
 
 These replace the tests of the deleted ``GameTurnManager.run_season`` generator
-(AGRO-110, #351, #486) with equivalent tests of :class:`PauseDetector`: frost,
+(#109, #351, #486) with equivalent tests of :class:`PauseDetector`: frost,
 N deficiency, drought, phase transitions and serialisation.
 """
 

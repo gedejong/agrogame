@@ -1,4 +1,4 @@
-"""Tests for N cycle diagnostics, mass balance, and moisture (AGRO-105)."""
+"""Tests for N cycle diagnostics, mass balance, and moisture (#104)."""
 
 from __future__ import annotations
 
@@ -154,7 +154,7 @@ def test_n_mass_balance_120_day() -> None:
             0, volatilized_total[0] + e.amount_kg_ha
         ),
     )
-    # Track SOM-driven N mineralization as an external input (AGRO-79)
+    # Track SOM-driven N mineralization as an external input (#78)
     from agrogame.soil.som.events import SOMDecomposed
 
     orch.event_bus.subscribe(
