@@ -1,6 +1,6 @@
 """Sulfur cycle processes wired to water and root events (non-redox).
 
-Implements daily sulfur transformations in line with issue #212:
+Daily sulfur transformations (#212):
 - Track SO4 (available), adsorbed and organic S pools per layer
 - Organic S released with the SOM decomposition flux by the layer's C:S
   (#738, ADR-025 clause 3; :mod:`agrogame.soil.nutrients.som_release`)
@@ -8,10 +8,8 @@ Implements daily sulfur transformations in line with issue #212:
 - Plant uptake allocated by root distribution and pH availability
 - Sulfate leaching driven by ``WaterDrained``, retarded by reversible sorption
 - Fertilizer additions (gypsum, elemental S)
-- Mass-balance check within a small tolerance
 
-Explicitly EXCLUDES redox pathways (sulfate reduction, sulfide oxidation);
-those live in a separate sub-issue.
+Excludes redox pathways (sulfate reduction, sulfide oxidation).
 """
 
 from __future__ import annotations

@@ -1,4 +1,5 @@
-"""Phosphorus cycling module scaffolding."""
+"""Soil phosphorus cycle: SOM-flux release, fixation, pH-limited uptake and
+minimal leaching."""
 
 from __future__ import annotations
 
