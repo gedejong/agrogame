@@ -210,11 +210,13 @@ def _run_scenario(
     seed: int,
     fertilizer_kg_ha: float = 0.0,
     without_vernalization: bool = False,
+    without_hi_cap: bool = False,
 ) -> ScenarioResult:
     """Run a crop×climate simulation; the result includes every day's LAI (#623).
 
     ``without_vernalization`` runs the preset's twin with no vernalization
-    requirement (#576 S1).
+    requirement (#576 S1). ``without_hi_cap`` sets ``hi_max`` to 0, which
+    disables the harvest-index clamp and changes nothing else (#447).
     """
     _load_crop_presets_cached.cache_clear()
     _load_climate_presets_cached.cache_clear()
@@ -229,6 +231,8 @@ def _run_scenario(
             crop,
             phenology=replace(crop.phenology, vernalization_required_units=None),
         )
+    if without_hi_cap:
+        crop = replace(crop, canopy=replace(crop.canopy, hi_max=0.0))
     climate = climates.climates[climate_name]
     gen = SyntheticWeatherGenerator(climate, seed=seed)
     series = gen.generate(days, start)
@@ -594,6 +598,73 @@ def test_sorghum_sahel_best_adapted() -> None:
         _per_seed(sorghum, lambda r: r.biomass),
         gt=500,
         lt=1300,
+    )
+
+
+def _realised_hi(run: ScenarioResult) -> float:
+    return run.grain / run.biomass if run.biomass > 0 else 0.0
+
+
+def test_sorghum_sahel_harvest_index() -> None:
+    """Sahel sorghum matures with a cited HI, with and without the hi_max cap.
+
+    #447 option (a), Edwin 2026-12-09. The realised HI sits on the preset's
+    hi_max (0.45) at most seeds, so a partitioning change the clamp hides
+    shows only in the HI of the uncapped run, which is asserted too.
+    """
+    capped = _panel(_run_scenario, "sorghum", "sahel_arid", date(2024, 6, 1))
+    uncapped = _panel(
+        _run_scenario, "sorghum", "sahel_arid", date(2024, 6, 1), without_hi_cap=True
+    )
+    _each_seed(
+        "Sahel sorghum stage", _per_seed(capped, lambda r: r.stage), "MATURITY".__eq__
+    )
+    # Tier 1: the clamp returns surplus grain to stem, so it never changes AGB.
+    _each_seed(
+        "Sahel sorghum AGB (capped, uncapped) (g/m²)",
+        {s: (capped[s].biomass, uncapped[s].biomass) for s in REALISM_PANEL},
+        lambda pair: pair[0] == pair[1],
+    )
+    # Floor 0.30: sorghum HI is most often 0.30-0.40 (Wani, Albrizio & Vajja
+    # 2012, in Steduto et al., FAO Irrigation and Drainage Paper 66, p. 149).
+    _median_in("Sahel sorghum realised HI", _per_seed(capped, _realised_hi), gt=0.30)
+    # Ceiling 0.57: the highest final HI of hybrids under non-limiting water
+    # and N (Hammer & Broad 2003, Agron. J. 95:199-206, Table 4).
+    _median_in(
+        "Sahel sorghum HI without the hi_max cap",
+        _per_seed(uncapped, _realised_hi),
+        gt=0.30,
+        le=0.57,
+    )
+
+
+@pytest.mark.xfail(
+    condition=REALISM_PANEL == DEFAULT_REALISM_PANEL,
+    strict=True,
+    raises=AssertionError,
+    reason=(
+        "Issue 443 (https://github.com/gedejong/agrogame/issues/443), widened "
+        "by Edwin 2026-12-09 (#447 option (a)): without the hi_max cap the "
+        "Sahel sorghum HI median is 0.5057 on fe2ff193, above the preset's "
+        "0.45 (per seed 42: 0.5234, 43: 0.5323, 44: 0.5149, 45: 0.5071, 46: "
+        "0.5043, 47: 0.5100, 48: 0.4867, 49: 0.4839, 50: 0.4979, 51: 0.4443); "
+        "the PR for issue 443 removes this marker"
+    ),
+)
+def test_sorghum_sahel_hi_below_ceiling() -> None:
+    """Sahel sorghum HI stays below hi_max without the cap (#447, issue 443).
+
+    hi_max is a ceiling on the emergent HI, and grain number, not the cap,
+    should set yield (``docs/canopy.md``), so the crop's own HI should sit
+    below it. The 0.45 is the preset's hi_max, not a literature number.
+    """
+    uncapped = _panel(
+        _run_scenario, "sorghum", "sahel_arid", date(2024, 6, 1), without_hi_cap=True
+    )
+    _median_in(
+        "Sahel sorghum HI without the hi_max cap",
+        _per_seed(uncapped, _realised_hi),
+        lt=0.45,
     )
 
 
