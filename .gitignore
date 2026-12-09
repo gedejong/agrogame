@@ -44,6 +44,11 @@ test-results/
 !.claude/commands/**
 !.claude/skills/
 !.claude/skills/**
+!.claude/agents/
+!.claude/agents/**
+!.claude/tools/
+!.claude/tools/**
+!.claude/dev-loop.md
 
 # graphify build artifacts (graph + caches; rebuilt on demand)
 graphify-out/
@@ -83,3 +88,6 @@ game/override.cfg
 !game/assets/materials/**/*.import
 !game/assets/models/**/*.import
 jira_export.csv
+
+# Local Codex configuration (may hold credentials); never commit
+.codex/

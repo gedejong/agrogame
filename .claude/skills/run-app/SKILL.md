@@ -82,9 +82,10 @@ GODOT_PID=$!
 
 A 1280x720 window opens. `project.godot` sets
 `agrogame/debug/skip_menu=true`, so the main menu immediately calls
-`POST /games` and switches to the farm view; `debug/auto_cutaway=true` then
-runs a demo that applies three actions, steps 21 days, and opens the soil
-cutaway. Ready looks like this in the log:
+`POST /games` and switches to the farm view; `debug/auto_soil_view=true` then
+runs a demo that plants maize, spring wheat and sorghum, steps 21 days,
+selects a tile and opens the Soil Analysis panel. Ready looks like this in
+the log:
 
 ```
 [GAME] created new game: e539b3ba
@@ -93,12 +94,6 @@ cutaway. Ready looks like this in the log:
 
 `Could not start a game. Check that the farm simulation is running.` in the
 status label means the API is not up on port 8000.
-
-Godot prints `ERROR: Condition "det == 0" is true.` with
-`at: invert (core/math/basis.cpp:47)` about 14 times per launch. The source
-is `scripts/soil_view.gd`, where the cutaway open animation starts from
-`scale = Vector3(1, 0, 1)`; the singular basis is harmless and the messages
-can be ignored.
 
 ## Screenshot without screen-recording permission
 
@@ -113,7 +108,7 @@ ls /tmp/agrogame-frames | tail -1   # shot00000119.png is the final frame
 ```
 
 120 frames take about 18 s of wall time and cover the whole startup demo;
-the last frame shows the farm view at Day 21 with the cutaway open. Look at
+the last frame shows the farm view at Day 21 with the Soil Analysis panel open. Look at
 the frame: a flat empty field with `Creating game...` in the corner means
 the client could not reach the backend.
 
@@ -131,6 +126,6 @@ the shell that runs it.
 
 - `make test-game` runs the GUT suite headlessly; `make lint-game` runs
   gdlint and gdformat.
-- `poetry run pytest tests/test_api.py -x` exercises the API in-process.
+- `poetry run pytest tests/test_api.py -x --no-cov` exercises the API in-process (`--no-cov` because addopts enforce a 92% coverage gate on any run).
 - In zsh, `GID` is a read-only integer parameter; when scripting the API by
   hand, use another variable name for the game id.
