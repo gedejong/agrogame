@@ -1,8 +1,8 @@
 """SOM runtime — three-pool decomposition wired to the event bus.
 
-Replaces SimpleSOMRuntime with a RothC-inspired three-pool SOM module
-that emits SubstrateReleased and RhizospherePrimingOccurred events for
-the microbial module, and drives N mineralization from SOM quality.
+A RothC-inspired three-pool SOM module that emits SubstrateReleased and
+RhizospherePrimingOccurred events for the microbial module, and
+SOMDecomposed, from which the N, P and S cycles release mineral N, P and S.
 """
 
 from __future__ import annotations
@@ -31,7 +31,8 @@ class SOMRuntime(RuntimeMemory):
 
     Subscribes to DayTick (nutrients phase) and root distribution events.
     Runs daily decomposition per layer, emits substrate availability for
-    the microbial module, and updates soil mineral N via the N cycle.
+    the microbial module, and emits SOMDecomposed, from which the N, P and S
+    cycles release mineral N, P and S.
     """
 
     event_bus: EventBus
@@ -54,7 +55,7 @@ class SOMRuntime(RuntimeMemory):
             self.som.initialize_from_profile(self.profile)
         self._root_fracs: list[float] | None = None
         self._root_fracs_smoothed: list[float] | None = None
-        # Wet-dry cycle detection (AGRO-104)
+        # Wet-dry cycle detection (#103)
         self._prev_wfps: list[float] = [0.5] * n_layers
         self._was_dry: list[bool] = [False] * n_layers
         self.event_bus.subscribe(RootDistributionUpdated, self._on_root_distribution)

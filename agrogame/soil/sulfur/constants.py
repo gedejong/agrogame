@@ -16,9 +16,7 @@ DEFAULT_SOIL_PH: float = 6.8
 # ~70-100:1. At C:S ≈ 72.5:1 the S fraction of OM is 0.58 / 72.5 ≈ 0.008
 # (0.007-0.008 spans C:S ~72-83:1). This yields ~200-260 mg S/kg for a 3%
 # OM topsoil (pool(mg/kg) = 1e4 x OM% x fraction) and ~400 mg/kg at 5% OM —
-# squarely in the literature 200-400 mg total-S/kg band. The previous
-# default (0.0003) was ~25x too small (~9 mg/kg), which had been masked by
-# a compensating ~25x too-fast (lab-incubation) mineralization rate (#386).
+# squarely in the literature 200-400 mg total-S/kg band (#386).
 # Ref: Eriksen (2009) Adv. Agron. 102 (organic-S pools, C:N:S coupling);
 # Scherer (2001) Eur. J. Agron. 14:81-111 (soil-S status, S response);
 # Tabatabai & Bremner (1972) SSSAJ (C:N:S stoichiometry).

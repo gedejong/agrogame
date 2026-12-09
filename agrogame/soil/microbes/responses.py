@@ -13,7 +13,7 @@ class EnvironmentalResponses:
     - Moisture (WFPS): optimum ~0.6, declines toward saturation and dryness
     - pH: 1.0 at pH >= 6.8, 2/3 at 4.5, 0 at 4.0 (Rousk et al. 2009, #553)
 
-    Temperature and moisture shapes are placeholders until AGRO-70.
+    Temperature and moisture shapes are placeholders until #69.
     """
 
     # Temperature triangular response (normalized 0..1)

@@ -1,14 +1,8 @@
 """Immutable phosphorus process-rate parameters.
 
-Base rate constants for the soil-phosphorus transformations, previously inline
-scalars in :mod:`agrogame.soil.phosphorus.cycle` (and the module-level floats
-in ``constants.py``). Collecting them in a frozen dataclass makes them
-calibratable and lets fixation carry an explicit, literature-anchored soil
-dependence.
-
-Defaults reproduce the historical behaviour exactly, so a ``PhosphorusCycle``
-built with ``PhosphorusRateParams()`` matches the pre-parameterization
-implementation.
+Base rate constants for the soil-phosphorus transformations, in a frozen
+dataclass so they are calibratable and fixation can carry an explicit,
+literature-anchored soil dependence.
 """
 
 from __future__ import annotations
@@ -34,8 +28,8 @@ class PhosphorusRateParams:
     Attributes:
         fixation_weekly_min: Weekly fixation fraction of available P at/above
             neutral pH (equilibrium regime; Barrow 1983, Sanyal & De Datta
-            1991). Reduced from the older 1-5%/week to reflect that native P is
-            largely in adsorption equilibrium (see AGRO-97).
+            1991). Low because native P is largely in adsorption equilibrium
+            (#96).
         fixation_weekly_max: Weekly fixation fraction under strongly acidic
             conditions, before texture modulation.
         fixation_clay_reference_pct: Clay % at which the fixation clay
