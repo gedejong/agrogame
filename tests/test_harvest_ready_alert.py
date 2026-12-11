@@ -14,7 +14,8 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -101,6 +102,63 @@ def test_deferred_by_spacing_then_fired_not_dropped() -> None:
     days = [[_obs(water=0.1), _obs()]] * 2 + [[_obs(MATURE), _obs(water=0.9)]] * 6
     fired = _run(PauseDetector(), days)
     assert [(e.day, e.reason) for e in fired] == [(2, DROUGHT), (6, HARVEST)]
+
+
+@pytest.mark.parametrize(
+    ("second_patch", "expected"),
+    [
+        # Patch 1 matures on day 3: held back to day 5, the first day more
+        # than 3 days after patch 0's alert on day 1.
+        ([_obs()] + [_obs(MATURE)] * 9, [(1, HARVEST, (0,)), (5, HARVEST, (1,))]),
+        # Patch 1's drought is ready on day 3 (2-day onset): deferred to day 5.
+        ([_obs()] + [_obs(water=0.1)] * 9, [(1, HARVEST, (0,)), (5, DROUGHT, ())]),
+    ],
+    ids=["second-harvest", "drought"],
+)
+def test_harvest_ready_counts_toward_interrupt_spacing(
+    second_patch: list[PatchDayObservation],
+    expected: list[tuple[int, PauseReason, tuple[int, ...]]],
+) -> None:
+    """ADR-018 decision 4: harvest ready obeys ADR-017's interrupt spacing, so
+    it also holds back the next interrupt on the same field for 3 days."""
+    days = [[_obs(MATURE), later] for later in second_patch]
+    fired = _run(PauseDetector(), days)
+    assert [(e.day, e.reason, e.patch_indices) for e in fired] == expected
+
+
+def _stand_in_patch(stage: PhenologyStage, ks: float) -> SimpleNamespace:
+    """The attributes ``observe_patch`` reads from a ``Patch``, and no more."""
+    ks_event = SimpleNamespace(event_type="WaterStressComputed", data={"stress": ks})
+    return SimpleNamespace(
+        recorder=SimpleNamespace(events=[ks_event]),
+        config=SimpleNamespace(crop_key="sorghum"),
+        orch=SimpleNamespace(
+            phenology=SimpleNamespace(state=SimpleNamespace(stage=stage)),
+            canopy=SimpleNamespace(params=SimpleNamespace(frost_threshold_c=0.0)),
+        ),
+    )
+
+
+def test_observe_fields_evaluates_stress_before_harvest() -> None:
+    """AC4: on the day a drought becomes ready on one patch and another patch
+    matures, the drought fires and harvest ready is deferred. In the reverse
+    order the drought would be deferred, and drought events would differ from
+    a detector without harvest ready (ADR-017: the earlier reason fires, the
+    later one is deferred)."""
+    dry = _stand_in_patch(GRAIN_FILL, ks=0.1)
+    days = [
+        [dry, _stand_in_patch(GRAIN_FILL, ks=1.0)],
+        [dry, _stand_in_patch(MATURE, ks=1.0)],
+    ] + [[_stand_in_patch(GRAIN_FILL, ks=1.0), _stand_in_patch(MATURE, ks=1.0)]] * 5
+    det = PauseDetector()
+    fired: list[PauseEvent] = []
+    for day, patches in enumerate(days, start=1):
+        field = SimpleNamespace(patches=patches)
+        fired += det.observe_fields(day, cast(Any, {"f1": field}), None)
+    assert [(e.day, e.reason, e.patch_indices) for e in fired] == [
+        (2, DROUGHT, ()),
+        (6, HARVEST, (1,)),
+    ]
 
 
 def test_a_later_patch_is_announced_on_its_own_day() -> None:
