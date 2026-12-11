@@ -38,6 +38,7 @@ class PauseReason(Enum):
     FROST_WARNING = "frost_warning"
     DROUGHT = "drought"
     NUTRIENT_DEFICIENCY = "nutrient_deficiency"
+    HARVEST_READY = "harvest_ready"
 
 
 # Stage gates (#470). Drought: a crop is standing between emergence and
@@ -56,6 +57,8 @@ N_RESPONSE_STAGES: frozenset[PhenologyStage] = frozenset(
     {PhenologyStage.EMERGED, PhenologyStage.VEGETATIVE, PhenologyStage.FLOWERING}
 )
 FROST_STAGES: frozenset[PhenologyStage] = FROST_VULNERABLE_STAGES
+# Harvest ready (ADR-018 decision 4): the crop has reached MATURITY.
+HARVEST_STAGES: frozenset[PhenologyStage] = frozenset({PhenologyStage.MATURITY})
 
 # Evaluation order on a day. When two interrupting reasons are ready on the same
 # day, the earlier one fires and the later one is deferred by the spacing rule.
@@ -71,6 +74,10 @@ _INTERRUPTS: dict[PauseReason, bool] = {
     PauseReason.DROUGHT: True,
     PauseReason.NUTRIENT_DEFICIENCY: True,
     PauseReason.FROST_WARNING: False,
+    # Harvest ready is an interrupt under the same spacing (ADR-018 decision 4).
+    # It is per patch and has no latch, so ``observe_harvest`` evaluates it
+    # after the reasons above: it never defers a drought or N alert on its day.
+    PauseReason.HARVEST_READY: True,
 }
 
 
@@ -81,6 +88,8 @@ class PauseEvent:
     A plain record rather than a bus event: it is never emitted, and it must
     round-trip through a save unchanged. ``day`` is the 1-based day number of
     the step that raised it, matching ``DailySnapshot.day_number``.
+    ``patch_indices`` lists the field's patches a per-patch alert (harvest
+    ready) applies to; it is empty for the field-level reasons.
     """
 
     day: int
@@ -88,6 +97,7 @@ class PauseEvent:
     message: str
     field_id: str = ""
     interrupt: bool = True
+    patch_indices: tuple[int, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for the save file (optional key within schema v1)."""
@@ -97,6 +107,7 @@ class PauseEvent:
             "message": self.message,
             "field_id": self.field_id,
             "interrupt": self.interrupt,
+            "patch_indices": list(self.patch_indices),
         }
 
     @classmethod
@@ -108,6 +119,7 @@ class PauseEvent:
             message=str(data.get("message", "")),
             field_id=str(data.get("field_id", "")),
             interrupt=bool(data.get("interrupt", True)),
+            patch_indices=tuple(int(i) for i in data.get("patch_indices", ())),
         )
 
 
@@ -327,17 +339,26 @@ class PauseDetector:
 
     A field-level condition holds when any of the field's patches meets it,
     because irrigation and fertiliser act field-wide (``execute_action``).
+
+    Harvest ready is per patch, once per crop cycle (ADR-018 decision 4). A
+    patch is announced at most once while its crop stands at MATURITY; the
+    record is dropped as soon as the patch is seen bare or at another stage,
+    which is what a Harvest or a Plant leaves, so the next crop on that patch
+    is announced again. A patch held back by interrupt spacing stays pending
+    and is announced on the first day spacing allows.
     """
 
     def __init__(self, config: PauseConfig | None = None) -> None:
         self.config = config or PauseConfig()
         self._latches: dict[tuple[str, PauseReason], PauseLatchState] = {}
         self._last_interrupt_day: dict[str, int] = {}
+        self._harvest_announced: set[tuple[str, int]] = set()
 
     def reset(self) -> None:
         """Start a new season: every reason armed, no spacing history."""
         self._latches.clear()
         self._last_interrupt_day.clear()
+        self._harvest_announced.clear()
 
     def latch(self, field_id: str, reason: PauseReason) -> PauseLatchState:
         """The latch for ``(field_id, reason)``, created armed on first use."""
@@ -359,6 +380,9 @@ class PauseDetector:
             fired.extend(
                 self.observe_field(field_id, day, observations, tomorrow_tmin_c)
             )
+            harvest = self.observe_harvest(field_id, day, observations)
+            if harvest is not None:
+                fired.append(harvest)
         return fired
 
     def observe_field(
@@ -397,6 +421,35 @@ class PauseDetector:
             )
         return fired
 
+    def observe_harvest(
+        self, field_id: str, day: int, patches: Sequence[PatchDayObservation]
+    ) -> PauseEvent | None:
+        """One harvest-ready alert for the field's newly mature patches, if any.
+
+        Call after :meth:`observe_field` for the same field and day, as
+        :meth:`observe_fields` does, so a stress alert fired today defers it.
+        """
+        pending: list[int] = []
+        for idx, obs in enumerate(patches):
+            key = (field_id, idx)
+            if not _standing(obs, HARVEST_STAGES):
+                self._harvest_announced.discard(key)
+            elif key not in self._harvest_announced:
+                pending.append(idx)
+        if not pending or not self._spacing_allows(field_id, day):
+            return None
+        self._harvest_announced.update((field_id, idx) for idx in pending)
+        self._last_interrupt_day[field_id] = day
+        noun = "patch" if len(pending) == 1 else "patches"
+        return PauseEvent(
+            day=day,
+            reason=PauseReason.HARVEST_READY,
+            message=f"Harvest ready: crop mature on {len(pending)} {noun}",
+            field_id=field_id,
+            interrupt=_INTERRUPTS[PauseReason.HARVEST_READY],
+            patch_indices=tuple(pending),
+        )
+
     def _spacing_allows(self, field_id: str, day: int) -> bool:
         last = self._last_interrupt_day.get(field_id)
         return last is None or day - last > self.config.interrupt_spacing_days
@@ -432,14 +485,25 @@ class PauseDetector:
         }
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialise latch and spacing state (optional key within schema v1)."""
-        return {
+        """Serialise latch and spacing state (optional key within schema v1).
+
+        ``harvest_announced`` (#590) is written only when a patch has been
+        announced, so a detector that never announced a harvest serialises as
+        it did before.
+        """
+        data: dict[str, Any] = {
             "latches": [
                 {"field_id": fid, "reason": reason.value, **latch.to_dict()}
                 for (fid, reason), latch in self._latches.items()
             ],
             "last_interrupt_day": dict(self._last_interrupt_day),
         }
+        if self._harvest_announced:
+            data["harvest_announced"] = [
+                {"field_id": fid, "patch_idx": idx}
+                for fid, idx in sorted(self._harvest_announced)
+            ]
+        return data
 
     @classmethod
     def from_dict(
@@ -452,6 +516,11 @@ class PauseDetector:
             detector._latches[key] = PauseLatchState.from_dict(entry)
         for fid, day in dict(data.get("last_interrupt_day", {})).items():
             detector._last_interrupt_day[str(fid)] = int(day)
+        # Optional within schema v1: an older save has no harvest record.
+        for entry in data.get("harvest_announced", []):
+            detector._harvest_announced.add(
+                (str(entry["field_id"]), int(entry["patch_idx"]))
+            )
         return detector
 
 

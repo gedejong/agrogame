@@ -369,6 +369,7 @@ def _pause_event_responses(events: list[PauseEvent]) -> list[PauseEventResponse]
             message=pe.message,
             field_id=pe.field_id,
             interrupt=pe.interrupt,
+            patch_indices=list(pe.patch_indices),
         )
         for pe in events
     ]
