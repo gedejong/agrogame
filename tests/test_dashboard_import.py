@@ -56,7 +56,7 @@ _EXPECTED_HISTORY_KEYS = (
     "p_stress",
     "n_total_kgha",
     "plant_n_nni",
-    "plant_n_stock_kgha",
+    "plant_n_stock_kg_ha",
     "micro_c_total",
     "micro_n_total",
     "micro_fb_avg",
@@ -120,7 +120,7 @@ def test_dashboard_facade_one_day_end_to_end() -> None:
     run.append_root_and_stage()
     run.append_layers(day_index=0)
     run.append_weather(rain=rec.precip_mm or 0.0, rec=rec, tmean=tmean)
-    run.append_n_total()
+    run.append_n_history()
     run.append_microbes()
     run.append_enzyme_groups()
 
