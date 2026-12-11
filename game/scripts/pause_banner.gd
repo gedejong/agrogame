@@ -32,6 +32,8 @@ var _header: String = ""
 var _rows: Array[Dictionary] = []
 var _on_action: Callable
 var _buttons: Array[Button] = []
+var _bar: Dictionary = {}  # reason -> the action bar's button for it
+var _mirrors: Array[Array] = []  # [banner button, bar button] pairs
 
 
 ## How far a Run or Next 7 days went: "Stopped after 5 of 200 days" when an
@@ -153,9 +155,11 @@ static func standing_tile(field_id: String, patch_indices: Array, tile_data: Arr
 
 ## Replace any banner on `layer` with one for `reply`; null, and none left, when
 ## the reply carries no pause events. `on_action` gets (reason, field_id,
-## patch_indices) when a row's button is pressed.
+## patch_indices) when a row's button is pressed. `bar` maps a reason to the
+## action bar's button for the same action: the row's button then follows that
+## button's disabled state and tooltip, so it is gated exactly as the bar is.
 static func show_in(
-	layer: Node, reply: Dictionary, tile_data: Array, on_action: Callable
+	layer: Node, reply: Dictionary, tile_data: Array, on_action: Callable, bar: Dictionary = {}
 ) -> PauseBanner:
 	var old: Node = layer.get_node_or_null(NODE_NAME)
 	if old != null:
@@ -169,6 +173,7 @@ static func show_in(
 	banner._header = header_for(reply)
 	banner._rows = rows
 	banner._on_action = on_action
+	banner._bar = bar
 	banner.anchor_left = 0.5  # top-centre, as the field strip
 	banner.anchor_right = 0.5
 	banner.offset_left = -WIDTH * 0.5
@@ -189,12 +194,26 @@ static func top_in(layer: Node) -> float:
 
 
 ## Disable the banner's actions while the bar is held by a request in flight,
-## as the bar's own buttons are (#534), so no action overlaps a /step.
+## as the bar's own buttons are (#534), so no action overlaps a /step. A button
+## that follows a bar button takes that button's state instead.
 static func hold(layer: Node, held: bool) -> void:
 	var banner := layer.get_node_or_null(NODE_NAME) as PauseBanner
 	if banner != null:
 		for button: Button in banner._buttons:
 			button.disabled = held
+		banner._sync()
+
+
+## Copy each followed bar button's state: its previews gate it on credits
+## (ActionPreviews) and the bar's hold on requests in flight.
+func _sync() -> void:
+	for pair: Array in _mirrors:
+		(pair[0] as Button).disabled = (pair[1] as Button).disabled
+		(pair[0] as Button).tooltip_text = (pair[1] as Button).tooltip_text
+
+
+func _process(_delta: float) -> void:
+	_sync()
 
 
 func _ready() -> void:
@@ -213,6 +232,7 @@ func _ready() -> void:
 			line.add_child(_action_button(row))
 		vbox.add_child(line)
 	vbox.get_child(0).add_child(_close_button())
+	_sync()
 
 
 static func _line(first: Control) -> HBoxContainer:
@@ -248,6 +268,8 @@ func _action_button(row: Dictionary) -> Button:
 	UiTheme.style_button(button)
 	button.pressed.connect(_act.bind(row))
 	_buttons.append(button)
+	if _bar.has(row["reason"]):
+		_mirrors.append([button, _bar[row["reason"]]])
 	return button
 
 

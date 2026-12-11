@@ -269,6 +269,27 @@ func test_hold_disables_the_actions_but_not_the_close_button() -> void:
 	assert_false(_button(banner, "×").disabled)
 	PauseBanner.hold(layer, false)
 	assert_false(_button(banner, "Irrigate").disabled)
+	await _assert_follows_the_bar()
+
+
+## A row with a bar button follows it, from the start and on every frame.
+func _assert_follows_the_bar() -> void:
+	var layer: Control = add_child_autofree(Control.new())
+	var bar_irrigate: Button = add_child_autofree(Button.new())
+	bar_irrigate.disabled = true
+	bar_irrigate.tooltip_text = "Not enough credits."
+	var reply := _reply([_event("drought", 5), _event("harvest_ready", 5, "field_1", [0])])
+	var no_op := func(_r: String, _f: String, _p: Array) -> void: pass
+	var banner := PauseBanner.show_in(layer, reply, [], no_op, {"drought": bar_irrigate})
+	var irrigate := _button(banner, "Irrigate")
+	assert_true(irrigate.disabled, "as the bar's, from the start")
+	assert_eq(irrigate.tooltip_text, "Not enough credits.")
+	PauseBanner.hold(layer, false)
+	assert_true(irrigate.disabled, "a release does not override the bar's gate")
+	assert_false(_button(banner, "Harvest").disabled, "Harvest follows the hold only")
+	bar_irrigate.disabled = false
+	await wait_process_frames(1)
+	assert_false(irrigate.disabled, "follows the bar each frame")
 
 
 func test_the_top_sits_under_the_field_strip() -> void:

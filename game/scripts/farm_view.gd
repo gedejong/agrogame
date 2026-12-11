@@ -541,7 +541,8 @@ func _on_step_complete(success: bool, data: Dictionary) -> void:
 	_last_step_data = data
 	_apply_day_result(data)
 	# After the reply's patches, so the banner names the crops they carry (#494).
-	PauseBanner.show_in($UILayer, data, _tile_data, _on_pause_action)
+	var bar := {"drought": irrigate_btn, "nutrient_deficiency": fertilize_btn}
+	PauseBanner.show_in($UILayer, data, _tile_data, _on_pause_action, bar)
 	_active.request_forecast(_game_id)
 	_refresh_action_costs()
 	if _soil_panel.is_open() and _selected_tile.x >= 0:
@@ -923,6 +924,10 @@ func _on_pause_action(reason: String, field_id: String, patch_indices: Array) ->
 		if i >= 0:
 			_select_tile(_tile_data[i]["col"], _tile_data[i]["row"])
 			_on_harvest_pressed()
+		return
+	var bar_btn: Button = irrigate_btn if reason == "drought" else fertilize_btn
+	if bar_btn.disabled:  # the bar's own gate (ActionPreviews): its reason, no request
+		status_label.text = bar_btn.tooltip_text
 		return
 	_on_field_card(field_id)
 	if reason == "drought":

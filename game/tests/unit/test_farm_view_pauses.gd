@@ -286,3 +286,27 @@ func test_the_banner_clears_the_hud() -> void:
 		}
 		for name: String in others:
 			assert_false(rect.intersects(others[name]), "%s: clear of the %s" % [label, name])
+
+
+## Below Irrigate's cost the banner's Irrigate is gated as the bar's is: the same
+## disabled state and tooltip, and a press sends nothing and shows the bar's text.
+func test_irrigate_is_gated_on_credits_as_the_bar_is() -> void:
+	var view := _view(SAHEL)
+	var short := "Irrigate costs 40 credits — you only have 30 (short 10). Not enough credits."
+	for balance: int in [30, 9000, 30]:
+		view._on_ff7()
+		var reply := _reply(5, [_event("drought", 5)], 5, 2)
+		reply["balance_credits"] = balance
+		_api(view).reply_ok("step", reply)
+		var quote := {"cost_credits": 40, "balance_credits": balance, "affordable": balance >= 40}
+		_api(view).reply_ok("preview", quote)  # the bar's Irrigate preview
+		await wait_process_frames(1)
+		var irrigate: Button = _banner(view).find_children("*", "Button", true, false)[1]
+		assert_eq(irrigate.text, "Irrigate")
+		assert_eq(irrigate.disabled, balance < 40, "balance %d" % balance)
+		assert_eq(irrigate.disabled, view.irrigate_btn.disabled)
+		assert_eq(irrigate.tooltip_text, view.irrigate_btn.tooltip_text)
+	assert_eq(view.irrigate_btn.tooltip_text, short)
+	view._on_pause_action("drought", "field_1", [])
+	assert_eq(_sent(view, "action").size(), 0, "no request, so never 'Action failed'")
+	assert_eq(view.status_label.text, short)

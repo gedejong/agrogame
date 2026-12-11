@@ -1,8 +1,10 @@
 extends Node
 ## Capture scene for /visual-check (#494 C10): the real farm view on the Sahel
 ## sorghum layout, fed one Run reply measured on PR 781's backend (seed 42), no
-## backend needed. `which` picks the reply, "drought" (default) or "harvest";
-## the command line picks it after "--":
+## backend needed. `which` picks the reply, "drought" (default), "harvest", or
+## "broke": the drought reply at a balance below Irrigate's cost, with the bar
+## priced, so Irrigate is gated on the bar and in the banner. The command line
+## picks it after "--":
 ## godot --path game res://scenes/pause_banner_capture.tscn --write-movie out.png
 ##   --fixed-fps 20 --quit-after 30 -- harvest
 
@@ -80,6 +82,12 @@ const REPLIES: Dictionary = {
 	},
 }
 
+## "broke": a balance below Irrigate's cost, a test case, not a measured one.
+## The quotes are the prices the live bar showed (Irrigate 40 = 2 cr/mm x 20 mm,
+## data/economy/prices.yaml).
+const BROKE_BALANCE: int = 30
+const QUOTES: Dictionary = {"irrigate": 40, "fertilize": 86, "tillage": 50, "lime": 125}
+
 var which: String = "drought"
 var view: Node3D = null
 
@@ -93,8 +101,9 @@ class QuietApi:
 
 
 func _ready() -> void:
-	if OS.get_cmdline_user_args().has("harvest"):
-		which = "harvest"
+	for arg: String in ["harvest", "broke"]:
+		if OS.get_cmdline_user_args().has(arg):
+			which = arg
 	ProjectSettings.set_setting("agrogame/debug/auto_soil_view", false)
 	view = FarmViewScene.instantiate()
 	view._api_client = QuietApi.new()
@@ -103,4 +112,21 @@ func _ready() -> void:
 	for option in range(ScenarioCatalog.option_count()):
 		if ScenarioCatalog.label_for(option) == SAHEL:
 			view._apply_layout(ScenarioCatalog.fields_for(option))
-	view._on_run_complete.call_deferred(true, REPLIES[which])
+	_feed.call_deferred()
+
+
+func _feed() -> void:
+	var reply: Dictionary = REPLIES["harvest" if which == "harvest" else "drought"].duplicate(true)
+	if which == "broke":
+		reply["balance_credits"] = BROKE_BALANCE
+	view._on_run_complete(true, reply)
+	if which == "broke":
+		var quotes := {}
+		for action: String in QUOTES:
+			var cost: int = QUOTES[action]
+			quotes[action] = {
+				"cost_credits": cost,
+				"balance_credits": BROKE_BALANCE,
+				"affordable": cost <= BROKE_BALANCE,
+			}
+		view._previews.apply_quotes(quotes)

@@ -40,3 +40,20 @@ func test_the_harvest_ready_stop() -> void:
 			"Harvest",
 		]
 	)
+
+
+## The drought stop at 30 credits, below Irrigate's 40: Irrigate is gated in the
+## banner as on the bar.
+func test_the_drought_stop_without_the_credits_to_irrigate() -> void:
+	var shown: Array = await _shown("broke")
+	assert_eq(shown[1], "Day 5 · A crop on Field 1 is short of water")
+	var cap: Node = get_child(get_child_count() - 1)
+	var banner: Node = cap.view.get_node("UILayer/PauseBanner")
+	var irrigate: Button = banner.find_children("*", "Button", true, false)[1]
+	assert_eq(irrigate.text, "Irrigate")
+	assert_true(irrigate.disabled)
+	assert_true(cap.view.irrigate_btn.disabled)
+	assert_eq(
+		irrigate.tooltip_text,
+		"Irrigate costs 40 credits — you only have 30 (short 10). Not enough credits."
+	)
