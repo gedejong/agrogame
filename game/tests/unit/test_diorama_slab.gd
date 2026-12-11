@@ -280,9 +280,7 @@ func test_every_step_result_refreshes_the_slab() -> void:
 	view._on_step_complete(true, {"day_number": 1, "weather": {}, "patches": _patches(fields)})
 	var first: Texture2D = mat.get_shader_parameter("profile_tex")
 	assert_true(slab._segments.all(func(s: Dictionary) -> bool: return s["mesh"].visible))
-	view._on_season_complete(
-		true, {"day_number": 9, "weather": {}, "patches": _patches(fields, 0.1)}
-	)
+	view._on_run_complete(true, {"day_number": 9, "weather": {}, "patches": _patches(fields, 0.1)})
 	var dried: Texture2D = mat.get_shader_parameter("profile_tex")
 	assert_ne(dried, first, "Run Season's final result redraws the faces")
 	assert_gt(dried.get_image().get_pixel(0, 10).r, first.get_image().get_pixel(0, 10).r, "drier")

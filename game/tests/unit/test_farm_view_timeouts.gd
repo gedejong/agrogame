@@ -104,7 +104,7 @@ func test_a_hung_step_or_action_times_out_and_lifts_the_bar() -> void:
 	# and the next press goes through as usual.
 	var presses: Array = [
 		["_on_next_day", "step", "Could not advance the farm. Try again."],
-		["_on_ff_all", "step", "Could not run the season. Try again."],
+		["_on_ff_all", "step", "Could not advance the farm. Try again."],
 		["_on_irrigate", "action", "Action failed"],
 		["_on_crop_selected", "action", "Plant failed"],
 		["_on_harvest_pressed", "action", "Harvest failed"],

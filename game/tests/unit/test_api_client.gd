@@ -124,7 +124,8 @@ class StepStubClient:
 
 
 func test_run_season_sends_only_one_step_for_the_window() -> void:
-	# #537: each Run is exactly POST /step?days=200; no /start-season, no stop_on_pause.
+	# #537: each Run is exactly one POST /step?days=200; no /start-season. Since
+	# ADR-018 decision 3 (#494) it stops on an alert: &stop_on_pause=true.
 	var api: StepStubClient = StepStubClient.new()
 	add_child_autofree(api)
 	var got: Array = []
@@ -133,14 +134,23 @@ func test_run_season_sends_only_one_step_for_the_window() -> void:
 	api.respond(HTTPRequest.RESULT_SUCCESS, 200, JSON.stringify({"season_complete": true}))
 	api.run_season("g1", record)  # a second Run, once the window has ended
 	api.respond(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
-	var url: String = ApiClientScript.BASE_URL + "/games/g1/step?days=200"
+	var url: String = ApiClientScript.BASE_URL + "/games/g1/step?days=200&stop_on_pause=true"
 	assert_eq(api.sent, [url, url], "one /step per Run")
+	# #494: Next 7 days stops on an alert too; Next day is unchanged.
+	api.step_day("g1", 7, record, true)
+	api.respond(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
+	api.step_day("g1", 1, record)
+	api.respond(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
+	var base: String = ApiClientScript.BASE_URL + "/games/g1/step?days="
+	assert_eq(api.sent.slice(2), [base + "7&stop_on_pause=true", base + "1"], "FF7, Next day")
 	for http: HTTPRequest in api.get_children():
 		assert_eq(
 			http.get_http_client_status(), HTTPClient.STATUS_DISCONNECTED, "nothing else sent"
 		)
 	assert_eq(
-		got, [[true, {"season_complete": true}], [false, {}]], "each Run gets its /step result"
+		got.slice(0, 2),
+		[[true, {"season_complete": true}], [false, {}]],
+		"each Run gets its /step result"
 	)
 	assert_false(api.has_method("start_season"), "start_season is gone")
 	assert_false("_season_request" in api, "_season_request is gone")

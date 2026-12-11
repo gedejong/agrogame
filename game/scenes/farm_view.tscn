@@ -126,7 +126,8 @@ icon = ExtResource("5")
 text = "Next 7 days"
 
 [node name="FastForwardAll" type="Button" parent="UILayer/BottomBar/BottomVBox/TopBar"]
-text = "Run season"
+tooltip_text = "Runs up to 200 days and stops when a field needs you"
+text = "Run"
 
 [node name="ActionBar" type="HBoxContainer" parent="UILayer/BottomBar/BottomVBox"]
 custom_minimum_size = Vector2(0, 30)
