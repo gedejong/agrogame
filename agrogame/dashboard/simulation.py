@@ -77,7 +77,7 @@ def _run_simulation(
         run.append_root_and_stage()
         run.append_layers(day_index=i)
         run.append_weather(rain=rain, rec=rec, tmean=tmean)
-        run.append_n_total()
+        run.append_n_history()
         run.append_microbes()
         run.append_enzyme_groups()
 
