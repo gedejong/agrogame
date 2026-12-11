@@ -264,13 +264,20 @@ class PauseEventResponse(BaseModel):
     """An in-season alert raised by ``/step`` (#470, ADR-017)."""
 
     day: int = Field(description="1-based day number of the step that raised it")
-    reason: str = Field(description="drought, nutrient_deficiency or frost_warning")
+    reason: str = Field(
+        description="drought, nutrient_deficiency, frost_warning or harvest_ready"
+    )
     message: str
     field_id: str = Field(default="", description="Field the alert applies to")
     interrupt: bool = Field(
         default=True,
         description="True if the alert stops fast-forward (stop_on_pause); "
         "False for a notice that is only recorded",
+    )
+    patch_indices: list[int] = Field(
+        default_factory=list,
+        description="Patches of the field the alert applies to (harvest_ready: "
+        "the newly mature patches); empty for field-level alerts (#590)",
     )
 
 
