@@ -63,7 +63,3 @@ for `IDSL >= 2`).
 
 Winter wheat has no photoperiod response yet, so autumn-sown anthesis is
 early under cool-spring weather; WOFOST's `DVRED` is a follow-up (F-pp).
-
-Factory: `build_from_crop_params` maps `CropParameters.thermal_time` to phenology params.
-
-

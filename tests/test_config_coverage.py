@@ -43,8 +43,8 @@ def test_validate_file_yaml(tmp_path: Path) -> None:
     import yaml
 
     p = tmp_path / "crop.yaml"
-    # Load a valid sample to re-use
-    sample = yaml.safe_load(Path("data/samples/crops.yaml").read_text())
+    # Load the shipped crop presets to re-use
+    sample = yaml.safe_load(Path("data/crops/presets.yaml").read_text())
     p.write_text(yaml.dump(sample))
     result = validate_file(p, "crop")
     assert isinstance(result, dict)

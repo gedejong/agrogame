@@ -1,4 +1,4 @@
-"""Tests covering missing lines in phenology/module.py and phenology/factory.py."""
+"""Tests covering missing lines in phenology/module.py."""
 
 from __future__ import annotations
 
@@ -9,8 +9,6 @@ from agrogame.soil.phenology import (
     PhenologyModule,
     PhenologyStage,
 )
-from agrogame.soil.phenology.factory import build_from_crop_params
-from agrogame.params.models import CropParameters, ThermalTime, Roots, Biomass
 
 
 # ---------------------------------------------------------------------------
@@ -109,41 +107,3 @@ def test_full_cycle_to_maturity() -> None:
         if state.stage == PhenologyStage.MATURITY:
             break
     assert state.stage == PhenologyStage.MATURITY
-
-
-# ---------------------------------------------------------------------------
-# Factory: build_from_crop_params (lines 13-28)
-# ---------------------------------------------------------------------------
-
-
-def test_build_from_crop_params() -> None:
-    """Cover all lines in phenology/factory.py."""
-    crop = CropParameters(
-        name="test_wheat",
-        thermal_time=ThermalTime(
-            base_temp_c=0.0,
-            emergence_dd=100.0,
-            flowering_dd=800.0,
-            maturity_dd=1500.0,
-        ),
-        roots=Roots(
-            max_depth_cm=100.0,
-            growth_rate_cm_per_day=1.0,
-            distribution=[0.4, 0.3, 0.3],
-        ),
-        biomass=Biomass(
-            rue_g_per_mj=3.0,
-            harvest_index=0.45,
-            partition_vegetative={"leaf": 0.4, "stem": 0.4, "root": 0.2},
-            partition_reproductive={
-                "leaf": 0.1,
-                "stem": 0.1,
-                "root": 0.05,
-                "grain": 0.75,
-            },
-        ),
-    )
-    pheno = build_from_crop_params(crop)
-    assert pheno.params.base_temperature_c == 0.0
-    assert pheno.params.max_temperature_c == 45.0  # default
-    assert pheno.params.thresholds.emergence_gdd == 100.0
