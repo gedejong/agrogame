@@ -15,6 +15,7 @@ import importlib.util
 from typing import Any
 
 import pytest
+from session_snapshot import assert_reads_leave_session
 
 pytestmark = pytest.mark.skipif(
     not importlib.util.find_spec("fastapi") or not importlib.util.find_spec("httpx"),
@@ -207,14 +208,36 @@ def test_a_day0_read_leaves_the_step_unchanged(client, seed: int) -> None:
 
 def test_reads_across_two_seasons_change_nothing(client) -> None:
     """(5) Reads mid-season, at season end and into season 2 leave both
-    seasons, and the quotes, equal to a never-read twin's."""
+    seasons, and the quotes, equal to a never-read twin's, and leave the
+    session itself unchanged at every stop (#720)."""
+    from agrogame.api.state import games
+
     read, twin = _create(client, _SCENARIOS["sahel"]), _create(
         client, _SCENARIOS["sahel"]
     )
     for days in (92, 108, 1, 60):  # day 92, day 200 (end), season 2 day 1, 61
-        _get(client, read)
-        _status(client, read)
+        assert_reads_leave_session(games[read], lambda: _get(client, read))
+        assert_reads_leave_session(games[read], lambda: _status(client, read))
         assert _step(client, read, days) == _step(client, twin, days)
     got, want = _get(client, read), _get(client, twin)
     assert _without_id(got) == _without_id(want)
     assert {a: q["cost_credits"] for a, q in got["action_costs"].items()} == _COST
+
+
+@pytest.mark.parametrize("read", ["get", "status"])
+@pytest.mark.parametrize("day", [0, 92])
+@pytest.mark.parametrize("scenario", ["nl", "sahel"])
+def test_reads_leave_the_session_unchanged(
+    client, scenario: str, day: int, read: str
+) -> None:
+    """(#720) Three ``GET``s or ``/status`` reads leave the ledger, the
+    counters, the date, the season flags, the weather and the alerts as they
+    were. The twins above never harvest, so a read that touched
+    ``season_costs`` passed them."""
+    from agrogame.api.state import games
+
+    game_id = _create(client, _SCENARIOS[scenario])
+    if day:
+        _step(client, game_id, day)
+    reader = {"get": _get, "status": _status}[read]
+    assert_reads_leave_session(games[game_id], lambda: reader(client, game_id))
