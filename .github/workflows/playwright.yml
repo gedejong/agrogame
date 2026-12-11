@@ -12,6 +12,8 @@ jobs:
     # install Chromium ("Playwright does not support chromium on ubuntu26.04-x64").
     # Unpin when Playwright is upgraded to a release that supports 26.04.
     runs-on: ubuntu-24.04
+    # A stall fails the job instead of holding it (#584).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -38,17 +40,27 @@ jobs:
         with:
           node-version: '18'
           cache: 'npm'
+      # Only Chromium's headless shell: the tests run headless on Playwright's
+      # default browser. The key prefix differs from the earlier
+      # three-browser cache so that cache is not restored here.
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-chromium-shell-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-chromium-shell-${{ runner.os }}-
+      # No --with-deps (#584). The ubuntu-24.04 runner image already has every
+      # library Playwright lists for Chromium; --with-deps would still apt-get the
+      # fonts in its "tools" group (about 21 MB), and the Azure apt mirror has
+      # served those at 31-86 kB/s, which held this step for up to 74 min.
+      # If browser launch reports "Host system is missing dependencies", the
+      # runner image has dropped a library: restore `--with-deps chromium`.
       - name: Install Playwright deps
+        timeout-minutes: 5
         run: |
           npm ci
-          npx playwright install --with-deps
+          npx playwright install --only-shell chromium
       - name: Run Playwright tests
         env:
           PYTHONPATH: ${{ github.workspace }}
