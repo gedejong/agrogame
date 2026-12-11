@@ -69,10 +69,11 @@ func create_game(callback: Callable, fields: Array = []) -> void:
 	_enqueue("create", BASE_URL + "/games", HTTPClient.METHOD_POST, body, callback)
 
 
-## Run (#537, ADR-018 decision 3): one /step for RUN_SEASON_DAYS that stops
-## after the first day an alert interrupts, and nothing else; it never resumes
-## on its own. The backend clamps it to the days left in the weather window.
-## callback receives the /step result, as Next Day's does.
+## Run (#537, ADR-018 decision 3): one /step for RUN_SEASON_DAYS with
+## `stop_on_pause`, so it stops after the first day an alert interrupts, and
+## nothing else; it never resumes on its own. The backend clamps it to the days
+## left in the weather window. callback receives the /step result, as Next
+## Day's does.
 func run_season(game_id: String, callback: Callable) -> void:
 	step_day(game_id, RUN_SEASON_DAYS, callback, true)
 

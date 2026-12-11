@@ -510,8 +510,8 @@ func _on_next_day() -> void:
 	_ensure_game(func() -> void: _step_days(1))
 
 
-## Next 7 days and Run stop on an alert (ADR-017, ADR-018 decision 3); Next day
-## steps its one day as before.
+## Next 7 days and Run send `stop_on_pause`, so they stop on an alert (ADR-017,
+## ADR-018 decision 3); Next day steps its one day as before.
 func _on_ff7() -> void:
 	_ensure_game(
 		func() -> void:
