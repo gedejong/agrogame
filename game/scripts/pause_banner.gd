@@ -13,6 +13,8 @@ const WIDTH: float = 440.0
 const GAP: float = 8.0
 const FALLBACK_TOP: float = 108.0
 const ICON_BOX := Vector2(16, 16)
+## The art guide's value size (11-13 px), so a row fits one line at 440 px.
+const FONT_SIZE: int = 13
 const ICONS: String = "res://assets/icons/"
 const FROST: String = "frost_warning"
 const HARVEST: String = "harvest_ready"
@@ -223,6 +225,7 @@ static func _line(first: Control) -> HBoxContainer:
 static func _label(text: String, style: String) -> Label:
 	var label := Label.new()
 	label.text = text
+	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.style_label(label, style)
