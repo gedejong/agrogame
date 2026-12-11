@@ -10,6 +10,10 @@ check game-alert behaviour, not crop science: (a) is a rarity judgement, and
 A control replays seed 42 with detection disabled and plain ``/step`` calls,
 and requires the simulation to be identical to 1e-9: observing and stopping
 must change nothing.
+
+*Harvest ready* (#590, ADR-018 decision 4) is checked on seeds 42-46: every
+patch whose crop reaches MATURITY is announced exactly once, on its first
+MATURITY day or on the first day interrupt spacing allows.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ pytestmark = pytest.mark.skipif(
 
 CATALOG = Path(__file__).resolve().parents[2] / "game/scripts/scenario_catalog.gd"
 SEEDS = (42, 43)
+HARVEST_SEEDS = (44, 45, 46)  # with SEEDS, the 42-46 panel of #590's AC1
 SEASONS = 2
 MAX_INTERRUPTS_PER_SEASON = 4  # (a): judgement, anchored on ADR-004's ~5 min season
 SPACING_DAYS = 3  # (e)
@@ -74,6 +79,8 @@ class Season:
     min_ks: dict[tuple[str, int], float] = field(default_factory=dict)
     status_events: list[dict[str, Any]] = field(default_factory=list)
     final: dict[str, Any] = field(default_factory=dict)
+    # First day each (field, patch) was snapshot at MATURITY (#590).
+    first_maturity: dict[tuple[str, int], int] = field(default_factory=dict)
 
 
 def _final_state(game_id: str) -> dict[str, Any]:
@@ -117,6 +124,9 @@ def _play_season(client, game_id: str, seed: int, stop: bool) -> Season:
         for snap in r["daily_snapshots"]:
             key = (snap["field_id"], snap["day_number"])
             season.stages.setdefault(key, set()).add(snap["crop_stage"])
+            if snap["crop_stage"] == "maturity":
+                patch = (snap["field_id"], snap["patch_idx"])
+                season.first_maturity.setdefault(patch, snap["day_number"])
             for ev in snap["events"]:
                 if ev["event_type"] == "WaterStressComputed":
                     low = min(season.min_ks.get(key, 1.0), ev["data"]["stress"])
@@ -208,9 +218,16 @@ def test_catalog_keys_are_presets() -> None:
 
 
 def test_a_interrupts_per_season_per_field_are_rare(runs) -> None:
+    # ADR-018: the rarity target applies to the stress alerts, drought and N;
+    # harvest ready is a once-per-crop milestone (#590).
+    stress = {"drought", "nutrient_deficiency"}
     for name, season in _seasons(runs):
-        for fid, days in _interrupts_by_field(season).items():
-            assert len(days) <= MAX_INTERRUPTS_PER_SEASON, (name, fid, season.events)
+        counts: dict[str, int] = {}
+        for e in season.events:
+            if e["reason"] in stress:
+                counts[e["field_id"]] = counts.get(e["field_id"], 0) + 1
+        for fid, count in counts.items():
+            assert count <= MAX_INTERRUPTS_PER_SEASON, (name, fid, season.events)
 
 
 def test_b_sahel_sorghum_gets_a_drought_pause_every_season(runs) -> None:
@@ -285,3 +302,74 @@ def test_detection_changes_no_simulation_value(client, runs, label) -> None:
                     ), (label, key, var)
             else:
                 assert observed.final[key] == value, (label, key)
+
+
+@pytest.fixture(scope="module")
+def harvest_seasons(client, runs) -> list[tuple[str, Season]]:
+    """Every catalog season on seeds 42-46: ``runs`` plus one season of 44-46."""
+    from agrogame.api.state import games
+
+    seasons = list(_seasons(runs))
+    for label, fields in SCENARIOS:
+        for seed in HARVEST_SEEDS:
+            game_id = _new_game(client, fields)
+            seasons.append(
+                (
+                    f"{label} seed {seed} season 1",
+                    _play_season(client, game_id, seed, True),
+                )
+            )
+            games.clear()
+    return seasons
+
+
+def _harvest_events(season: Season) -> list[dict[str, Any]]:
+    return [e for e in season.events if e["reason"] == "harvest_ready"]
+
+
+def test_harvest_ready_once_per_maturing_patch(harvest_seasons) -> None:
+    """AC1 (#590): exactly one alert per patch that reaches MATURITY, none else."""
+    matured = 0
+    for name, season in harvest_seasons:
+        announced: list[tuple[str, int]] = []
+        for e in _harvest_events(season):
+            assert e["interrupt"] is True, (name, e)
+            assert e["patch_indices"], (name, e)
+            announced += [(e["field_id"], i) for i in e["patch_indices"]]
+        assert sorted(announced) == sorted(season.first_maturity), name
+        matured += len(announced)
+    # Five crops mature within 200 days on this panel; a regression that never
+    # fires would otherwise pass vacuously.
+    assert matured >= 5 * len(HARVEST_SEEDS + SEEDS)
+
+
+def test_harvest_ready_on_first_maturity_day_or_first_spaced_day(
+    harvest_seasons,
+) -> None:
+    """AC1 (#590): fired on the first MATURITY day, or deferred, not dropped,
+    to the first day more than three days after the field's last interrupt."""
+    for name, season in harvest_seasons:
+        for e in _harvest_events(season):
+            others = [
+                o["day"]
+                for o in season.events
+                if o["interrupt"] and o["field_id"] == e["field_id"] and o is not e
+            ]
+
+            def blocked(day: int, others: list[int] = others) -> bool:
+                return any(0 <= day - other <= SPACING_DAYS for other in others)
+
+            for i in e["patch_indices"]:
+                first = season.first_maturity[(e["field_id"], i)]
+                assert e["day"] >= first, (name, e)
+                assert not blocked(e["day"]), (name, e)
+                assert all(blocked(d) for d in range(first, e["day"])), (name, e)
+
+
+def test_netherlands_maize_gets_no_harvest_ready(harvest_seasons) -> None:
+    """AC1 (#590, E1 on #531): NL maize does not mature within 200 days."""
+    nl_maize = [(n, s) for n, s in harvest_seasons if "Netherlands maize" in n]
+    assert nl_maize
+    for name, season in nl_maize:
+        assert not season.first_maturity, name
+        assert not _harvest_events(season), name
