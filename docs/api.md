@@ -210,12 +210,20 @@ Every `/step` response lists the alerts raised on the days it stepped:
 
 ```json
 {"pause_events": [{"day": 6, "field_id": "field_1", "reason": "drought",
-  "message": "Drought: water stress Ks 0.33 below 0.40", "interrupt": true}],
+  "message": "Drought: water stress Ks 0.33 below 0.40", "interrupt": true,
+  "patch_indices": []}],
  "days_stepped": 6, "days_remaining": 194, "stopped_on_pause": true}
 ```
 
-`reason` is `drought`, `nutrient_deficiency` or `frost_warning`. Frost is a
-notice (`interrupt: false`) and never stops a step. By default `/step` steps
+`reason` is `drought`, `nutrient_deficiency`, `frost_warning` or
+`harvest_ready`. Frost is a notice (`interrupt: false`) and never stops a step.
+`harvest_ready` (#590, ADR-018) is interrupting. It is raised once per patch per
+crop cycle, on the first day the patch's crop is at maturity, or on the first
+day ADR-017's interrupt spacing (more than 3 days after the field's previous
+interrupt) allows. `patch_indices` lists the newly mature patches of
+`field_id`; it is `[]` for the other reasons. A bare patch is never announced,
+a load does not announce a crop again, and a crop sown by Plant is announced
+when it matures. No client view reads `harvest_ready` yet (#494). By default `/step` steps
 all N days. With `stop_on_pause=true` it stops after the first day on which an
 interrupting alert fires, and `days_remaining` is the part of the request left
 unstepped, so a client resumes with `/step?days=<days_remaining>`. Stopping and
