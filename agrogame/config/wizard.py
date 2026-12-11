@@ -8,8 +8,8 @@ injectable so the wizard is unit-testable without a TTY.
 Design decision (issue #66): the crop path emits the *runtime* crop shape
 (``phenology`` / ``canopy`` / ``roots``) so the output loads via
 ``load_crop_presets``. It is therefore validated structurally against the
-``crop_preset`` schema (the same schema the runtime loader uses), NOT the stale
-``crop.json`` schema.
+``crop_preset`` schema (the same schema the runtime loader uses), of which the
+``crop`` schema is an alias (#378).
 """
 
 from __future__ import annotations

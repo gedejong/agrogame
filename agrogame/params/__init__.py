@@ -1,1 +1,1 @@
-"""Configuration parameter models (Pydantic)."""
+"""Shared parameter dataclasses, ports and runtime memory."""

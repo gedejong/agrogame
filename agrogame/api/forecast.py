@@ -60,7 +60,7 @@ _SOM_Q10_REF_C = 25.0  # RothC Q10=2 reference temperature (°C), as ThreePoolSO
 # hidden coupling). Values mirror the *default* branch of
 # ``RootModule._stage_multiplier``: full elongation while vegetative, tapering
 # through flowering and grain fill, and a hard stop at maturity (#539). Crop-level
-# overrides (``RootParams.stage_multipliers``, wired via ``plant/roots/factory.py``)
+# overrides (``RootParams.stage_multipliers``; no shipped crop sets them)
 # take precedence for every stage except MATURITY — see
 # ``stage_depth_multiplier``'s ``overrides`` argument.
 _STAGE_DEPTH_MULTIPLIERS: dict[PhenologyStage, float] = {
@@ -130,7 +130,7 @@ def stage_depth_multiplier(
 
     Mirrors ``RootModule._stage_multiplier`` **including the crop-override
     branch**: when ``overrides`` (the crop's ``RootParams.stage_multipliers``,
-    wired into the engine via ``plant/roots/factory.py``) contains ``stage``, its
+    which no shipped crop sets) contains ``stage``, its
     value wins (clamped ≥ 0). Otherwise the default table
     (``_STAGE_DEPTH_MULTIPLIERS``) applies, with stages not in it (planted,
     grain fill) falling back to the reduced default. MATURITY is a hard stop at

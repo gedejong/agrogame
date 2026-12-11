@@ -17,16 +17,16 @@ and cross-links to the model docs that consume each parameter.
 
 ## Schemas and tools
 
-- Schemas live under `agrogame/config/schemas/` and cover: crop parameters, crop
-  presets, soil, weather series (JSON), climate presets, management events, and
-  the economy price table.
+- Schemas live under `agrogame/config/schemas/` and cover: crop presets, soil,
+  weather series (JSON), climate presets, management events, and the economy
+  price table. The `crop` schema is an alias of the crop-preset schema.
 - The CLI validates against the `crop`, `soil`, `weather` and `management`
   schemas. The crop-preset, soil and climate loaders validate their files on
   load; the JSON weather loader runs the `weather` schema but ignores a
   failure. No CLI command or loader validates against the economy schema.
 - Validate a file against a schema:
   ```bash
-  poetry run agrogame validate crop data/samples/crops.yaml
+  poetry run agrogame validate crop data/crops/presets.yaml
   poetry run agrogame validate soil data/soils/presets.yaml
   ```
 - Compose multiple layers into a final YAML (later files override earlier):
@@ -35,7 +35,7 @@ and cross-links to the model docs that consume each parameter.
   ```
 - Watch files and emit a `ConfigReloaded` event on changes (for UIs/integration):
   ```bash
-  poetry run agrogame watch crop data/samples/crops.yaml
+  poetry run agrogame watch crop data/crops/presets.yaml
   ```
 
 Defaults listed below are the values applied by the preset loaders
@@ -87,33 +87,13 @@ unit-testable without a TTY.
 
 ---
 
-## Crop parameters — `crop.json`
+## Crop schema — `crop.json`
 
-The minimal thermal-time / roots / biomass parameter set used by the core
-growth engine (distinct from the richer [crop preset](#crop-preset-crop_presetjson)).
-A file is `{ "crops": { "<key>": { …cropParameters… } } }`.
+`crop.json` is an alias of [`crop_preset.json`](#crop-preset-crop_presetjson):
+it holds only a `$ref` to that schema, so `agrogame validate crop` checks a file
+against the same shape the crop-preset loader reads. It has no fields of its own.
 
 - **Schema:** [`crop.json`](https://github.com/gedejong/agrogame/blob/main/agrogame/config/schemas/crop.json)
-  (with [`common.json`](https://github.com/gedejong/agrogame/blob/main/agrogame/config/schemas/common.json))
-- **Model docs:** [Phenology](phenology.md) · [Canopy](canopy.md) · [Plant](plant.md)
-
-| Field | Type | Unit | Range / enum | Default | Description |
-|---|---|---|---|---|---|
-| `name` | string | — | — | *(required)* | Crop identifier or human-readable name. |
-| `thermal_time.base_temp_c` | number | °C | 0–15 | *(required)* | Base temperature below which no thermal time accrues. |
-| `thermal_time.emergence_dd` | number | °C·day (GDD) | > 0 | *(required)* | Growing-degree-days from sowing to emergence. |
-| `thermal_time.flowering_dd` | number | °C·day (GDD) | > 0 | *(required)* | GDD from sowing to flowering. |
-| `thermal_time.maturity_dd` | number | °C·day (GDD) | > 0 | *(required)* | GDD from sowing to physiological maturity. |
-| `roots.max_depth_cm` | number | cm | > 0 (guidance: 30–300) | *(required)* | Maximum rooting depth. The root front is also capped at the soil profile's total depth (DSSAT, APSIM). |
-| `roots.growth_rate_cm_per_day` | number | cm/day | > 0 (guidance: 0.5–4) | *(required)* | Downward root-front extension rate. |
-| `roots.distribution` | array[number] | fraction per layer | ≥ 3 items, each ≥ 0 | *(required)* | Relative root density by layer (top→bottom). |
-| `biomass.rue_g_per_mj` | number | g DM / MJ | > 0 (guidance: 1–4) | *(required)* | Radiation-use efficiency (biomass per MJ intercepted PAR). |
-| `biomass.harvest_index` | number | fraction | 0 < HI ≤ 1 | *(required)* | Fraction of above-ground biomass in harvested organ. |
-| `biomass.partition_vegetative` | object[string→number] | fraction | each ≥ 0 | *(required)* | Vegetative-stage dry-matter partitioning by organ. |
-| `biomass.partition_reproductive` | object[string→number] | fraction | each ≥ 0 | *(required)* | Reproductive-stage dry-matter partitioning by organ. |
-
-`thermal_time` allows additional properties, so crop-specific extras can be
-attached without a schema change.
 
 ---
 

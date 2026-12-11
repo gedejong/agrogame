@@ -58,7 +58,7 @@ singular regardless. Ad-hoc and not worth a rename.
 ### Pydantic vs dataclass
 
 - **Pydantic `BaseModel`** only at I/O boundaries: configuration loading
-  (`agrogame/soil/models.py`, `agrogame/params/models.py`), the API
+  (`agrogame/soil/models.py`), the API
   (`agrogame/api/models.py`), and YAML preset loaders.
 - **`@dataclass`** for everything internal — module state, params, events,
   ad-hoc result records.
@@ -243,7 +243,7 @@ Packages directly under `agrogame/` that are exempt from the docs-page gate
 | `agrogame.analysis` | Calibration / sensitivity analysis scripts — no science surface of its own |
 | `agrogame.config` | Configuration loaders — covered by `agrogame.events` (ConfigReloaded) |
 | `agrogame.dashboard` | Streamlit dashboard — optional dep, imported locally |
-| `agrogame.params` | Parameter library / Pydantic schemas — referenced from each domain page |
+| `agrogame.params` | Shared parameter dataclasses, ports and runtime memory — referenced from each domain page |
 | `agrogame.plots` | Matplotlib helpers — optional dep, imported locally |
 
 The top-level `agrogame/cli.py` is a single CLI bootstrap and not a package;

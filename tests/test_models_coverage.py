@@ -1,64 +1,10 @@
-"""Tests covering missing lines in params/models.py and soil/models.py."""
+"""Tests covering missing lines in soil/models.py."""
 
 from __future__ import annotations
 
 import pytest
 
-from agrogame.params.models import Roots, Biomass
 from agrogame.soil.models import SoilLayer, SoilProfile
-
-
-# ---------------------------------------------------------------------------
-# Roots validation (lines 37, 40)
-# ---------------------------------------------------------------------------
-
-
-def test_roots_distribution_not_summing_to_one() -> None:
-    """Cover lines 37-40: distribution must sum to 1.0."""
-    with pytest.raises(ValueError, match="distribution must sum to 1.0"):
-        Roots(
-            max_depth_cm=100.0,
-            growth_rate_cm_per_day=1.0,
-            distribution=[0.5, 0.3, 0.3],  # sum=1.1
-        )
-
-
-# ---------------------------------------------------------------------------
-# Biomass validation (lines 69, 74, 76)
-# ---------------------------------------------------------------------------
-
-
-def test_biomass_harvest_index_out_of_range() -> None:
-    """Cover line 69: harvest_index must be in (0, 1]."""
-    with pytest.raises(ValueError, match="harvest_index must be in"):
-        Biomass(
-            rue_g_per_mj=3.0,
-            harvest_index=1.5,
-            partition_vegetative={"leaf": 1.0},
-            partition_reproductive={"grain": 1.0},
-        )
-
-
-def test_biomass_partition_not_summing_to_one() -> None:
-    """Cover line 74: partition must sum to 1.0."""
-    with pytest.raises(ValueError, match="must sum to 1.0"):
-        Biomass(
-            rue_g_per_mj=3.0,
-            harvest_index=0.5,
-            partition_vegetative={"leaf": 0.5, "stem": 0.3},  # sum=0.8
-            partition_reproductive={"grain": 1.0},
-        )
-
-
-def test_biomass_partition_negative_fraction() -> None:
-    """Cover line 76: negative fractions not allowed."""
-    with pytest.raises(ValueError, match="must not contain negative"):
-        Biomass(
-            rue_g_per_mj=3.0,
-            harvest_index=0.5,
-            partition_vegetative={"leaf": 1.5, "stem": -0.5},  # sum=1.0 but negative
-            partition_reproductive={"grain": 1.0},
-        )
 
 
 # ---------------------------------------------------------------------------

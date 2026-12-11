@@ -60,7 +60,7 @@ own science surface:
 - `agrogame.analysis` — calibration / sensitivity analysis scripts
 - `agrogame.config` — configuration loaders
 - `agrogame.dashboard` — Streamlit dashboard (optional dep)
-- `agrogame.params` — parameter library / Pydantic schemas
+- `agrogame.params` — shared parameter dataclasses, ports and runtime memory
 - `agrogame.plots` — matplotlib helpers (optional dep)
 
 The allowlist is enforced in

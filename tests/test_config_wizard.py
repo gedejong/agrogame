@@ -66,7 +66,7 @@ def test_crop_path_loads_via_load_crop_presets(tmp_path: Path) -> None:
     import yaml
 
     data = yaml.safe_load(out_path.read_text())
-    # Runtime crop shape, not the stale crop.json shape.
+    # Runtime crop shape (phenology/canopy/roots), not the retired legacy shape.
     body = data["crops"]["maize"]
     assert set(body) >= {"name", "phenology", "canopy", "roots"}
     assert "thermal_time" not in body and "biomass" not in body

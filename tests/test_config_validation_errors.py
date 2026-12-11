@@ -1,37 +1,20 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+import yaml
+from jsonschema.exceptions import ValidationError
 
 from agrogame.config.validation import validate_data
 
 
 def test_validate_crop_error_reports_path() -> None:
-    bad = {
-        "crops": {
-            "x": {
-                "name": "x",
-                "thermal_time": {
-                    "base_temp_c": -1,  # invalid
-                    "emergence_dd": 1,
-                    "flowering_dd": 1,
-                    "maturity_dd": 1,
-                },
-                "roots": {
-                    "max_depth_cm": 10,
-                    "growth_rate_cm_per_day": 1,
-                    "distribution": [0.5, 0.5, 0.0],
-                },
-                "biomass": {
-                    "rue_g_per_mj": 1,
-                    "harvest_index": 0.5,
-                    "partition_vegetative": {"a": 0.5},
-                    "partition_reproductive": {"a": 0.5},
-                },
-            }
-        }
-    }
-    with pytest.raises(Exception) as e:
+    """An out-of-range runtime-shape field is reported with its document path."""
+    bad = yaml.safe_load(Path("data/crops/presets.yaml").read_text())
+    # crop_preset.json bounds the extinction coefficient to [0, 1].
+    bad["crops"]["maize"]["canopy"]["extinction_coefficient_k"] = 1.5
+    with pytest.raises(ValidationError) as e:
         validate_data(bad, "crop")
-    msg = str(e.value)
-    assert "crop validation failed" in msg
-    assert "thermal_time/base_temp_c" in msg or "base_temp_c" in msg
+    expected = "crop validation failed at crops/maize/canopy/extinction_coefficient_k"
+    assert expected in str(e.value)
