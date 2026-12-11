@@ -174,6 +174,14 @@ func test_irrigate_acts_on_the_alerts_field() -> void:
 	assert_eq(view._active.id, "field_2")
 	var body := _action(view)
 	assert_eq([body["field_id"], body["action"]], ["field_2", "irrigate"])
+	# The 1-day step the action's reply triggers is read as well.
+	_api(view).reply_ok(
+		"action", {"action": "irrigate", "cost_credits": 40, "balance_credits": 9000}
+	)
+	assert_true(_api(view).awaiting("step"))
+	_api(view).reply_ok("step", _reply(21, [_event("frost_warning", 21, "field_2")], 1, 0, patches))
+	assert_eq(_labels(view), ["Day 21 · Frost cold enough to damage the crop on Field 2"])
+	assert_eq(view.status_label.text, "Irrigated Field 2: 40 credits")
 
 
 ## Kenya day 19 on PR 781: nitrogen on field_2 while field_1 is active.

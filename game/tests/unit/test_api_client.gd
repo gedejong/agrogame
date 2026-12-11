@@ -137,9 +137,10 @@ func test_run_season_sends_only_one_step_for_the_window() -> void:
 	var url: String = ApiClientScript.BASE_URL + "/games/g1/step?days=200&stop_on_pause=true"
 	assert_eq(api.sent, [url, url], "one /step per Run")
 	# #494: Next 7 days stops on an alert too; Next day is unchanged.
-	api.step_day("g1", 7, record, true)
+	var ignore := func(_ok: bool, _data: Dictionary) -> void: pass
+	api.step_day("g1", 7, ignore, true)
 	api.respond(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
-	api.step_day("g1", 1, record)
+	api.step_day("g1", 1, ignore)
 	api.respond(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
 	var base: String = ApiClientScript.BASE_URL + "/games/g1/step?days="
 	assert_eq(api.sent.slice(2), [base + "7&stop_on_pause=true", base + "1"], "FF7, Next day")
@@ -148,9 +149,7 @@ func test_run_season_sends_only_one_step_for_the_window() -> void:
 			http.get_http_client_status(), HTTPClient.STATUS_DISCONNECTED, "nothing else sent"
 		)
 	assert_eq(
-		got.slice(0, 2),
-		[[true, {"season_complete": true}], [false, {}]],
-		"each Run gets its /step result"
+		got, [[true, {"season_complete": true}], [false, {}]], "each Run gets its /step result"
 	)
 	assert_false(api.has_method("start_season"), "start_season is gone")
 	assert_false("_season_request" in api, "_season_request is gone")
