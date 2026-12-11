@@ -45,3 +45,15 @@ more than 3 days apart, with a suppressed reason deferred rather than dropped.
 `PauseConfig` holds the playtest-calibrated alert parameters; none is a model
 constant. The detector subscribes to no bus, so it cannot change a simulated
 value or stack handlers across seasons.
+
+In the Godot client (#494, ADR-018 decision 3), Next 7 days and Run (up to 200
+days) send `stop_on_pause=true`; Next day steps its day as before. After a Run
+or Next 7 days the status line reads "Stopped after 5 of 200 days" or "Ran 7
+days". Every `/step` reply with alerts opens a banner under the field strip.
+The banner names the day, the field and the reason: water, nitrogen, harvest
+ready with the crops on the listed patches, frost notices grouped per field,
+and a generic line for any other reason. It never shows the alert's `message`.
+Its button acts on the alert's field: Irrigate and Fertilize make that field
+active first, and Harvest selects the first listed patch still standing. The
+next reply replaces the banner, or removes it when it has no alerts. The
+client never resumes a stopped step on its own.
