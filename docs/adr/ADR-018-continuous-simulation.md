@@ -9,6 +9,9 @@ Amends [ADR-017](ADR-017-in-season-alerts.md) and
 [ADR-003](ADR-003-economic-model.md); reaffirms
 [ADR-001](ADR-001-game-state-persistence.md) rule 5.
 
+**Amended (Edwin, 2026-12-11; #494):** the seven-day fast-forward stops on
+interrupting alerts, as ADR-017's alert-rate target assumes.
+
 The children of #531 implement it one at a time (see "Decisions and
 provenance"). Until each lands, the code on `main` keeps the season behaviour
 it replaces.
@@ -46,7 +49,9 @@ simulate continuously."
    Plant requires a bare patch.
 3. **Run** steps up to 200 days with `stop_on_pause=true`. It stops on an
    interrupting alert: drought or nitrogen (ADR-017), *harvest ready*, or, on a
-   bare farm, *sowing time*. Next Day and FF7 are unchanged.
+   bare farm, *sowing time*. Next Day steps one day and never needs to stop.
+   The seven-day button also sends `stop_on_pause=true` and stops on the same
+   interrupting alerts as Run.
 4. **Harvest ready** is an interrupting alert, sent once per patch per crop
    cycle, on the first day the patch's crop is at MATURITY. It obeys ADR-017's
    interrupt spacing. ADR-017's rarity target applies to the stress alerts
