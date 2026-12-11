@@ -470,6 +470,7 @@ func _set_buttons_disabled(disabled: bool) -> void:
 	tillage_btn.disabled = disabled
 	lime_btn.disabled = disabled
 	plant_btn.disabled = disabled
+	PauseBanner.hold($UILayer, disabled)
 	# Harvest stays gated on crop presence even when re-enabling the bar.
 	if disabled:
 		harvest_btn.disabled = true
@@ -509,15 +510,21 @@ func _on_next_day() -> void:
 	_ensure_game(func() -> void: _step_days(1))
 
 
+## Next 7 days and Run send `stop_on_pause`, so they stop on an alert (ADR-017,
+## ADR-018 decision 3); Next day steps its one day as before.
 func _on_ff7() -> void:
-	_ensure_game(func() -> void: _step_days(7))
+	_ensure_game(
+		func() -> void:
+			_set_buttons_disabled(true)
+			_api_client.step_day(_game_id, 7, _on_run_complete, true)
+	)
 
 
 func _on_ff_all() -> void:
 	_ensure_game(
 		func() -> void:
 			_set_buttons_disabled(true)
-			_api_client.run_season(_game_id, _on_season_complete)
+			_api_client.run_season(_game_id, _on_run_complete)
 	)
 
 
@@ -533,6 +540,9 @@ func _on_step_complete(success: bool, data: Dictionary) -> void:
 		return
 	_last_step_data = data
 	_apply_day_result(data)
+	# After the reply's patches, so the banner names the crops they carry (#494).
+	var bar := {"drought": irrigate_btn, "nutrient_deficiency": fertilize_btn}
+	PauseBanner.show_in($UILayer, data, _tile_data, _on_pause_action, bar)
 	_active.request_forecast(_game_id)
 	_refresh_action_costs()
 	if _soil_panel.is_open() and _selected_tile.x >= 0:
@@ -899,9 +909,31 @@ func _take_soil(fields: Dictionary) -> void:
 	_slab.update(fields)
 
 
-func _on_season_complete(success: bool, data: Dictionary) -> void:
-	_on_step_complete(success, data)  # show the final result of the run
-	status_label.text = "Season complete" if success else "Could not run the season. Try again."
+## A Run or Next 7 days reply: applied as every step's, then how far it ran (#494).
+func _on_run_complete(success: bool, data: Dictionary) -> void:
+	_on_step_complete(success, data)
+	if success:
+		status_label.text = PauseBanner.status_for(data)
+
+
+## A banner's action (#494). Irrigate and Fertilize make the alert's field active
+## first, so they act on it; Harvest selects the first listed patch still standing.
+func _on_pause_action(reason: String, field_id: String, patch_indices: Array) -> void:
+	if reason == PauseBanner.HARVEST:
+		var i := PauseBanner.standing_tile(field_id, patch_indices, _tile_data)
+		if i >= 0:
+			_select_tile(_tile_data[i]["col"], _tile_data[i]["row"])
+			_on_harvest_pressed()
+		return
+	var bar_btn: Button = irrigate_btn if reason == "drought" else fertilize_btn
+	if bar_btn.disabled:  # the bar's own gate (ActionPreviews): its reason, no request
+		status_label.text = bar_btn.tooltip_text
+		return
+	_on_field_card(field_id)
+	if reason == "drought":
+		_on_irrigate()
+	elif reason == "nutrient_deficiency":
+		_on_fertilize()
 
 
 func _on_soil_view() -> void:

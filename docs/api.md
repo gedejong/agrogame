@@ -223,8 +223,9 @@ day ADR-017's interrupt spacing (more than 3 days after the field's previous
 interrupt) allows. `patch_indices` lists the newly mature patches of
 `field_id`; it is `[]` for the other reasons. A bare patch is never announced,
 a load does not announce a crop again, and a crop sown by Plant is announced
-when it matures. No client view reads `harvest_ready` yet (#494). By default `/step` steps
-all N days. With `stop_on_pause=true` it stops after the first day on which an
+when it matures. The Godot client shows `harvest_ready` in its stop banner,
+naming the crops on the listed patches, and its Harvest button harvests the
+first listed patch still standing (#494). By default `/step` steps all N days. With `stop_on_pause=true` it stops after the first day on which an
 interrupting alert fires, and `days_remaining` is the part of the request left
 unstepped, so a client resumes with `/step?days=<days_remaining>`. Stopping and
 resuming gives the same simulation as one uninterrupted call. `GET /status`
